@@ -12,7 +12,7 @@ pub fn write_checked(p: &Path, data: &[u8]) -> Result<(), String> {
     if let Some(d) = p.parent() { std::fs::create_dir_all(d).map_err(|e| format!("Не создать папку {}: {e}", d.display()))? }
     let tmp = p.with_extension("inkmaiden-tmp");
     std::fs::write(&tmp, data).map_err(|e| format!("Не записать {}: {e}", p.display()))?;
-    if std::fs::metadata(&tmp).map(|m| m.len()).unwrap_or(0) != data.len() as u64 { let _ = std::fs::remove_file(&tmp); return Err("Файл записался не полностью — проверьте свободное место.".into()) }
+    if std::fs::metadata(&tmp).map(|m| m.len()).unwrap_or(0) != data.len() as u64 { let _ = std::fs::remove_file(&tmp); return Err("Файл записался не полностью - проверьте свободное место.".into()) }
     std::fs::rename(&tmp, p).map_err(|e| format!("Не записать {}: {e}", p.display()))
 }
 
@@ -24,8 +24,40 @@ pub fn reader_rel(p: &str) -> Result<PathBuf, String> {
     Ok(p)
 }
 
-/// Положить файлы в папку; прежние с теми же именами — сначала в old/<stamp>. Возвращает журнал.
-/// `backup` — папка резервных копий (на компьютере): прежний файл уходит в <backup>/<stamp>/<имя>; None — без копии.
+/// Положить файлы в папку; прежние с теми же именами - сначала в old/<stamp>. Возвращает журнал.
+/// `backup` - папка резервных копий (на компьютере): прежний файл уходит в <backup>/<stamp>/<имя>; None - без копии.
+/// Папка `dir` есть, но с другими буквами (line вместо Line): Windows их не различает, а читалка может.
+/// Переименовать в точное имя через временное (на FAT смена одного регистра иначе не сохраняется).
+/// Ok(Some(строка журнала)) - переименовано, Ok(None) - уже так или папки нет, Err - переименовать не вышло.
+pub fn fix_case(dir: &Path) -> Result<Option<String>, String> {
+    let (Some(parent), Some(want)) = (dir.parent(), dir.file_name().and_then(|n| n.to_str())) else { return Ok(None) };
+    let Ok(rd) = std::fs::read_dir(parent) else { return Ok(None) };
+    let Some(have) = rd.flatten().filter_map(|e| e.file_name().into_string().ok()).find(|n| n.eq_ignore_ascii_case(want) && n != want) else { return Ok(None) };
+    let tmp = parent.join(format!("{want}.inkmaiden-tmp"));
+    std::fs::rename(parent.join(&have), &tmp).map_err(|e| format!("Не удалось переименовать папку {have} в {want}: {e}"))?;
+    if let Err(e) = std::fs::rename(&tmp, dir) {
+        let _ = std::fs::rename(&tmp, parent.join(&have));
+        return Err(format!("Не удалось переименовать папку {have} в {want}: {e}"));
+    }
+    Ok(Some(format!("папка {have} переименована в {want} - так её ищет читалка")))
+}
+
+/// Путь так, как он записан на диске: каждая часть - с настоящими буквами (Windows отдаёт имя, которое просили).
+/// `rel` - от `root`; результат - полный путь с разделителем `\` (как в проводнике).
+pub fn real_path(root: &Path, rel: &str) -> String {
+    let mut cur = root.to_path_buf();
+    let mut out = root.display().to_string().trim_end_matches(['\\', '/']).to_string();
+    for part in rel.split(['/', '\\']).filter(|p| !p.is_empty()) {
+        let name = std::fs::read_dir(&cur).ok().and_then(|rd| {
+            let names: Vec<String> = rd.flatten().filter_map(|e| e.file_name().into_string().ok()).collect();
+            names.iter().find(|n| *n == part).or_else(|| names.iter().find(|n| n.eq_ignore_ascii_case(part))).cloned()
+        }).unwrap_or_else(|| part.to_string());
+        cur = cur.join(&name);
+        out.push('\\'); out.push_str(&name);
+    }
+    out
+}
+
 pub fn install(dir: &Path, files: &[(String, Vec<u8>)], backup: Option<&Path>, stamp: &str) -> Result<Vec<String>, String> {
     let mut log = vec![];
     for (name, data) in files {
@@ -42,7 +74,7 @@ pub fn install(dir: &Path, files: &[(String, Vec<u8>)], backup: Option<&Path>, s
     Ok(log)
 }
 
-/// Перенести всё из `from` в `to` (с вложенными; одноимённое в `to` не перезаписывается — тогда файл просто убирается из
+/// Перенести всё из `from` в `to` (с вложенными; одноимённое в `to` не перезаписывается - тогда файл просто убирается из
 /// `from`, если он такой же) и удалить `from`. Возвращает число перенесённых файлов.
 pub fn move_tree(from: &Path, to: &Path) -> std::io::Result<usize> {
     if !from.exists() { return Ok(0) }
@@ -81,13 +113,13 @@ pub fn copy_checked(src: &Path, dst: &Path) -> Result<u64, String> {
     let tmp = dst.with_extension("inkmaiden-tmp");
     let n = std::fs::copy(src, &tmp).map_err(|e| { let _ = std::fs::remove_file(&tmp); format!("Не скопировать {}: {e}", src.display()) })?;
     let want = std::fs::metadata(src).map(|m| m.len()).unwrap_or(n);
-    if std::fs::metadata(&tmp).map(|m| m.len()).unwrap_or(0) != want { let _ = std::fs::remove_file(&tmp); return Err("Файл записался не полностью — проверьте свободное место.".into()) }
+    if std::fs::metadata(&tmp).map(|m| m.len()).unwrap_or(0) != want { let _ = std::fs::remove_file(&tmp); return Err("Файл записался не полностью - проверьте свободное место.".into()) }
     if dst.exists() { std::fs::remove_file(dst).map_err(|e| format!("Не заменить {}: {e}", dst.display()))? }
     std::fs::rename(&tmp, dst).map_err(|e| format!("Не записать {}: {e}", dst.display()))?;
     Ok(n)
 }
 
-/// Те же ли файлы одинакового размера: сравниваются начало, середина и конец (по 64 КБ) — быстро даже через USB
+/// Те же ли файлы одинакового размера: сравниваются начало, середина и конец (по 64 КБ) - быстро даже через USB
 pub fn same_content(a: &Path, b: &Path, size: u64) -> bool {
     use std::io::{Read, Seek, SeekFrom};
     const CH: u64 = 64 * 1024;
@@ -102,7 +134,7 @@ pub fn same_content(a: &Path, b: &Path, size: u64) -> bool {
     true
 }
 
-/// Перенести всё из папки `from` в `into` (с вложенными): файл с тем же путём в `into` не перезаписывается — он остаётся в `from`.
+/// Перенести всё из папки `from` в `into` (с вложенными): файл с тем же путём в `into` не перезаписывается - он остаётся в `from`.
 /// Опустевшие папки в `from` убираются. Возвращает (перенесено, оставлено из-за совпадения имён).
 pub fn merge_dirs(from: &Path, into: &Path) -> std::io::Result<(usize, usize)> {
     fn walk(f: &Path, t: &Path, n: &mut (usize, usize)) -> std::io::Result<()> {
@@ -127,8 +159,8 @@ pub fn merge_dirs(from: &Path, into: &Path) -> std::io::Result<(usize, usize)> {
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq)]
 pub struct Planned { pub item: usize, pub src: PathBuf, pub dst: String, pub size: u64, pub state: String }
 
-/// Список загрузок → файлы. Пункт — файл (ляжет в папку dst) или папка (её содержимое ляжет в dst с подпапками).
-/// state: new — на читалке нет, same — такой же размер, changed — есть, но другой, missing — исходника нет.
+/// Список загрузок → файлы. Пункт - файл (ляжет в папку dst) или папка (её содержимое ляжет в dst с подпапками).
+/// state: new - на читалке нет, same - такой же размер, changed - есть, но другой, missing - исходника нет.
 pub fn plan(items: &[(PathBuf, String)], root: &Path) -> Vec<Planned> {
     let mut out = vec![];
     for (i, (src, dir)) in items.iter().enumerate() {
@@ -138,11 +170,11 @@ pub fn plan(items: &[(PathBuf, String)], root: &Path) -> Vec<Planned> {
             walk(src).into_iter().map(|(r, size)| (src.join(&r), join(&r), size)).collect()
         } else if let Ok(m) = std::fs::metadata(src) {
             vec![(src.clone(), join(&src.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()), m.len())]
-        } else { // нет ни файла, ни папки: для файла — куда бы он лёг, для папки (ещё не создана) — сама папка на читалке
+        } else { // нет ни файла, ни папки: для файла - куда бы он лёг, для папки (ещё не создана) - сама папка на читалке
             let dst = if src.extension().is_some() { join(&src.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()) } else { dir.clone() };
             out.push(Planned { item: i, src: src.clone(), dst, size: 0, state: "missing".into() }); continue };
         for (f, dst, size) in files {
-            // одинаковый размер ещё не значит тот же файл (обои и иконки одного разрешения всегда одного размера) — сверяем куски
+            // одинаковый размер ещё не значит тот же файл (обои и иконки одного разрешения всегда одного размера) - сверяем куски
             let state = match std::fs::metadata(root.join(&dst)) { Ok(m) if m.len() == size && same_content(&f, &root.join(&dst), size) => "same", Ok(_) => "changed", Err(_) => "new" };
             out.push(Planned { item: i, src: f, dst, size, state: state.into() });
         }
@@ -171,11 +203,24 @@ mod tests {
     }
 
     #[test]
+    fn fix_case_renames_folder() {
+        let d = tmp("case");
+        std::fs::create_dir_all(d.join("line")).unwrap();
+        std::fs::write(d.join("line/a.bmp"), b"x").unwrap();
+        assert!(fix_case(&d.join("Line")).unwrap().is_some());
+        assert!(real_path(&d, "line/A.BMP").ends_with("\\Line\\a.bmp"), "{}", real_path(&d, "line/A.BMP"));
+        let names: Vec<String> = std::fs::read_dir(&d).unwrap().flatten().map(|e| e.file_name().into_string().unwrap()).collect();
+        assert_eq!(names, vec!["Line".to_string()]);
+        assert_eq!(std::fs::read(d.join("Line/a.bmp")).unwrap(), b"x");
+        assert!(fix_case(&d.join("Line")).unwrap().is_none(), "уже правильно - ничего не делать");
+        let _ = std::fs::remove_dir_all(d);
+    }
+    #[test]
     fn install_keeps_backup() {
         let d = tmp("inst");
         let pc = d.join("pc");
         install(&d, &[("a.bmp".into(), b"old".to_vec())], Some(&pc), "s1").unwrap();
-        assert!(!pc.exists(), "прежнего файла не было — копии нет");
+        assert!(!pc.exists(), "прежнего файла не было - копии нет");
         let log = install(&d, &[("a.bmp".into(), b"new".to_vec())], Some(&pc), "s2").unwrap();
         assert_eq!(std::fs::read(d.join("a.bmp")).unwrap(), b"new");
         assert_eq!(std::fs::read(pc.join("s2/a.bmp")).unwrap(), b"old");

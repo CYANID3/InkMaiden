@@ -1,5 +1,5 @@
 // Общая основа разделов «Обои» и «Иконка сна»: верхняя панель, встроенный редактор из «Мастерской»,
-// каталог «Мои работы» (выдвижная панель) — открыть, отправить «На читалку», удалить.
+// каталог «Мои работы» (выдвижная панель) - открыть, отправить «На читалку», удалить.
 // Нижняя панель одинакова у обоих: где лежит готовое · название · «Работы ▾» · «Сохранить» · «На читалку».
 import { call } from '../api.js';
 import { h, fill, icon, toast, dialog, dateTime, loading, plural } from '../ui.js';
@@ -12,10 +12,10 @@ const canvasB64 = cv => cv.toDataURL('image/png').split(',')[1];
 export const dataUrl = (b64, mime = 'image/png') => b64.startsWith('data:') ? b64 : `data:${mime};base64,${b64}`;
 export { toB64, canvasB64 };
 
-/** уменьшенная копия картинки (Blob или canvas) для каталога — PNG base64 */
+/** уменьшенная копия картинки (Blob или canvas) для каталога - PNG base64 */
 export async function thumbOf(src, w = 300) {
   let img = src;
-  if (typeof src.getContext !== 'function' && 'size' in src) { // Blob (в т. ч. из окна редактора — instanceof там не работает)
+  if (typeof src.getContext !== 'function' && 'size' in src) { // Blob (в т. ч. из окна редактора - instanceof там не работает)
     const url = URL.createObjectURL(src);
     img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; }).finally(() => setTimeout(() => URL.revokeObjectURL(url), 1000));
   }
@@ -27,11 +27,11 @@ export async function thumbOf(src, w = 300) {
 
 /**
  * Раздел-редактор. opt: { id, title, hint, icon, kind ('wallpapers'|'sleep'), src (html), what (подпись работ),
- *   extra(api) → элементы в заголовок, tabs(api) → [{ id, label, render(body, D) }] — вкладки панели «Мои работы»,
- *   single — на читалку можно отправить только одну работу (иконка сна),
- *   save(api) → сохранить в «Мои работы», apply(api) → сохранить и добавить в «На читалку» (false — остаться),
+ *   extra(api) → элементы в заголовок, tabs(api) → [{ id, label, render(body, D) }] - вкладки панели «Мои работы»,
+ *   single - на читалку можно отправить только одну работу (иконка сна),
+ *   save(api) → сохранить в «Мои работы», apply(api) → сохранить и добавить в «На читалку» (false - остаться),
  *   queueWork(api, work) → добавить сохранённую работу в «На читалку», open(api, work, loaded), drop(win, file),
- *   bulk: [{ label, primary, run(api, works) }] — действия над отмеченными работами }
+ *   bulk: [{ label, primary, run(api, works) }] - действия над отмеченными работами }
  */
 export function editorModule(opt) {
   const api = { C: null, frame: null, name: null, bar: null, off: [] };
@@ -42,7 +42,7 @@ export function editorModule(opt) {
   api.refreshBar = () => drawBar();
   api.list = () => call('works_list', { device: api.cur().id, kind: opt.kind });
 
-  // как во всех разделах: заголовок с описанием сверху, все кнопки — в нижней строке, главная — справа
+  // как во всех разделах: заголовок с описанием сверху, все кнопки - в нижней строке, главная - справа
   function drawBar() {
     if (!api.bar) return;
     fill(api.head, h('div', {}, h('h1', {}, opt.title), h('p', {}, opt.desc)), ...(opt.extra ? opt.extra(api) : []));
@@ -56,7 +56,7 @@ export function editorModule(opt) {
       api.applyBtn);
   }
 
-  // одна выдвижная панель на раздел: «Мои работы» и вкладки раздела (у обоев — «Из папки», у иконки — «Резервные копии»)
+  // одна выдвижная панель на раздел: «Мои работы» и вкладки раздела (у обоев - «Из папки», у иконки - «Резервные копии»)
   function works(tabId = 'works') {
     const tabs = [{ id: 'works', label: 'Мои работы', render: worksTab }, ...(opt.tabs ? opt.tabs(api) : [])];
     const D = drawer(opt.title, [], tabs);
@@ -80,12 +80,12 @@ export function editorModule(opt) {
       fill(body, tileView({
         items: list, key: w => w.name, picked, onChange: draw, word: ['работа', 'работы', 'работ'],
         thumb: w => w.thumb, title: w => w.name, sub: w => dateTime(w.saved), onOpen: open, openTip: 'Открыть в редакторе',
-        note: 'Щелчок — выбрать, двойной щелчок — открыть в редакторе.',
+        note: 'Щелчок - выбрать, двойной щелчок - открыть в редакторе.',
         actions: [
           h('button', { class: 'btn quiet', disabled: !sel.length, onclick: () => remove(sel) }, 'Удалить'),
           ...(opt.bulk || []).map(b => h('button', { class: 'btn quiet', disabled: !sel.length, onclick: () => b.run(api, sel) }, b.label)),
           opt.single && sel.length > 1 ? null : h('button', { class: 'btn apply', disabled: !sel.length, onclick: () => toReader(sel) }, h('span', { html: icon('apply') }), 'На читалку', sel.length > 1 ? h('i', { class: 'n' }, String(sel.length)) : null)],
-        empty: h('div', { class: 'drop', style: { padding: '36px' } }, h('span', { html: icon(opt.icon) }), h('h2', {}, 'Пока пусто'), h('p', {}, `Сохранённые ${opt.what} появятся здесь — их можно открыть и поправить.`)) }));
+        empty: h('div', { class: 'drop', style: { padding: '36px' } }, h('span', { html: icon(opt.icon) }), h('h2', {}, 'Пока пусто'), h('p', {}, `Сохранённые ${opt.what} появятся здесь - их можно открыть и поправить.`)) }));
     };
     const load = async () => {
       try { list = await api.list(); } catch (e) { toast(String(e)); }
@@ -123,7 +123,7 @@ export function editorModule(opt) {
   return mod;
 }
 
-/** выдвижная панель справа; tabs: [{ id, label, render(body, D) }] — вкладки под заголовком */
+/** выдвижная панель справа; tabs: [{ id, label, render(body, D) }] - вкладки под заголовком */
 export function drawer(title, head = [], tabs = null) {
   const back = h('div', { class: 'drawer-back' }), body = h('div', { class: 'body' });
   const close = () => { back.classList.remove('open'); el.classList.remove('open'); removeEventListener('keydown', key); setTimeout(() => { back.remove(); el.remove(); }, 280); };
@@ -145,8 +145,8 @@ export function drawer(title, head = [], tabs = null) {
 
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 /**
- * Плитки картинок с выбором — одинаково для «Моих работ», «Из папки» и копий.
- * Щелчок — выбрать, двойной щелчок (или Enter, или карандаш) — открыть. Сверху — строка: сколько, «выбрать все», действия.
+ * Плитки картинок с выбором - одинаково для «Моих работ», «Из папки» и копий.
+ * Щелчок - выбрать, двойной щелчок (или Enter, или карандаш) - открыть. Сверху - строка: сколько, «выбрать все», действия.
  */
 export function tileView({ items, key, picked, onChange, word, thumb, title, sub, onOpen, openTip, actions = [], top = [], note, empty }) {
   if (!items.length) return [...top, empty || h('p', { class: 'hint' }, 'Пусто')];
@@ -154,7 +154,7 @@ export function tileView({ items, key, picked, onChange, word, thumb, title, sub
   const toggle = it => { const k = key(it); picked.has(k) ? picked.delete(k) : picked.add(k); onChange(); };
   const tile = it => { const on = picked.has(key(it));
     return h('div', { class: 'wtile' + (on ? ' picked' : ''), tabindex: 0, role: 'checkbox', 'aria-checked': String(on), 'aria-label': title(it),
-        title: onOpen ? `Щелчок — выбрать, двойной щелчок — ${openTip.toLowerCase()}` : 'Щелчок — выбрать', onclick: () => toggle(it), ondblclick: () => onOpen && onOpen(it),
+        title: onOpen ? `Щелчок - выбрать, двойной щелчок - ${openTip.toLowerCase()}` : 'Щелчок - выбрать', onclick: () => toggle(it), ondblclick: () => onOpen && onOpen(it),
         onkeydown: e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.key === 'Enter' && onOpen ? onOpen(it) : toggle(it); } } },
       h('div', { class: 'im' }, thumb(it) ? h('img', { src: thumb(it), alt: '', loading: 'lazy', draggable: false }) : h('span', { class: 'noimg' }, 'нет картинки')),
       h('span', { class: 'ck', html: CHECK }),

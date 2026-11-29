@@ -1,11 +1,11 @@
-//! Как страница будет выглядеть на экране читалки — по параметрам из профиля (simulation).
+//! Как страница будет выглядеть на экране читалки - по параметрам из профиля (simulation).
 
 use crate::{ops, Pix};
 use pb_core::Reader;
 
 #[inline] fn cl(v: f32) -> u8 { v.round().clamp(0.0, 255.0) as u8 }
 
-/// Результат — RGB размера экрана читалки
+/// Результат - RGB размера экрана читалки
 pub fn simulate(p: &Pix, r: &Reader) -> Pix {
     let s = &r.simulation; let lv = r.screen.gray_levels.max(2) as f32 - 1.0;
     let paper = [s.paper as f32 + s.warm as f32 * 0.25, s.paper as f32, (s.paper - s.warm) as f32];
@@ -17,7 +17,7 @@ pub fn simulate(p: &Pix, r: &Reader) -> Pix {
         for (i, v) in g.d.iter().enumerate() { let t = q(*v as f32); for ch in 0..3 { o.d[i * 3 + ch] = cl(ink[ch] + (paper[ch] - ink[ch]) * t) } }
         return o;
     }
-    // цветной (Kaleido): яркость в полном разрешении, цвет — с половинным и приглушённый
+    // цветной (Kaleido): яркость в полном разрешении, цвет - с половинным и приглушённый
     let f = ops::to_rgb(&ops::fit(p, r.screen.width, r.screen.height, 255));
     let (w, h) = (f.w as usize, f.h as usize); let (hw, hh) = (w.div_ceil(2), h.div_ceil(2));
     let mut cc = vec![0f32; hw * hh * 3];

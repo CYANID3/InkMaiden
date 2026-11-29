@@ -28,7 +28,7 @@ fn masked(s: &str) -> String {
     }).to_string()
 }
 
-/// Заменяет совпадения только вне скобок. Работает по символам, т.к. «·» в маске — многобайтный.
+/// Заменяет совпадения только вне скобок. Работает по символам, т.к. «·» в маске - многобайтный.
 fn replace_outside(s: &str, re: &Regex, f: &dyn Fn(&Captures) -> String) -> String {
     let m = masked(s);
     let mchars: Vec<(usize, char)> = m.char_indices().collect();
@@ -88,7 +88,7 @@ pub struct Parts { pub series: String, pub vol: String, pub ch: String, pub titl
 pub fn split_parts(s: &str) -> Parts {
     let mk = masked(s);
     let mut r = Parts::default();
-    // позиции — в символах (маска и строка совпадают посимвольно)
+    // позиции - в символах (маска и строка совпадают посимвольно)
     let ci = |b: usize| mk[..b].chars().count();
     let val = |c: &Captures| format!("{}{}{}", g(c, "num"), g(c, "let").to_uppercase(), g(c, "frac"));
     let (mut first, mut end): (Option<usize>, usize) = (None, 0);
@@ -118,8 +118,8 @@ pub fn split_parts(s: &str) -> Parts {
     r
 }
 
-/// Собрать название по шаблону: {series} {vol} {ch} {title} {n} {folder} {name} {orig}; {ch:3} — с нулями;
-/// [ … ] — кусок пропадает, если поле внутри пустое.
+/// Собрать название по шаблону: {series} {vol} {ch} {title} {n} {folder} {name} {orig}; {ch:3} - с нулями;
+/// [ … ] - кусок пропадает, если поле внутри пустое.
 pub fn format_template(tpl: &str, v: &HashMap<&str, String>) -> String {
     let field = rx(r"\{(\w+)(?::(\d+))?\}");
     let get = |c: &Captures| -> String {
@@ -146,7 +146,7 @@ pub fn format_template(tpl: &str, v: &HashMap<&str, String>) -> String {
 pub fn templates() -> Vec<(&'static str, &'static str)> {
     vec![
         ("", "Навести порядок в исходном названии"),
-        ("{series}[ - Том {vol}][ - Глава {ch:3}][ - {title}]", "Серия — Том — Глава — Название"),
+        ("{series}[ - Том {vol}][ - Глава {ch:3}][ - {title}]", "Серия - Том - Глава - Название"),
         ("{series} {ch:3}[ {title}]", "Серия и номер главы"),
         ("[{vol} - ]{ch}[ - {title}]", "Только номера и название"),
     ]

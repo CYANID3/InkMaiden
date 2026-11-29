@@ -19,7 +19,7 @@ fn whole_flow() {
     let opt = pb_image::page::mode_opt(&reader("color3"), "balanced");
     for it in &plan.items { let r = estimate_ratio(&it.path, &opt, 4).unwrap(); println!("оценка {}: {:.2}", it.file_name, r); assert!(r > 0.0 && r < 1.5) }
     let out = root.join("out"); let bak = root.join("bak");
-    let log = |p: pb_comics::process::Progress| if p.status != "…" { println!("[{}/{}] {} — {} ({} → {})", p.index + 1, p.total, p.name, p.status, p.in_bytes, p.out_bytes) };
+    let log = |p: pb_comics::process::Progress| if p.status != "…" { println!("[{}/{}] {} - {} ({} → {})", p.index + 1, p.total, p.name, p.status, p.in_bytes, p.out_bytes) };
     let (ok, fail) = run(&plan, RunMode::Copies, Some(&opt), &out, &bak, &Cancel::new(), &log);
     assert_eq!((ok, fail), (4, 0));
     let built = out.join("Color").join(&plan.items.iter().find(|i| i.file_name.ends_with(".cb7")).unwrap().new_name);

@@ -3,7 +3,7 @@ resolver = "2"
 members = ["app", "crates/*"]
 
 [workspace.package]
-version = "0.18.0"
+version = "0.19.17"
 edition = "2021"
 
 [profile.release]

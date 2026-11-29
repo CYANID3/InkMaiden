@@ -1,5 +1,5 @@
 // «Обои»: редактор заставок из «Мастерской» (tools/wallpaper.html) под текущую читалку.
-// «Сохранить» кладёт обои в каталог «Мои работы» (PB743K3\Wallpapers) вместе с проектом; «На читалку» — сохраняет
+// «Сохранить» кладёт обои в каталог «Мои работы» (PB743K3\Wallpapers) вместе с проектом; «На читалку» - сохраняет
 // и добавляет файл в общий список «На читалку» (папка обоев на читалке, по умолчанию Wallpapers). Прямой записи на читалку нет.
 import { call, pickFolder } from '../api.js';
 import { h, fill, toast, icon, plural, size, loading } from '../ui.js';
@@ -8,7 +8,7 @@ import * as Q from '../queue.js';
 
 const B = () => window.inkmaidenBridge;
 
-// вкладка «Из папки»: картинки из папки обоев. Отмеченные — «На читалку» как есть; подогнать под экран — открыть в редакторе
+// вкладка «Из папки»: картинки из папки обоев. Отмеченные - «На читалку» как есть; подогнать под экран - открыть в редакторе
 function folderTab(api) { return (body, D) => {
   let dir = api.C.srcFor('wallpapers');
   const picked = new Set(); let list = [];
@@ -23,11 +23,11 @@ function folderTab(api) { return (body, D) => {
     fill(body, where(), tileView({ items: list, key: x => x.path, picked, onChange: draw, word: ['картинка', 'картинки', 'картинок'],
       thumb: x => x.thumb, title: x => x.name.replace(/\.[^.]+$/, ''), sub: x => `${x.name.split('.').pop().toUpperCase()}, ${size(x.size || 0)}`,
       onOpen: edit, openTip: 'Открыть в редакторе', top: [other()],
-      note: 'Отмеченные уходят на читалку как есть. Подогнать под экран — двойной щелчок по картинке.',
+      note: 'Отмеченные уходят на читалку как есть. Подогнать под экран - двойной щелчок по картинке.',
       actions: [h('button', { class: 'btn apply', disabled: !sel.length, onclick: () => toQ(sel) }, h('span', { html: icon('apply') }), 'На читалку', sel.length > 1 ? h('i', { class: 'n' }, String(sel.length)) : null)] }));
   };
   const load = async () => {
-    if (!dir) { fill(body, h('div', { class: 'drop', style: { padding: '36px' } }, h('h2', {}, 'Папка обоев не указана'), h('p', {}, 'Выберите папку с картинками — она запомнится в «Настройках».'), h('button', { class: 'btn primary', onclick: choose }, 'Выбрать папку'))); return; }
+    if (!dir) { fill(body, h('div', { class: 'drop', style: { padding: '36px' } }, h('h2', {}, 'Папка обоев не указана'), h('p', {}, 'Выберите папку с картинками - она запомнится в «Настройках».'), h('button', { class: 'btn primary', onclick: choose }, 'Выбрать папку'))); return; }
     fill(body, where(), loading('Загрузка', 'читаю картинки'));
     try { list = await call('list_images', { dir }); } catch (e) { fill(body, where(), h('p', { class: 'hint' }, String(e)), h('div', {}, other())); return; }
     if (!list.length) { fill(body, where(), h('p', { class: 'hint' }, 'В этой папке нет картинок (JPG, PNG, BMP, WebP).'), h('div', {}, other())); return; }
@@ -44,7 +44,7 @@ export default editorModule({
   desc: 'Картинка на экран читалки: обрежьте, поправьте и добавьте текст.',
   src: 'tools/wallpaper.html',
   applyTitle: 'Сохранить открытые обои и добавить в «На читалку»',
-  // редактор отдаёт картинку через мост (onWallSave) — ждём, пока сохранится
+  // редактор отдаёт картинку через мост (onWallSave) - ждём, пока сохранится
   save: api => exportNow(api, false),
   apply: async api => { if (!ready(api)) return true; return exportNow(api, true); },
   queueWork: (api, w) => Q.add(api.C, items(api, [w]), { quiet: true }),
@@ -75,7 +75,7 @@ export default editorModule({
     if (st.snap) w.restore(JSON.stringify(Object.assign({}, st.snap, { dev: api.cur().id })));
     toast(`Открыта работа «${work.name}»`);
   },
-  // отмеченные обои в «Моих работах» — ещё и копией в любую папку
+  // отмеченные обои в «Моих работах» - ещё и копией в любую папку
   bulk: [
     { label: 'Сохранить в папку…', run: async (api, works) => {
       const d = api.cur();
@@ -87,7 +87,7 @@ export default editorModule({
 });
 
 const ready = api => api.win().__pbw && api.win().__pbw.st.src;
-/** выгрузить картинку из редактора и дождаться, пока она сохранится (и при up — попадёт в «На читалку») */
+/** выгрузить картинку из редактора и дождаться, пока она сохранится (и при up - попадёт в «На читалку») */
 function exportNow(api, up) {
   if (!ready(api)) { toast('Сначала откройте картинку'); return false; }
   return new Promise(res => { const t = setTimeout(() => { api.waiting = null; res(false); }, 60000);

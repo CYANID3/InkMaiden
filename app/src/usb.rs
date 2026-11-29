@@ -69,7 +69,7 @@ mod win {
         unsafe { DeviceIoControl(h, code, std::ptr::null(), 0, out as *mut T as *mut _, std::mem::size_of::<T>() as u32, &mut got, std::ptr::null_mut()) != 0 }
     }
 
-    /// Файловая система, кластер, «грязный» том, размер раздела и диска, поддержка SMART — только чтение
+    /// Файловая система, кластер, «грязный» том, размер раздела и диска, поддержка SMART - только чтение
     pub fn disk(root: &str) -> serde_json::Value {
         use serde_json::json;
         let mut v = json!({});
@@ -139,18 +139,18 @@ mod win {
         call(IOCTL_STORAGE_MEDIA_REMOVAL, &pmr as *const _ as *const _, std::mem::size_of::<PREVENT_MEDIA_REMOVAL>() as u32);
         let ej = call(IOCTL_STORAGE_EJECT_MEDIA, std::ptr::null(), 0);
         unsafe { CloseHandle(h) };
-        if ok && ej { Ok(()) } else { Err("Windows не дала извлечь читалку — извлеките её через значок в области уведомлений.".into()) }
+        if ok && ej { Ok(()) } else { Err("Windows не дала извлечь читалку - извлеките её через значок в области уведомлений.".into()) }
     }
 }
 
-/// Подключённые читалки (только перечень — быстро, раз в пару секунд)
+/// Подключённые читалки (только перечень - быстро, раз в пару секунд)
 /// Буквы дисков, не трогая сами диски (для «извлечённых»: к ним нельзя обращаться, иначе Windows подключит том снова)
 pub fn letters() -> Vec<String> {
     #[cfg(windows)] { win::drives() }
     #[cfg(not(windows))] { std::env::var("INKMAIDEN_FAKE_DRIVES").unwrap_or_default().split(';').filter_map(|s| s.split_once('=')).map(|(p, _)| p.to_string()).collect() }
 }
 
-/// Подключённые читалки, кроме безопасно извлечённых (skip — их корни)
+/// Подключённые читалки, кроме безопасно извлечённых (skip - их корни)
 pub fn list_except(skip: &std::collections::HashSet<String>) -> Vec<Drive> {
     #[cfg(windows)]
     {

@@ -79,8 +79,8 @@ impl Model {
     pub fn full_name(&self) -> String { format!("PocketBook {}", self.name) }
     pub fn ppi(&self) -> u32 { if self.ppi > 0 { self.ppi } else { ((self.width as f64).hypot(self.height as f64) / self.inches).round() as u32 } }
 
-    /// Профиль для обработки и предпросмотра. Размер экрана в мм — из диагонали и пропорций,
-    /// место экрана на корпусе — примерно (сверху ~29 % свободного поля, как у Verse и Color 3).
+    /// Профиль для обработки и предпросмотра. Размер экрана в мм - из диагонали и пропорций,
+    /// место экрана на корпусе - примерно (сверху ~29 % свободного поля, как у Verse и Color 3).
     pub fn to_reader(&self, id: &str, name: &str) -> Reader {
         let diag = (self.width as f64).hypot(self.height as f64);
         let mm = self.inches * 25.4 / diag;

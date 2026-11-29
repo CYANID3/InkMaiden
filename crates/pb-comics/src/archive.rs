@@ -1,4 +1,4 @@
-//! Чтение архивов комиксов: ZIP/CBZ, RAR/CBR, 7Z/CB7. Страницы — картинки в естественном порядке.
+//! Чтение архивов комиксов: ZIP/CBZ, RAR/CBR, 7Z/CB7. Страницы - картинки в естественном порядке.
 
 use pb_core::util::sort_key;
 use std::io::Read;
@@ -31,7 +31,7 @@ pub fn is_page(name: &str) -> bool {
 /// Содержимое архива: страницы по порядку + ComicInfo.xml (если был)
 pub struct Content { pub pages: Vec<(String, Vec<u8>)>, pub comic_info: Option<Vec<u8>> }
 
-/// Прочитать всё. `want` — если задан, читаются только эти номера страниц (по порядку), остальные пропускаются.
+/// Прочитать всё. `want` - если задан, читаются только эти номера страниц (по порядку), остальные пропускаются.
 pub fn read(path: &Path, want: Option<&[usize]>) -> Result<Content, String> {
     let kind = kind_of(path);
     let mut all: Vec<(String, Option<Vec<u8>>)> = Vec::new();
@@ -88,7 +88,7 @@ fn finish(all: Vec<(String, Option<Vec<u8>>)>, ci: Option<Vec<u8>>) -> Content {
     Content { pages: all.into_iter().map(|(n, b)| (n, b.unwrap_or_default())).collect(), comic_info: ci }
 }
 
-/// Сколько страниц и их общий вес — быстро для ZIP, иначе через чтение
+/// Сколько страниц и их общий вес - быстро для ZIP, иначе через чтение
 pub fn page_count(path: &Path) -> usize {
     if kind_of(path) == Kind::Zip {
         if let Ok(z) = std::fs::File::open(path).map_err(|_| ()).and_then(|f| zip::ZipArchive::new(f).map_err(|_| ())) { return z.file_names().filter(|n| is_page(n)).count() }

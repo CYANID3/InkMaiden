@@ -16,7 +16,7 @@ pub struct Book {
     pub format: Format,
     pub size: u64,
     pub meta: Meta,
-    /// не читается — что случилось
+    /// не читается - что случилось
     pub error: Option<String>,
 }
 
@@ -25,12 +25,12 @@ pub struct Scan { pub root: PathBuf, pub books: Vec<Book>, pub skipped: BTreeMap
 
 fn skip_dir(name: &str) -> bool {
     let l = name.to_lowercase();
-    matches!(l.as_str(), "system" | "applications" | "_backup" | "$recycle.bin" | "system volume information") || l.starts_with('.')
+    matches!(l.as_str(), "system" | "applications" | "koreader" | "_backup" | "$recycle.bin" | "system volume information" | "lost+found") || l.starts_with('.') || l.ends_with(".sdr")
 }
 
 pub fn scan(root: &Path, with_txt: bool) -> Scan { scan_with(root, with_txt, &|_, _| {}) }
 
-/// То же с прогрессом: progress(прочитано книг, всего книг). Книги читаются параллельно, порядок — как в проводнике.
+/// То же с прогрессом: progress(прочитано книг, всего книг). Книги читаются параллельно, порядок - как в проводнике.
 pub fn scan_with(root: &Path, with_txt: bool, progress: &(dyn Fn(usize, usize) + Sync)) -> Scan {
     use rayon::prelude::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -83,7 +83,7 @@ pub struct Job {
     /// новая обложка (JPEG) или ничего
     #[serde(default)]
     pub cover: Option<Vec<u8>>,
-    /// куда убрать прежнюю версию готовой книги перед заменой (папка «Бэкапы\Книги»); нет — просто заменить
+    /// куда убрать прежнюю версию готовой книги перед заменой (папка «Бэкапы\Книги»); нет - просто заменить
     #[serde(skip)]
     pub backup: Option<std::path::PathBuf>,
     /// находки чистки (учитываются только отмеченные); в интерфейсе с 0.8.1 не используется
@@ -98,7 +98,7 @@ pub struct Job {
     /// поправленные части книги
     #[serde(default)]
     pub parts: Vec<crate::edit::PartEdit>,
-    /// своё имя готового файла (только имя, без папок): «Автор — Название.epub»; нет — как у исходного (TXT → .fb2)
+    /// своё имя готового файла (только имя, без папок): «Автор - Название.epub»; нет - как у исходного (TXT → .fb2)
     #[serde(default)]
     pub out_name: Option<String>,
 }
@@ -107,7 +107,7 @@ pub struct Job {
 #[derive(Clone, Debug, Serialize)]
 pub struct Done { pub path: PathBuf, pub rel: String, pub removed: usize, pub links: usize, pub bytes: u64 }
 
-/// Путь готовой книги внутри папки готового: та же папка, что у исходной; имя — своё (если задано и годится) или исходное (TXT → .fb2)
+/// Путь готовой книги внутри папки готового: та же папка, что у исходной; имя - своё (если задано и годится) или исходное (TXT → .fb2)
 pub fn out_rel(b: &Book, name: Option<&str>) -> String {
     let legacy = if b.format == Format::Txt { format!("{}.fb2", b.rel.strip_suffix(".txt").or(b.rel.strip_suffix(".TXT")).unwrap_or(&b.rel)) } else { b.rel.clone() };
     match name.filter(|n| safe_name(n)) {
@@ -121,7 +121,7 @@ pub fn safe_name(n: &str) -> bool {
     !t.is_empty() && t.len() <= 240 && t == n && !t.ends_with('.') && t != "." && t != ".."
         && !t.chars().any(|c| matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || (c as u32) < 32)
 }
-/// Куда ляжет готовая книга — чтобы пропускать уже готовые
+/// Куда ляжет готовая книга - чтобы пропускать уже готовые
 pub fn out_path(b: &Book, out: &Path) -> PathBuf { out.join(out_rel(b, None)) }
 /// Готовая книга есть и не старше оригинала
 pub fn is_done(b: &Book, out: &Path) -> bool { newer_or_same(&b.path, &out_path(b, out)) }
@@ -174,7 +174,7 @@ pub fn process(b: &Book, out: &Path, job: &Job) -> Result<Done, String> {
     }
     if let Some(r) = named { rel = r }
     let dst = out.join(&rel);
-    // та же книга уже лежит в готовом — не переписывать (меньше записи на диск, прежняя копия не теряется)
+    // та же книга уже лежит в готовом - не переписывать (меньше записи на диск, прежняя копия не теряется)
     if std::fs::metadata(&dst).map(|m| m.len() == data.len() as u64).unwrap_or(false) && std::fs::read(&dst).map(|b| b == data).unwrap_or(false) {
         // отметить свежей, чтобы «Только новые» считала её готовой
         if let Ok(f) = std::fs::File::options().write(true).open(&dst) { let _ = f.set_modified(std::time::SystemTime::now()); }
@@ -184,7 +184,7 @@ pub fn process(b: &Book, out: &Path, job: &Job) -> Result<Done, String> {
     // сначала новая версия целиком во временный файл: при сбое или нехватке места готовая книга остаётся прежней
     let tmp = dst.with_extension("inkmaiden-tmp");
     if let Err(e) = std::fs::write(&tmp, &data) { let _ = std::fs::remove_file(&tmp); return Err(format!("не записать {}: {e}", dst.display())) }
-    // прежняя версия — в «Бэкапы» (одна на книгу: новая копия заменяет старую)
+    // прежняя версия - в «Бэкапы» (одна на книгу: новая копия заменяет старую)
     if let (Some(b), true) = (&job.backup, dst.exists()) {
         let bp = b.join(&rel);
         let moved = bp.parent().map(|d| std::fs::create_dir_all(d).is_ok()).unwrap_or(false)

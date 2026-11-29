@@ -157,7 +157,7 @@ pub fn sharpen(p: &mut Pix, amount: i32) {
     } } }
 }
 
-/// Вписать в экран (как просмотрщик читалки), поля — цвета бумаги
+/// Вписать в экран (как просмотрщик читалки), поля - цвета бумаги
 pub fn fit(p: &Pix, sw: u32, sh: u32, bg: u8) -> Pix {
     let k = (sw as f32 / p.w as f32).min(sh as f32 / p.h as f32);
     let (w, h) = (((p.w as f32 * k).round() as u32).max(1), ((p.h as f32 * k).round() as u32).max(1));

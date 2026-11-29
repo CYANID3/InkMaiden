@@ -1,7 +1,7 @@
 //! «Рабочий стол»: какие приложения видны в «Приложениях» читалки и на главном экране, их названия, значки, группы.
-//! Файлы на читалке: system/config/desktop/view.json (пользовательская копия; если её нет — прошивка берёт заводскую
+//! Файлы на читалке: system/config/desktop/view.json (пользовательская копия; если её нет - прошивка берёт заводскую
 //! из /ebrmain, по USB её не видно) и system/config/apps.json (панель главного экрана).
-//! Чтение — здесь; запись — только из «На читалку» (desktop_apply / desktop_restore / desktop_reset).
+//! Чтение - здесь; запись - только из «На читалку» (desktop_apply / desktop_restore / desktop_reset).
 //! Правки хранятся как план и накладываются на файл, который лежит на читалке в момент записи: если на самой читалке
 //! что-то поменяли после снимка, это не затрётся. Перед записью прежние файлы копируются на компьютер
 //! (<папка программы>\<читалка>\Desktop_backups\<время>).
@@ -26,7 +26,7 @@ fn sys_info(dir: &Path) -> Value {
     if let Ok(t) = std::fs::read_to_string(dir.join("paths.txt")) {
         for l in t.lines() { if let Some((p, v)) = l.rsplit_once('\t') { paths.insert(p.to_string(), json!(v.trim() == "1")); } }
     }
-    // значения ключей из настроек читалки (flags.txt, например have_pbcloud — условие has_cloud в каталоге)
+    // значения ключей из настроек читалки (flags.txt, например have_pbcloud - условие has_cloud в каталоге)
     let mut flags = Map::new();
     if let Ok(t) = std::fs::read_to_string(dir.join("flags.txt")) {
         for l in t.lines() { if let Some((k, v)) = l.split_once('=') { flags.insert(k.trim().to_string(), json!(v.trim())); } }
@@ -53,13 +53,13 @@ fn write_atomic(p: &Path, data: &[u8]) -> Result<(), String> {
     std::fs::write(&tmp, data).map_err(|e| format!("{}: {e}", p.display()))?;
     std::fs::rename(&tmp, p).map_err(|e| format!("{}: {e}", p.display()))
 }
-/// записать и сразу прочитать обратно: если файл не читается как JSON — вернуть прежний из копии (или убрать новый)
+/// записать и сразу прочитать обратно: если файл не читается как JSON - вернуть прежний из копии (или убрать новый)
 fn write_checked(p: &Path, data: &[u8], backup: &Path) -> Result<(), String> {
     write_atomic(p, data)?;
     let ok = std::fs::read(p).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).is_some();
     if ok { return Ok(()) }
     match std::fs::read(backup) { Ok(b) => { write_atomic(p, &b)?; } Err(_) => { let _ = std::fs::remove_file(p); } }
-    Err(format!("{}: записанный файл не прочитался — вернул прежний, ничего не изменилось.", p.display()))
+    Err(format!("{}: записанный файл не прочитался - вернул прежний, ничего не изменилось.", p.display()))
 }
 fn pretty(v: &Value) -> Vec<u8> {
     // как у прошивки: отступ 4 пробела, UTF-8 без BOM
@@ -80,7 +80,7 @@ fn icon_url(root: &Path, rel: &str) -> Option<String> {
     Some(format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(out.into_inner())))
 }
 
-/// Что сейчас на рабочем столе. Читалка подключена — с неё (и снимок на компьютер), иначе — последний снимок.
+/// Что сейчас на рабочем столе. Читалка подключена - с неё (и снимок на компьютер), иначе - последний снимок.
 /// { source: 'reader'|'snapshot'|'none', view, custom (была ли своя копия view.json), panel, files: [приложения в applications], icons: { путь: dataURL } }
 #[tauri::command]
 pub async fn desktop_read(h: tauri::AppHandle, device: String) -> Result<Value, String> {
@@ -114,7 +114,7 @@ pub async fn desktop_read(h: tauri::AppHandle, device: String) -> Result<Value, 
                 }
             }
         }
-        // снимок на компьютер — чтобы видеть и без читалки (только сами файлы настроек и список приложений)
+        // снимок на компьютер - чтобы видеть и без читалки (только сами файлы настроек и список приложений)
         if let Some(r) = &root {
             let s = snap.join("reader");
             for rel in [VIEW, PANEL] {
@@ -127,7 +127,7 @@ pub async fn desktop_read(h: tauri::AppHandle, device: String) -> Result<Value, 
             for p in icons.keys() { let rel = p.trim_start_matches("/mnt/ext1/"); let src = r.join(rel); let dst = s.join(rel);
                 if src.exists() { let _ = std::fs::create_dir_all(dst.parent().unwrap()); let _ = std::fs::copy(&src, &dst); } }
         }
-        // своей копии нет — показываем точный заводской (из отчёта модуля), иначе примерный
+        // своей копии нет - показываем точный заводской (из отчёта модуля), иначе примерный
         let si = sys_info(&sys);
         let custom = view.is_some();
         let view = view.or_else(|| si["view"].as_object().map(|_| si["view"].clone()));
@@ -145,7 +145,7 @@ fn backup(app: &App, device: &str, root: &Path) -> Result<String, String> {
         let src = root.join(rel);
         if src.exists() { std::fs::create_dir_all(dir.join(rel).parent().unwrap()).map_err(|e| e.to_string())?; std::fs::copy(&src, dir.join(rel)).map_err(|e| e.to_string())?; any = true; }
     }
-    if !any { std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?; std::fs::write(dir.join("заводской.txt"), "Своей копии view.json не было — читалка показывала заводской рабочий стол.").ok(); }
+    if !any { std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?; std::fs::write(dir.join("заводской.txt"), "Своей копии view.json не было - читалка показывала заводской рабочий стол.").ok(); }
     Ok(stamp)
 }
 
@@ -154,15 +154,15 @@ fn backup(app: &App, device: &str, root: &Path) -> Result<String, String> {
 pub fn desktop_apply(app: tauri::State<App>, device: String, plan: Plan) -> Result<Vec<String>, String> {
     let root = app.connected_root(&device).ok_or("Читалка не подключена.")?;
     let stamp = backup(&app, &device, &root)?;
-    let mut log = vec![format!("прежние файлы — копия на компьютере ({stamp})")];
+    let mut log = vec![format!("прежние файлы - копия на компьютере ({stamp})")];
     if !plan.apps.is_empty() {
-        // основа — файл на читалке; если своей копии нет — точный заводской из отчёта модуля; по догадке не пишем
+        // основа - файл на читалке; если своей копии нет - точный заводской из отчёта модуля; по догадке не пишем
         let mut view = match read_json(&root.join(VIEW)) {
             Some(v) => v,
             None => read_json(&sys_dir(&app, &device).join("view.json"))
-                .ok_or("Заводской рабочий стол этой читалки неизвестен — сначала снимите отчёт модулем диагностики («Рабочий стол» → «Узнать точно»).")?,
+                .ok_or("Заводской рабочий стол этой читалки неизвестен - сначала снимите отчёт модулем диагностики («Рабочий стол» → «Узнать точно»).")?,
         };
-        // удалить свои приложения: файл и значки — сначала копия на компьютер (в ту же резервную копию), потом с читалки
+        // удалить свои приложения: файл и значки - сначала копия на компьютер (в ту же резервную копию), потом с читалки
         let bk = backups(&app, &device).join(&stamp);
         for op in plan.apps.iter().filter(|o| o.uninstall) {
             for rel in app_files(&view, &op.key, op.path.as_deref()) {
@@ -172,7 +172,7 @@ pub fn desktop_apply(app: tauri::State<App>, device: String, plan: Plan) -> Resu
                 std::fs::create_dir_all(dst.parent().unwrap()).map_err(|e| e.to_string())?;
                 std::fs::copy(&src, &dst).map_err(|e| format!("{rel}: {e}"))?;
                 std::fs::remove_file(&src).map_err(|e| format!("{rel}: {e}"))?;
-                log.push(format!("{rel} удалён (копия — на компьютере)"));
+                log.push(format!("{rel} удалён (копия - на компьютере)"));
             }
         }
         apply_plan(&mut view, &plan);
@@ -202,26 +202,26 @@ pub fn desktop_backups(app: tauri::State<App>, device: String) -> Vec<Value> {
     out
 }
 
-/// Вернуть из копии (stamp) или к заводскому ("factory": своя копия view.json удаляется) — только из «На читалку»
+/// Вернуть из копии (stamp) или к заводскому ("factory": своя копия view.json удаляется) - только из «На читалку»
 #[tauri::command]
 pub fn desktop_restore(app: tauri::State<App>, device: String, stamp: String) -> Result<Vec<String>, String> {
     let root = app.connected_root(&device).ok_or("Читалка не подключена.")?;
     let now = backup(&app, &device, &root)?;
-    let mut log = vec![format!("текущие файлы — копия на компьютере ({now})")];
+    let mut log = vec![format!("текущие файлы - копия на компьютере ({now})")];
     if stamp == "factory" {
-        if root.join(VIEW).exists() { std::fs::remove_file(root.join(VIEW)).map_err(|e| e.to_string())?; log.push(format!("{VIEW} удалён — читалка возьмёт заводской")); }
+        if root.join(VIEW).exists() { std::fs::remove_file(root.join(VIEW)).map_err(|e| e.to_string())?; log.push(format!("{VIEW} удалён - читалка возьмёт заводской")); }
         return Ok(log)
     }
     let src = backups(&app, &device).join(stamp.replace(['/', '\\', '.'], ""));
     if !src.is_dir() { return Err("Такой резервной копии нет.".into()) }
     if src.join("заводской.txt").exists() && !src.join(VIEW).exists() {
         if root.join(VIEW).exists() { std::fs::remove_file(root.join(VIEW)).map_err(|e| e.to_string())?; }
-        log.push("рабочий стол — заводской, как было тогда".into());
+        log.push("рабочий стол - заводской, как было тогда".into());
     }
     for rel in [VIEW, PANEL] {
         if let Ok(b) = std::fs::read(src.join(rel)) { write_atomic(&root.join(rel), &b)?; log.push(format!("{rel} возвращён")); }
     }
-    // удалённые тогда приложения и значки — обратно
+    // удалённые тогда приложения и значки - обратно
     fn walk(p: &Path, out: &mut Vec<PathBuf>) { if let Ok(rd) = std::fs::read_dir(p) { for e in rd.flatten() { let q = e.path(); if q.is_dir() { walk(&q, out) } else { out.push(q) } } } }
     let mut files = vec![]; walk(&src.join("applications"), &mut files);
     for f in files {

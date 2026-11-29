@@ -10,7 +10,9 @@ use std::path::{Path, PathBuf};
 #[derive(Clone, Debug, Serialize)]
 pub struct Item {
     pub path: PathBuf,
-    /// папка относительно корня ('' — сам корень)
+    /// папка-источник, из которой взят том (их может быть несколько: «Манга» и «Комиксы»)
+    pub src: PathBuf,
+    /// папка относительно корня ('' - сам корень)
     pub rel: String,
     pub file_name: String,
     pub kind: Kind,
@@ -38,7 +40,7 @@ fn walk(dir: &Path, recurse: bool, skip: &[PathBuf], out: &mut Vec<PathBuf>) {
 }
 
 impl Plan {
-    /// Найти архивы. `skip` — папки, которые не трогать (бэкапы, результат).
+    /// Найти архивы. `skip` - папки, которые не трогать (бэкапы, результат).
     pub fn scan(root: &Path, recurse: bool, rename: bool, skip: &[PathBuf]) -> Plan {
         let mut files = vec![]; walk(root, recurse, skip, &mut files);
         let mut groups: HashMap<PathBuf, Vec<PathBuf>> = HashMap::new();
@@ -58,7 +60,7 @@ impl Plan {
                 let mut parts = split_parts(&base);
                 for v in [&mut parts.vol, &mut parts.ch] { let t = v.trim_start_matches('0'); if v.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(false) { *v = if t.is_empty() || !t.starts_with(|c: char| c.is_ascii_digit()) { format!("0{t}") } else { t.to_string() } } }
                 items.push(Item {
-                    path: p.clone(), rel: rel.clone(), file_name: p.file_name().unwrap().to_string_lossy().to_string(),
+                    path: p.clone(), src: root.to_path_buf(), rel: rel.clone(), file_name: p.file_name().unwrap().to_string_lossy().to_string(),
                     kind: kind_of(p), size: p.metadata().map(|m| m.len()).unwrap_or(0), base, parts,
                     n: format!("{:0>w$}", k + 1, w = nw), folder: d.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default(),
                     new_name: p.file_name().unwrap().to_string_lossy().to_string(),
@@ -68,13 +70,26 @@ impl Plan {
         Plan { root: root.to_path_buf(), items }
     }
 
+    /// Несколько папок-источников одним списком (первая - основная). Повторы и вложенные друг в друга папки пропускаются.
+    pub fn scan_many(roots: &[PathBuf], recurse: bool, rename: bool, skip: &[PathBuf]) -> Plan {
+        let mut used: Vec<PathBuf> = vec![];
+        let mut out = Plan { root: roots.first().cloned().unwrap_or_default(), items: vec![] };
+        for r in roots {
+            if !r.is_dir() || used.iter().any(|u| r.starts_with(u) || u.starts_with(r)) { continue }
+            // папка внутри уже просканированной (или наоборот) пропускается - её тома и так в списке
+            out.items.extend(Plan::scan(r, recurse, rename, skip).items);
+            used.push(r.clone());
+        }
+        out
+    }
+
     /// Итоговые имена по шаблону; повторы в одной папке получают « (2)»
     pub fn set_names(&mut self, template: &str, rename: bool, to_cbz: bool) {
         self.set_names_by(template, &std::collections::HashMap::new(), rename, to_cbz)
     }
 
     /// Названия по шаблонам: у подпапки может быть свой шаблон (`by_dir`: папка от корня → шаблон, действует и на вложенные;
-    /// берётся самая глубокая подходящая), остальным — общий `template`.
+    /// берётся самая глубокая подходящая), остальным - общий `template`.
     pub fn set_names_by(&mut self, template: &str, by_dir: &std::collections::HashMap<String, String>, rename: bool, to_cbz: bool) {
         let mut used = HashSet::new();
         for it in self.items.iter_mut() {
@@ -91,7 +106,7 @@ impl Plan {
     /// Состояние плана не меняется.
     pub fn name_samples(&self, templates: &[String]) -> Option<(String, Vec<String>)> { self.name_samples_in(templates, "") }
 
-    /// Пример по тому из папки `dir` (и её вложенных); пустая — из всех
+    /// Пример по тому из папки `dir` (и её вложенных); пустая - из всех
     pub fn name_samples_in(&self, templates: &[String], dir: &str) -> Option<(String, Vec<String>)> {
         let norm = |x: &str| x.replace('\\', "/").trim_matches('/').to_string();
         let d = norm(dir);
@@ -105,7 +120,7 @@ impl Plan {
     pub fn total_size(&self) -> u64 { self.items.iter().map(|i| i.size).sum() }
 }
 
-/// имя тома без расширения по шаблону (пустой шаблон — исправленное исходное название)
+/// имя тома без расширения по шаблону (пустой шаблон - исправленное исходное название)
 fn base_name(it: &Item, template: &str, rename: bool) -> String {
     let mut base = it.base.clone();
     if rename && !template.is_empty() {
@@ -118,7 +133,7 @@ fn base_name(it: &Item, template: &str, rename: bool) -> String {
     base.chars().filter(|c| !"\\/:*?\"<>|".contains(*c)).collect()
 }
 
-/// Шаблон для папки `rel`: самый глубокий из `by_dir`, чья папка — она сама или её родитель; иначе общий
+/// Шаблон для папки `rel`: самый глубокий из `by_dir`, чья папка - она сама или её родитель; иначе общий
 pub fn template_for<'a>(rel: &str, general: &'a str, by_dir: &'a std::collections::HashMap<String, String>) -> &'a str {
     let norm = |x: &str| x.replace('\\', "/").trim_matches('/').to_string();
     let r = norm(rel);
@@ -128,6 +143,19 @@ pub fn template_for<'a>(rel: &str, general: &'a str, by_dir: &'a std::collection
 
 #[cfg(test)]
 mod by_dir_tests {
+    #[test]
+    fn scan_many_keeps_source_folder() {
+        let base = std::env::temp_dir().join(format!("pbc-many-{}", std::process::id()));
+        let (m, k) = (base.join("Манга"), base.join("Комиксы"));
+        std::fs::create_dir_all(m.join("BERSERK/Том 1")).unwrap(); std::fs::create_dir_all(k.join("Пацаны")).unwrap();
+        std::fs::write(m.join("BERSERK/Том 1/Берсерк 001.cbz"), b"x").unwrap();
+        std::fs::write(k.join("Пацаны/Пацаны 01.cbz"), b"x").unwrap();
+        let p = super::Plan::scan_many(&[m.clone(), k.clone(), m.join("BERSERK")], true, false, &[]);
+        assert_eq!(p.items.len(), 2, "вложенная папка не сканируется второй раз");
+        assert_eq!(p.items[0].src, m); assert_eq!(p.items[0].rel.replace('\\', "/"), "BERSERK/Том 1");
+        assert_eq!(p.items[1].src, k); assert_eq!(p.root, m);
+        let _ = std::fs::remove_dir_all(base);
+    }
     #[test]
     fn deepest_folder_template_wins() {
         let mut m = std::collections::HashMap::new();

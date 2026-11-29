@@ -1,5 +1,5 @@
-//! TXT → FB2: кодировка угадывается, абзацы — по пустым строкам или по строкам, главы — по заголовкам
-//! («Глава 1», «ЧАСТЬ ВТОРАЯ», «Пролог», «Chapter 3», римские цифры, «* * *» — разрыв внутри главы).
+//! TXT → FB2: кодировка угадывается, абзацы - по пустым строкам или по строкам, главы - по заголовкам
+//! («Глава 1», «ЧАСТЬ ВТОРАЯ», «Пролог», «Chapter 3», римские цифры, «* * *» - разрыв внутри главы).
 
 use crate::meta::Meta;
 use crate::text::{esc, today};
@@ -13,7 +13,7 @@ pub fn to_fb2(text: &str, meta: &Meta) -> Vec<u8> {
     let is_head = |p: &str| p.chars().count() <= 80 && head.is_match(p).unwrap_or(false);
     let mut paras: Vec<String> = vec![];
     if blank > lines.len() / 8 {
-        // абзацы разделены пустыми строками, внутри — перенос по ширине; заголовок в первой строке — отдельно
+        // абзацы разделены пустыми строками, внутри - перенос по ширине; заголовок в первой строке - отдельно
         for blk in Regex::new(r"\n\s*\n").unwrap().split(&text).flatten() {
             let mut ls: Vec<&str> = blk.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
             if ls.len() > 1 && is_head(ls[0]) { paras.push(ls.remove(0).to_string()) }

@@ -1,8 +1,8 @@
 #!/bin/sh
-# InkMaiden — модуль диагностики для PocketBook.
+# InkMaiden - модуль диагностики для PocketBook.
 # Только читает сведения о системе (/proc, /sys, /ebrmain) и пишет отчёт:
 #   /mnt/ext1/system/inkmaiden/diag.txt и копии заводского рабочего стола в system/inkmaiden/desktop
-# Ничего не меняет в настройках и системе. Удалить модуль — удалить этот файл (или кнопкой в InkMaiden).
+# Ничего не меняет в настройках и системе. Удалить модуль - удалить этот файл (или кнопкой в InkMaiden).
 OUT="${INKMAIDEN_OUT:-/mnt/ext1/system/inkmaiden}"
 mkdir -p "$OUT" || exit 1
 TMP="$OUT/diag.tmp"
@@ -17,7 +17,7 @@ kv() { for f in "$@"; do [ -f "$f" ] && [ -r "$f" ] && echo "$(basename "$f")=$(
   sec firmware; show /ebrmain/version.txt; show /ebrmain/config/version.txt
   sec ebrmain; ls /ebrmain 2>/dev/null
   sec fwfiles; ls /mnt/ext1/system/config/firmware /ebrmain/config 2>/dev/null
-  # номер прошивки (U743K3.6.10.2433): только небольшие текстовые файлы (до 256 КБ) — программы прошивки не читаются:
+  # номер прошивки (U743K3.6.10.2433): только небольшие текстовые файлы (до 256 КБ) - программы прошивки не читаются:
   # grep по большим двоичным файлам на читалке может работать минутами и съесть память
   P="[A-Za-z][0-9]{3}[A-Za-z0-9]*[.][0-9]+[.][0-9]+([.][0-9]+)?"
   sec fwgrep
@@ -59,17 +59,33 @@ kv() { for f in "$@"; do [ -f "$f" ] && [ -r "$f" ] && echo "$(basename "$f")=$(
   done
   sec fb; kv /sys/class/graphics/fb0/name /sys/class/graphics/fb0/virtual_size /sys/class/graphics/fb0/bits_per_pixel
   sec net; for d in /sys/class/net/*; do [ -d "$d" ] && echo "$(basename "$d")=$(show "$d/operstate")"; done
+  # иконка сна: какая тема выбрана, какие папки тем есть у пользователя и что из них ищет прошивка.
+  # Программы прошивки читаются только по строкам с «lock_background» и только небольшие (до 40 МБ)
+  sec sleep_cfg
+  for f in /mnt/ext1/system/config/global.cfg /ebrmain/config/global.cfg /ebrmain/config/device.cfg; do
+    [ -f "$f" ] && grep -i -E "^(theme|skin|style|offlogo|bootlogo|sleep|lock|screensaver|logo)[a-z_]*=" "$f" 2>/dev/null | sed "s|^|$f: |" | head -n 20
+  done
+  sec sleep_themes; ls -l /ebrmain/themes 2>/dev/null | head -n 30
+  sec sleep_user; ls -lR /mnt/ext1/system/resources 2>/dev/null | head -n 60
+  sec sleep_find; find /ebrmain /mnt/ext1/system /mnt/secure -iname "*lock_background*" 2>/dev/null | head -n 20
+  sec sleep_refs
+  for f in /ebrmain/lib/libinkview.so* /usr/lib/libinkview.so* /ebrmain/bin/taskmgr* /ebrmain/bin/*lock* /ebrmain/bin/*sleep*; do
+    [ -f "$f" ] || continue
+    n=$(wc -c < "$f" 2>/dev/null); [ -n "$n" ] && [ "$n" -lt 41943040 ] 2>/dev/null || continue
+    grep -a -o -E "[A-Za-z0-9_./%-]*lock_background[A-Za-z0-9_./%-]*" "$f" 2>/dev/null | sort -u | head -n 10 | sed "s|^|$(basename "$f"): |"
+  done
+  step "иконка сна: готово"
   sec dmesg; dmesg 2>/dev/null | grep -i -E "mmc|i/o error|fat-fs|ext4|vfat|ecc|crc" | tail -n 80
 } > "$TMP" 2>/dev/null
 step "сбор: готово"
-# рабочий стол: точный заводской список приложений (по USB /ebrmain не виден) — копии в $OUT/desktop
+# рабочий стол: точный заводской список приложений (по USB /ebrmain не виден) - копии в $OUT/desktop
 D="$OUT/desktop"; mkdir -p "$D"
 for f in /ebrmain/config/desktop/* /ebrmain/config/desktop_apps.cfg; do
   [ -f "$f" ] || continue
   n=$(wc -c < "$f" 2>/dev/null); [ -n "$n" ] && [ "$n" -lt 1048576 ] 2>/dev/null && cp -f "$f" "$D/" 2>/dev/null
 done
 { ls /ebrmain/bin 2>/dev/null; ls /ebrmain/applications 2>/dev/null; } > "$D/bin.txt"
-# какие программы из каталога есть на самом деле: каждый "path" из каталога проверяется на читалке (есть — 1, нет — 0)
+# какие программы из каталога есть на самом деле: каждый "path" из каталога проверяется на читалке (есть - 1, нет - 0)
 : > "$D/paths.txt"
 for f in /ebrmain/config/desktop/*.json; do
   [ -f "$f" ] || continue
@@ -78,7 +94,7 @@ for f in /ebrmain/config/desktop/*.json; do
   done >> "$D/paths.txt"
 done
 # названия приложений на языке читалки: только строки @Ключ=… (небольшая выборка, не весь файл)
-# папка apps рядом с каталогом — копии файлов (плоско, с приставкой apps__)
+# папка apps рядом с каталогом - копии файлов (плоско, с приставкой apps__)
 for f in /ebrmain/config/desktop/apps/*; do
   [ -f "$f" ] || continue
   n=$(wc -c < "$f" 2>/dev/null); [ -n "$n" ] && [ "$n" -lt 1048576 ] 2>/dev/null && cp -f "$f" "$D/apps__$(basename "$f")" 2>/dev/null
@@ -94,7 +110,7 @@ for k in partner $(sed 's/^[^=]*=//' /ebrmain/config/desktop_apps.cfg 2>/dev/nul
 done
 L=/ebrmain/language/ru.txt; [ -r "$L" ] || L=/ebrmain/language/en.txt
 [ -r "$L" ] && grep -E "^@[A-Za-z_]+=" "$L" 2>/dev/null | head -n 4000 > "$D/lang.txt"
-# коротко — и в сам отчёт: что за файлы и какого вида (чтобы InkMaiden знал формат этой прошивки)
+# коротко - и в сам отчёт: что за файлы и какого вида (чтобы InkMaiden знал формат этой прошивки)
 {
   echo "@@@ desktop_files"; ls -l /ebrmain/config/desktop /ebrmain/config/desktop_apps.cfg 2>/dev/null
   echo "@@@ desktop_apps"; ls /ebrmain/applications 2>/dev/null | head -n 80

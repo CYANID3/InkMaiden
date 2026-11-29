@@ -1,4 +1,4 @@
-//! Профиль читалки — всё, что нужно для обработки страниц и предпросмотра: экран, корпус, имитация e-ink, умолчания комиксов.
+//! Профиль читалки - всё, что нужно для обработки страниц и предпросмотра: экран, корпус, имитация e-ink, умолчания комиксов.
 //! Профили создаются из справочника моделей (models.rs) при «Запомнить устройство» (devices.rs).
 
 use serde::{Deserialize, Serialize};
@@ -20,7 +20,7 @@ pub struct Screen {
 }
 fn d16() -> u32 { 16 }
 
-/// Корпус — для рисунка читалки в предпросмотре
+/// Корпус - для рисунка читалки в предпросмотре
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Body {
     pub width_mm: f64,
@@ -49,7 +49,7 @@ pub struct Simulation {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ComicsDefaults {
     pub max_height: u32,
-    /// "all" — всё серым, "auto" — ч/б страницы серым, "off" — цвет как есть
+    /// "all" - всё серым, "auto" - ч/б страницы серым, "off" - цвет как есть
     pub gray: String,
     #[serde(default)]
     pub keep_color_pages: bool,

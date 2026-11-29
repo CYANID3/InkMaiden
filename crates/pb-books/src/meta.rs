@@ -82,7 +82,7 @@ pub fn fb2_meta(src: &str) -> Result<Meta, String> {
 
 /// Путь к OPF из META-INF/container.xml
 pub fn opf_path(z: &ZipBook) -> Result<String, String> {
-    let c = z.get("META-INF/container.xml").ok_or("нет META-INF/container.xml — это не EPUB")?;
+    let c = z.get("META-INF/container.xml").ok_or("нет META-INF/container.xml - это не EPUB")?;
     let s = decode_xml(c);
     let doc = parse(&s)?;
     let rf = doc.descendants().find(|n| is(n, "rootfile")).ok_or("в container.xml нет rootfile")?;
@@ -132,7 +132,7 @@ pub fn epub_meta(z: &ZipBook) -> Result<Meta, String> {
 pub const THUMB: &str = "http://schemas.openxmlformats.org/package/2006/relationships/metadata/thumbnail";
 
 pub fn fb3_meta(z: &ZipBook) -> Result<Meta, String> {
-    let rels = decode_xml(z.get("_rels/.rels").ok_or("нет _rels/.rels — это не FB3")?);
+    let rels = decode_xml(z.get("_rels/.rels").ok_or("нет _rels/.rels - это не FB3")?);
     let rd = parse(&rels)?;
     let mut m = Meta::default();
     for r in rd.root_element().children().filter(|n| is(n, "Relationship")) {

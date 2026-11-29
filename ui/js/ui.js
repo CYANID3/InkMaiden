@@ -2,7 +2,7 @@
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
-// разметка из строк (значки SVG) разбирается один раз, дальше — копия готового (в длинных списках их сотни)
+// разметка из строк (значки SVG) разбирается один раз, дальше - копия готового (в длинных списках их сотни)
 const TPL = new Map();
 function fromHtml(el, v) {
   let t = TPL.get(v);
@@ -44,8 +44,8 @@ export const plural = (n, a, b, c) => { const m = n % 10, d = n % 100; return m 
 export const pct = (a, b) => { const p = Math.round(100 * (1 - b / Math.max(1, a))); return p >= 0 ? `−${p} %` : `+${-p} %`; };
 
 let tt = 0;
-/* ---------- Мэйди — помощница InkMaiden. Позы: sit, hug, read, ask, sleep, cheer, peek, usb (ui/img/maidy/*.webp).
-   Появляется только на пустых и «ждущих» экранах; движение — mz-bob / mz-busy / mz-breathe / mz-pop, выключается
+/* ---------- Мэйди - помощница InkMaiden. Позы: sit, hug, read, ask, sleep, cheer, peek, usb (ui/img/maidy/*.webp).
+   Появляется только на пустых и «ждущих» экранах; движение - mz-bob / mz-busy / mz-breathe / mz-pop, выключается
    системной настройкой «уменьшить движение». */
 export const maidy = (pose, cls = '', style = null) => h('div', { class: 'maidy ' + cls, style, 'aria-hidden': 'true' },
   h('img', { src: `img/maidy/${pose}.webp`, alt: '', draggable: 'false' }));
@@ -105,6 +105,11 @@ export const icon = name => {
     ready: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="m9 13 2 2 4-4"/>',
     map: '<path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4z"/><path d="M9 4v13M15 6.5v13"/>',
     arrow: '<path d="M5 12h13M13 6l6 6-6 6"/>',
+    filter: '<path d="M4 5h16l-6 8v5l-4 2v-7z"/>',
+    undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+    redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+    bold: '<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z" stroke-width="2.2"/>',
+    italic: '<path d="M10 5h8M6 19h8M14 5l-4 14" stroke-width="2"/>',
     left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
   }[name] || '';
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -127,7 +132,7 @@ setInterval(() => document.querySelectorAll('.live').forEach(el => { if (el._fmt
 /* ---------------------------------------------------------------- единая индикация долгих операций */
 
 /**
- * Строка прогресса: этап, проценты, полоса. value — 0…1, или < 0 / null — «идёт, сколько осталось неизвестно».
+ * Строка прогресса: этап, проценты, полоса. value - 0…1, или < 0 / null - «идёт, сколько осталось неизвестно».
  * progress({ stage: 'Читаю книги', value: .4, detail: '200 из 500' })
  */
 export function progress({ stage, value = -1, detail = '', compact = false } = {}) {
@@ -143,17 +148,17 @@ export function progress({ stage, value = -1, detail = '', compact = false } = {
 export const loading = (text = 'Загрузка', detail, pose) => h('div', { class: 'loading-box' + (pose ? ' with-maidy' : '') }, pose ? maidy(pose, 'mz-breathe') : h('span', { class: 'op-spin', 'aria-hidden': 'true' }), h('b', {}, text), detail ? h('small', {}, detail) : null);
 
 /**
- * Заблокировать часть окна на время операции: размыть, выключить, поверх — что происходит.
- * busy(el, 'Сохраняю книги…') — включить; busy(el, null) — снять.
+ * Заблокировать часть окна на время операции: размыть, выключить, поверх - что происходит.
+ * busy(el, 'Сохраняю книги…') - включить; busy(el, null) - снять.
  */
 /**
- * Кнопка с выпадающим меню: вместо ряда редких кнопок — одна.
+ * Кнопка с выпадающим меню: вместо ряда редких кнопок - одна.
  * items: [{ label, hint, onClick } | { sep: 'Заголовок' } | элемент] ; opts: { cls, icon, title, align }
  */
 export function menuButton(label, items, opts = {}) {
   const menu = h('div', { class: 'hist-menu' + (opts.align === 'left' ? ' left' : '') + (opts.up ? ' up' : ''), hidden: true, role: 'menu' });
   const btn = h('button', { class: 'btn ' + (opts.cls || ''), 'aria-haspopup': 'menu', 'aria-expanded': 'false', title: opts.title || null,
-    onclick: e => { e.stopPropagation(); toggle(e.detail === 0); } }, opts.icon ? h('span', { html: icon(opts.icon) }) : null, label, h('span', { class: 'caret', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10l5 5 5-5"/></svg>' }));
+    onclick: e => { e.stopPropagation(); toggle(e.detail === 0); } }, opts.icon ? h('span', { html: icon(opts.icon) }) : null, label ? h('span', { class: 'lbl' }, label) : null, h('span', { class: 'caret', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10l5 5 5-5"/></svg>' }));
   // меню открывается поверх всего окна (не обрезается краем списка) и само выбирает сторону: вниз или вверх
   const close = () => { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); menu.remove(); wrap.append(menu);
     removeEventListener('scroll', onScroll, true); removeEventListener('resize', close); };
@@ -175,10 +180,13 @@ export function menuButton(label, items, opts = {}) {
     // пункты могут собираться не сразу (например, список копий с диска)
     const list = await (typeof items === 'function' ? items() : items);
     fill(menu, list.filter(Boolean).map(it => it instanceof Node ? it : it.sep != null ? h('div', { class: 'sep' }, it.sep)
-      : h('button', { role: 'menuitem', title: it.title || null, disabled: !!it.disabled, onclick: () => { close(); it.onClick(); } }, it.label, it.hint ? h('small', {}, it.hint) : null)));
+      : h('button', { role: it.checked != null ? 'menuitemradio' : 'menuitem', 'aria-checked': it.checked != null ? String(!!it.checked) : null, title: it.title || null, disabled: !!it.disabled,
+          class: (it.depth ? `lvl lvl-${Math.min(it.depth, 4)}` : '') || null, style: it.depth ? { paddingLeft: `${12 + 16 * Math.min(it.depth, 4)}px` } : null,
+          onclick: () => { close(); it.onClick(); } }, it.side != null ? h('span', { class: 'mi-row' }, h('span', { class: 'mi-l' }, it.label), h('span', { class: 'mi-side' }, it.side)) : it.label, it.hint ? h('small', {}, it.hint) : null)));
     (btn.closest('dialog') || document.body).append(menu); menu.hidden = false; btn.setAttribute('aria-expanded', 'true'); place();
-    // с клавиатуры — фокус на первый пункт; мышью — без рамки
-    const f = menu.querySelector('button'); if (f && kb) f.focus({ preventScroll: true });
+    // с клавиатуры - фокус на первый пункт; мышью - без рамки
+    const f = menu.querySelector('button[aria-checked="true"]') || menu.querySelector('button'); if (f && kb) f.focus({ preventScroll: true });
+    const cur = menu.querySelector('button[aria-checked="true"]'); if (cur) cur.scrollIntoView({ block: 'nearest' });
     setTimeout(() => { addEventListener('click', close, { once: true }); addEventListener('scroll', onScroll, true); addEventListener('resize', close); });
   };
   menu.addEventListener('keydown', e => { if (e.key === 'Escape') { close(); btn.focus(); } });
@@ -186,7 +194,18 @@ export function menuButton(label, items, opts = {}) {
   return wrap;
 }
 
-/** мягкая блокировка: без размытия и подписи — элемент виден (например, ход сохранения), но нажать ничего нельзя */
+/** выпадающий список в стиле меню (вместо системного <select>): уровни вложенности, отметка выбранного, те же отступы и состояния.
+ * options: [{ value, label, hint, depth, sep }]. Значение - в data-value у обёртки; onChange(value). */
+export function selectMenu({ value, options, onChange, label, title, cls = '', id = null, disabled = false, width = null, align = 'left', icon: ic = null }) {
+  const cur = options.find(o => o.sep == null && String(o.value) === String(value)) || options.find(o => o.sep == null);
+  const w = menuButton(cur ? (cur.short != null ? cur.short : cur.label) : '-', () => options.map(o => o.sep != null ? { sep: o.sep }
+      : { label: o.label, hint: o.hint, side: o.side, depth: o.depth, checked: String(o.value) === String(cur && cur.value), disabled: o.disabled, onClick: () => onChange(o.value) }),
+    { cls: 'select-btn ' + cls, title: title || label || null, align, width: width || 320, icon: ic });
+  w.classList.add('select-menu'); if (id) w.id = id; w.dataset.value = cur ? String(cur.value) : '';
+  const b = w.querySelector('button'); if (label) b.setAttribute('aria-label', label); if (disabled) b.disabled = true;
+  return w;
+}
+/** мягкая блокировка: без размытия и подписи - элемент виден (например, ход сохранения), но нажать ничего нельзя */
 export function lock(el, on = true) {
   if (!el) return el;
   el.classList.toggle('is-locked', !!on);

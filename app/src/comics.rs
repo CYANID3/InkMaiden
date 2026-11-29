@@ -1,4 +1,4 @@
-//! Команды раздела «Комиксы» для окна. Тяжёлое — в отдельных потоках, прогресс — событиями.
+//! Команды раздела «Комиксы» для окна. Тяжёлое - в отдельных потоках, прогресс - событиями.
 
 use crate::App;
 use base64::Engine;
@@ -19,7 +19,7 @@ use tauri::{AppHandle, Emitter, Manager};
 pub struct ComicsState {
     /// план выбранного вида (манга или комиксы); план другого вида ждёт в `parked`
     pub plan: Option<Plan>,
-    /// «Манга» и «Комиксы» — две независимые папки: при переключении план откладывается, а не теряется
+    /// «Манга» и «Комиксы» - две независимые папки: при переключении план откладывается, а не теряется
     pub kind: String,
     pub parked: std::collections::HashMap<String, Plan>,
     /// открытый в предпросмотре том: (номер, страницы, ч/б или цветной)
@@ -28,7 +28,7 @@ pub struct ComicsState {
     pub est: std::collections::HashMap<String, f64>,
 }
 
-/// Переключить вид: манга ↔ комиксы. Возвращает отложенный план вида (если папку уже выбирали) — без повторного сканирования.
+/// Переключить вид: манга ↔ комиксы. Возвращает отложенный план вида (если папку уже выбирали) - без повторного сканирования.
 #[tauri::command]
 pub fn comics_use(h: AppHandle, kind: String) -> Result<Value, String> {
     if !["manga", "comics"].contains(&kind.as_str()) { return Err("Неизвестный вид.".into()) }
@@ -43,7 +43,7 @@ pub fn comics_use(h: AppHandle, kind: String) -> Result<Value, String> {
 
 /// ключ оценки: том узнаётся по размеру и времени изменения (после переименования они те же)
 /// Кэш оценок на диске (Cache/comics-estimates.json рядом с программой): после перезапуска оценка папки берётся из него
-/// мгновенно — ключ включает путь, размер, время изменения и настройки, так что изменённые тома пересчитаются.
+/// мгновенно - ключ включает путь, размер, время изменения и настройки, так что изменённые тома пересчитаются.
 fn cache_path(root: &std::path::Path) -> PathBuf { root.join("Cache").join("comics-estimates.json") }
 pub fn load_cache(root: &std::path::Path) -> std::collections::HashMap<String, f64> {
     std::fs::read_to_string(cache_path(root)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
@@ -60,7 +60,7 @@ fn save_due() -> bool {
 fn save_cache(h: &AppHandle) {
     let a = app(h);
     let mut m = a.comics.lock().unwrap().est.clone();
-    // не больше 50 000 оценок: лишние отбрасываются (HashSet — без квадратичного перебора)
+    // не больше 50 000 оценок: лишние отбрасываются (HashSet - без квадратичного перебора)
     if m.len() > 50_000 { let keep: std::collections::HashSet<String> = m.keys().take(50_000).cloned().collect(); m.retain(|k, _| keep.contains(k)); }
     let p = cache_path(&a.root);
     if let Some(d) = p.parent() { let _ = std::fs::create_dir_all(d); }
@@ -78,11 +78,11 @@ fn app(h: &AppHandle) -> tauri::State<'_, App> { h.state::<App>() }
 fn items_json(p: &Plan) -> Value {
     json!({
         "root": p.root, "total": p.total_size(),
-        "items": p.items.iter().map(|i| json!({ "rel": i.rel, "name": i.file_name, "newName": i.new_name, "kind": i.kind.label(), "size": i.size, "series": i.parts.series, "vol": i.parts.vol })).collect::<Vec<_>>(),
+        "items": p.items.iter().map(|i| json!({ "root": i.src, "rel": i.rel, "name": i.file_name, "newName": i.new_name, "kind": i.kind.label(), "size": i.size, "series": i.parts.series, "vol": i.parts.vol })).collect::<Vec<_>>(),
     })
 }
 
-/// настройки страниц для «читалка × режим» — режимы описаны в одном месте (pb-image), окно их не дублирует
+/// настройки страниц для «читалка × режим» - режимы описаны в одном месте (pb-image), окно их не дублирует
 #[tauri::command]
 pub fn comics_mode_opt(h: AppHandle, reader: String, mode: String) -> Result<PageOpt, String> {
     let rd = app(&h).reader(&reader).ok_or("Нет такой читалки.")?;
@@ -92,16 +92,21 @@ pub fn comics_mode_opt(h: AppHandle, reader: String, mode: String) -> Result<Pag
 #[derive(Deserialize)]
 pub struct ScanArgs { path: String, recurse: bool, rename: bool, template: String, folders: Folders, #[serde(default)] by_dir: std::collections::HashMap<String, String>,
     /// ещё папки, которые не сканировать (готовое манги и комиксов, если они внутри выбранной папки)
-    #[serde(default)] skip: Vec<String> }
+    #[serde(default)] skip: Vec<String>,
+    /// ещё папки-источники (например, «Комиксы» рядом с «Мангой») - одним списком с основной
+    #[serde(default)] extra: Vec<String> }
 
 #[tauri::command]
 pub async fn comics_scan(h: AppHandle, args: ScanArgs) -> Result<Value, String> {
     let root = PathBuf::from(args.path.trim().trim_matches('"'));
-    if !root.is_dir() { return Err("Такой папки нет — проверьте путь.".into()) }
-    let mut skip = vec![root.join("_backup"), args.folders.out(&root)];
+    if !root.is_dir() { return Err("Такой папки нет - проверьте путь.".into()) }
+    let mut roots = vec![root.clone()];
+    roots.extend(args.extra.iter().map(|x| PathBuf::from(x.trim().trim_matches('"'))).filter(|p| p.is_dir() && *p != root));
+    let mut skip: Vec<PathBuf> = roots.iter().map(|r| r.join("_backup")).collect();
+    skip.push(args.folders.out(&root));
     skip.extend(args.skip.iter().filter(|x| !x.trim().is_empty()).map(PathBuf::from));
     let plan = tauri::async_runtime::spawn_blocking(move || {
-        let mut p = Plan::scan(&root, args.recurse, args.rename, &skip);
+        let mut p = Plan::scan_many(&roots, args.recurse, args.rename, &skip);
         p.set_names_by(&args.template, &args.by_dir, args.rename, true); p
     }).await.map_err(|e| e.to_string())?;
     let v = items_json(&plan);
@@ -192,7 +197,7 @@ fn ratio_on_pages(pages: &[Vec<u8>], kind: &str, opt: &PageOpt, k: usize, cancel
 #[derive(Deserialize)]
 pub struct ModeEstArgs { index: usize, reader: String }
 
-/// вес этого тома в каждом из трёх режимов — для карточек режимов
+/// вес этого тома в каждом из трёх режимов - для карточек режимов
 #[tauri::command]
 pub async fn comics_mode_estimates(h: AppHandle, args: ModeEstArgs) -> Result<Value, String> {
     let cancel = app(&h).jobs.start("modes");
@@ -230,7 +235,7 @@ pub async fn comics_volume_estimate(h: AppHandle, args: VolEstArgs) -> Result<Va
     }).await.map_err(|e| e.to_string())?
 }
 
-/// Оценка всей папки: по 2–5 страниц из каждого тома, тома — параллельно; уже оценённые берутся из памяти.
+/// Оценка всей папки: по 2–5 страниц из каждого тома, тома - параллельно; уже оценённые берутся из памяти.
 /// События «comics://estimate» в порядке готовности.
 #[tauri::command]
 pub async fn comics_estimate_all(h: AppHandle, opt: PageOpt) -> Result<Value, String> {
@@ -244,7 +249,7 @@ pub async fn comics_estimate_all(h: AppHandle, opt: PageOpt) -> Result<Value, St
         let done = AtomicUsize::new(0);
         let acc = std::sync::Mutex::new((0f64, 0f64));
         let tag = format!("all{k}");
-        // сначала то, что уже считали, — эти тома не трогаем
+        // сначала то, что уже считали, - эти тома не трогаем
         let (known, todo): (Vec<_>, Vec<_>) = items.iter().map(|(i, p, size)| {
             let key = est_key(p, *size, &tag, &opt);
             let r = app(&h).comics.lock().unwrap().est.get(&key).copied();
@@ -310,7 +315,7 @@ pub async fn comics_compare(h: AppHandle, args: CompareArgs) -> Result<Value, St
 
 #[derive(Deserialize)]
 pub struct RunArgs { mode: RunMode, opt: Option<PageOpt>, folders: Folders,
-    /// только эти тома (выбранная подпапка); нет — все
+    /// только эти тома (выбранная подпапка); нет - все
     #[serde(default)] only: Option<Vec<usize>>,
     /// пропускать тома, у которых готовая копия уже есть
     #[serde(default)] skip_done: bool }
@@ -333,7 +338,7 @@ pub async fn comics_run(h: AppHandle, args: RunArgs) -> Result<Value, String> {
 }
 
 
-/// Какие тома уже сохранены в папку готового (копия есть и не старше исходника) — индексы
+/// Какие тома уже сохранены в папку готового (копия есть и не старше исходника) - индексы
 #[tauri::command]
 pub async fn comics_done(h: AppHandle, out: String) -> Result<Vec<usize>, String> {
     let items: Vec<(PathBuf, String, String)> = app(&h).comics.lock().unwrap().plan.as_ref()

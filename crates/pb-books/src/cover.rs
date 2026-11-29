@@ -48,24 +48,24 @@ pub fn epub(z: &mut ZipBook, jpeg: &[u8]) -> Result<(), String> {
     let dir = dir_of(&opf);
     let (md, mf, sp) = (child(pkg, "metadata"), child(pkg, "manifest"), child(pkg, "spine"));
     let (Some(md), Some(mf), Some(sp)) = (md, mf, sp) else { return Err("OPF без metadata/manifest/spine".into()) };
-    // новые элементы — с тем же префиксом, что у соседей (<opf:item>): простые разборщики ищут теги по имени
+    // новые элементы - с тем же префиксом, что у соседей (<opf:item>): простые разборщики ищут теги по имени
     let (pm, pf, ps) = (prefix_of(&src, &md), prefix_of(&src, &mf), prefix_of(&src, &sp));
     let mut ed = Edits::default();
     let items: Vec<_> = children(mf, "item").collect();
     let had_ours = items.iter().any(|i| i.attribute("id") == Some("pbcover-img"));
     let had_page = items.iter().any(|i| i.attribute("id") == Some("pbcover-page"));
     let mut had_foreign = false;
-    // прежняя картинка обложки (по cover-image и по <meta name="cover">) — страницы книги, которые её показывают, переведём на новую
+    // прежняя картинка обложки (по cover-image и по <meta name="cover">) - страницы книги, которые её показывают, переведём на новую
     let cover_ids: Vec<&str> = children(md, "meta").filter(|m| m.attribute("name") == Some("cover")).filter_map(|m| m.attribute("content")).collect();
     let old_imgs: Vec<String> = items.iter()
         .filter(|i| i.attribute("id") != Some("pbcover-img"))
         .filter(|i| i.attribute("properties").unwrap_or("").split_whitespace().any(|p| p == "cover-image")
             || i.attribute("id").map(|id| cover_ids.contains(&id)).unwrap_or(false)
-            // бывает <meta name="cover" content="Images/cover.jpg"> — путь вместо id
+            // бывает <meta name="cover" content="Images/cover.jpg"> - путь вместо id
             || i.attribute("href").map(|h| cover_ids.contains(&h)).unwrap_or(false))
         .filter_map(|i| i.attribute("href")).map(|h| resolve(&dir, h)).collect();
     let mut old_imgs = old_imgs;
-    // страница-обложка книги (по <guide type="cover"> или первая страница с «cover» в имени): картинки на ней — тоже прежняя обложка
+    // страница-обложка книги (по <guide type="cover"> или первая страница с «cover» в имени): картинки на ней - тоже прежняя обложка
     let by_id = |id: &str| items.iter().find(|i| i.attribute("id") == Some(id)).and_then(|i| i.attribute("href")).map(|h| resolve(&dir, h));
     let mut cover_pages: Vec<String> = child(pkg, "guide").map(|g| children(g, "reference").filter(|x| x.attribute("type") == Some("cover")).filter_map(|x| x.attribute("href")).map(|h| resolve(&dir, h)).collect()).unwrap_or_default();
     if let Some(first) = children(sp, "itemref").next().and_then(|r| r.attribute("idref")).and_then(by_id) {
@@ -116,7 +116,7 @@ pub fn epub(z: &mut ZipBook, jpeg: &[u8]) -> Result<(), String> {
         page = true;
     }
     ed.insert(inner_range(&src, &mf).end, add_items);
-    // <guide><reference type="cover"> — старая пометка EPUB 2, по ней часть читалок ищет обложку
+    // <guide><reference type="cover"> - старая пометка EPUB 2, по ней часть читалок ищет обложку
     if page {
         let r = format!("<{ps}reference type=\"cover\" title=\"Обложка\" href=\"pbcover.xhtml\"/>");
         match child(pkg, "guide") {
@@ -130,7 +130,7 @@ pub fn epub(z: &mut ZipBook, jpeg: &[u8]) -> Result<(), String> {
     let out = ed.apply(&src);
     parse(&out).map_err(|e| format!("после правки OPF испорчен: {e}"))?;
     z.set(&opf, xml_utf8(&out));
-    // страница-обложка самой книги (cover.xhtml и т. п.) показывала старую картинку — теперь новую
+    // страница-обложка самой книги (cover.xhtml и т. п.) показывала старую картинку - теперь новую
     if !old_imgs.is_empty() { retarget(z, &pages, &old_imgs, &format!("{dir}pbcover.jpg"), jpeg_dims(jpeg)); }
     Ok(())
 }
@@ -166,7 +166,7 @@ fn svg_fit(t: &str, w: u32, hh: u32) -> String {
     }).to_string()
 }
 
-/// путь к файлу `to` относительно папки `from_dir` (оба — внутри архива)
+/// путь к файлу `to` относительно папки `from_dir` (оба - внутри архива)
 fn relative(from_dir: &str, to: &str) -> String {
     let a: Vec<&str> = from_dir.split('/').filter(|x| !x.is_empty()).collect();
     let b: Vec<&str> = to.split('/').filter(|x| !x.is_empty()).collect();
@@ -193,7 +193,7 @@ fn retarget(z: &mut ZipBook, pages: &[String], old: &[String], new_img: &str, di
             } else { c[0].to_string() }
         }).to_string();
         if !changed { continue }
-        // SVG-обложка подогнана под размер прежней картинки (viewBox, width/height у <image>) — под новую, без растяжения
+        // SVG-обложка подогнана под размер прежней картинки (viewBox, width/height у <image>) - под новую, без растяжения
         let out = match dims { Some((w, hh)) if out.contains("<svg") => svg_fit(&out, w, hh), _ => out };
         z.set(page, xml_utf8(&out));
     }
@@ -253,7 +253,7 @@ mod tests {
     }
     #[test]
     fn cover_page_without_marks() {
-        // обложка не помечена в OPF вовсе — только страница cover.xhtml первой в книге (SVG-картинка)
+        // обложка не помечена в OPF вовсе - только страница cover.xhtml первой в книге (SVG-картинка)
         let mut buf = std::io::Cursor::new(vec![]);
         {
             let mut w = zip::ZipWriter::new(&mut buf);

@@ -1,5 +1,5 @@
 //! Чистка от рекламы: страницы магазинов и издателей, рекламные абзацы, внешние ссылки.
-//! Каждая находка — отдельный пункт с текстом для проверки. Уверенные отмечены сразу, сомнительные — нет.
+//! Каждая находка - отдельный пункт с текстом для проверки. Уверенные отмечены сразу, сомнительные - нет.
 //! Удаляются только отмеченные; ссылки превращаются в обычный текст (текст не теряется). Порт part2c_clean.ps1.
 
 use crate::container::{dir_of, file_name, resolve, ZipBook};
@@ -26,7 +26,7 @@ fn rx() -> &'static Rx {
         chapter: Regex::new(r"(?im)^\s*(глава|часть|пролог|эпилог|chapter|part|prologue)\b").unwrap(),
         chapter_start: Regex::new(r"(?i)^\s*(глава|часть|пролог|эпилог|chapter|part|prologue)\b").unwrap(),
         call: Regex::new(r"(?i)читайте|подписывайтесь|скачивайте|покупайте|переходите|заходите|присоединяйтесь|поддержите").unwrap(),
-        // адрес сайта или магазин по имени — без этого «купить» и «магазин» в обычном тексте рекламой не считаются
+        // адрес сайта или магазин по имени - без этого «купить» и «магазин» в обычном тексте рекламой не считаются
         domain: Regex::new(r"(?i)https?://|www\.|\b[\w-]+\.(ru|com|net|org|me|io|su|рф|by|kz|ua)\b|litres|литрес|bookmate|t\.me/|vk\.com|boosty|patreon").unwrap(),
         ext_href: Regex::new(r"(?i)^\s*(https?:|www\.|mailto:|ftp:)").unwrap(),
         link_a: Regex::new(r#"(?is)<a\b([^>]*?)\bhref\s*=\s*(["'])([^"']*)\2([^>]*)>(.*?)</a\s*>"#).unwrap(),
@@ -102,18 +102,18 @@ fn judge_page(text: &str, ext: usize) -> Option<(bool, &'static str, bool)> {
     let strong = hits(text, &r.strong);
     let pubh = hits(text, &r.publisher);
     let dom = m(&r.domain, text);
-    if m(&r.fragment, text) { return Some((dom || ext >= 1, "Конец ознакомительного фрагмента — реклама полной версии", true)) }
+    if m(&r.fragment, text) { return Some((dom || ext >= 1, "Конец ознакомительного фрагмента - реклама полной версии", true)) }
     if chapter { return None }
-    // начинается с «Глава …» и без адресов — это текст книги, даже если короткий
+    // начинается с «Глава …» и без адресов - это текст книги, даже если короткий
     if m(&r.chapter_start, text) && !dom && ext == 0 { return None }
     if len < 40 && ext >= 1 { return Some((true, "Баннер со ссылкой", false)) }
     if (strong >= 2 && (dom || ext >= 1)) || (strong >= 1 && ext >= 1) || (ext >= 2 && len < 600) { return Some((true, "Реклама магазина или издателя", false)) }
     if strong >= 2 || ext >= 1 || (strong >= 1 && dom) { return Some((false, "Возможно, реклама", false)) }
-    if pubh >= 2 { return Some((false, "Служебная страница издателя (©, ISBN) — обычно не мешает", false)) }
+    if pubh >= 2 { return Some((false, "Служебная страница издателя (©, ISBN) - обычно не мешает", false)) }
     None
 }
 
-/// Абзац внутри текста: только с адресом/ссылкой — обычные фразы героев не трогаем
+/// Абзац внутри текста: только с адресом/ссылкой - обычные фразы героев не трогаем
 fn judge_para(text: &str, link: bool) -> Option<bool> {
     let r = rx();
     let len = text.chars().count();
@@ -128,7 +128,7 @@ fn judge_para(text: &str, link: bool) -> Option<bool> {
 fn finding(kind: &str, label: String, pv: String, sure: bool, chars: usize, target: Target) -> Finding {
     Finding { kind: kind.into(), label, preview: pv, sure, on: sure, chars, target }
 }
-/// внешние ссылки: в предпросмотре — сами адреса (по одному в строке, без повторов)
+/// внешние ссылки: в предпросмотре - сами адреса (по одному в строке, без повторов)
 fn links_finding(urls: Vec<String>) -> Finding {
     let n = urls.len();
     let mut uniq: Vec<String> = vec![];
@@ -137,7 +137,7 @@ fn links_finding(urls: Vec<String>) -> Finding {
     uniq.truncate(200);
     let mut pv = uniq.join("\n");
     if more > 0 { pv.push_str(&format!("\n… и ещё {more}")) }
-    finding("links", format!("Внешние ссылки: {n} — станут обычным текстом"), pv, true, n, Target::Links)
+    finding("links", format!("Внешние ссылки: {n} - станут обычным текстом"), pv, true, n, Target::Links)
 }
 
 /* ---------------------------------------------------------------- EPUB */
@@ -224,7 +224,7 @@ fn remove_epub(z: &mut ZipBook, f: &[Finding]) -> Result<usize, String> {
         if html != orig { z.set(d, html.into_bytes()) }
     }
     if drop.is_empty() { return Ok(removed) }
-    // картинки, на которые ссылались только удаляемые страницы (OPF и NCX перечисляют всё — по ним не судим)
+    // картинки, на которые ссылались только удаляемые страницы (OPF и NCX перечисляют всё - по ним не судим)
     let mut in_drop = HashSet::new(); let mut in_keep = HashSet::new();
     for e in &z.entries {
         let l = e.name.to_lowercase();

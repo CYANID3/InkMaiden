@@ -11,7 +11,7 @@ pub struct PageOpt {
     pub reader: String,
     /// "safe" | "balanced" | "max" | "custom"
     pub mode: String,
-    /// 0 — размер как в исходнике
+    /// 0 - размер как в исходнике
     pub max_height: u32,
     pub quality: u8,
     /// "off" | "auto" (ч/б страницы серым) | "all"
@@ -53,15 +53,15 @@ pub fn modes() -> Vec<ModeInfo> {
             plus: vec!["Скан не меняется: поля и бумага как были", "Никаких видимых потерь даже при увеличении"],
             minus: vec!["Места освобождается меньше всего"] },
         ModeInfo { id: "balanced", name: "Сбалансированно", note: "Подходит почти всем",
-            plus: vec!["На экране читалки неотличимо от исходника", "Поля обрезаны — рисунок крупнее, бумага белее"],
+            plus: vec!["На экране читалки неотличимо от исходника", "Поля обрезаны - рисунок крупнее, бумага белее"],
             minus: vec!["На компьютере при сильном увеличении видны следы сжатия"] },
         ModeInfo { id: "max", name: "Максимум места", note: "Для большой библиотеки",
-            plus: vec!["Меньше всего весит — в разы легче исходника"],
+            plus: vec!["Меньше всего весит - в разы легче исходника"],
             minus: vec!["Серые заливки становятся ступеньками: 4 оттенка вместо 16", "На цветных страницах заметнее следы сжатия"] },
     ]
 }
 
-/// Настройки для «читалка × режим». Всё, что зависит от модели, — из её профиля.
+/// Настройки для «читалка × режим». Всё, что зависит от модели, - из её профиля.
 pub fn mode_opt(r: &Reader, mode: &str) -> PageOpt {
     let c = &r.comics;
     let mut o = PageOpt { reader: r.id.clone(), mode: mode.into(), max_height: c.max_height, gray: c.gray.clone(), keep_color_pages: c.keep_color_pages,
@@ -79,7 +79,7 @@ const SHARP: [i32; 4] = [0, 30, 60, 100];
 
 /// Результат обработки страницы
 pub struct PageResult {
-    /// None — оставить исходный файл
+    /// None - оставить исходный файл
     pub bytes: Option<Vec<u8>>,
     pub ext: &'static str,
     pub gray: bool,
@@ -96,7 +96,7 @@ pub struct PageResult {
 /// Читалка откроет этот формат как есть?
 pub fn reader_can_open(ext: &str) -> bool { matches!(ext, "jpg" | "png" | "gif" | "bmp" | "tiff") }
 
-/// Обработать страницу. `kind` — "bw" / "color" / "" (весь том ч/б или цветной).
+/// Обработать страницу. `kind` - "bw" / "color" / "" (весь том ч/б или цветной).
 pub fn convert(bytes: &[u8], opt: &PageOpt, kind: &str, preview: bool) -> Result<PageResult, String> {
     let fmt = crate::sniff(bytes);
     let must = !reader_can_open(fmt);
@@ -107,7 +107,7 @@ pub fn convert(bytes: &[u8], opt: &PageOpt, kind: &str, preview: bool) -> Result
     res.w = pix.w; res.h = pix.h;
     let gray_page = ops::is_gray(&pix);
     let keep = |mut r: PageResult, why: &str, pix: Pix| { r.why = why.into(); if preview { r.result = Some(pix.clone()); r.orig = Some(pix) } r };
-    if !gray_page && kind == "bw" && opt.keep_color_pages && !must { return Ok(keep(res, "цветная вклейка в ч/б томе — остаётся как есть", pix)) }
+    if !gray_page && kind == "bw" && opt.keep_color_pages && !must { return Ok(keep(res, "цветная вклейка в ч/б томе - остаётся как есть", pix)) }
     if !any { return Ok(keep(res, "настройки ничего не меняют", pix)) }
 
     let mut p = pix.clone(); let mut visual = false; let mut resized = false;
@@ -134,12 +134,12 @@ pub fn convert(bytes: &[u8], opt: &PageOpt, kind: &str, preview: bool) -> Result
     res.levels = if ext == "png" { encode::png_levels(&out) } else { 0 };
     res.gray = p.c == 1; res.w = p.w; res.h = p.h; res.ext = ext;
     if must && out.len() > bytes.len() {
-        res.why = format!("{} читалка в комиксах не открывает — перевод обязателен, а JPEG/PNG тяжелее этого формата", fmt.to_uppercase());
+        res.why = format!("{} читалка в комиксах не открывает - перевод обязателен, а JPEG/PNG тяжелее этого формата", fmt.to_uppercase());
     }
     if !must && !visual {
         let lim = if resized { 1.0 } else { 1.0 - opt.min_gain as f64 / 100.0 };
         if out.len() as f64 >= lim * bytes.len() as f64 {
-            return Ok(keep(res, "новый файл не легче — остаётся исходный", pix));
+            return Ok(keep(res, "новый файл не легче - остаётся исходный", pix));
         }
     }
     if preview { res.orig = Some(pix); res.result = Some(crate::decode(&out)?) }
@@ -186,7 +186,7 @@ mod tests {
     fn jpeg_is_baseline_and_png_bits() {
         let p = manga_page();
         let j = encode::jpeg(&p, 80).unwrap();
-        // SOF0 (FFC0) — обычный последовательный JPEG, не SOF2 (прогрессивный)
+        // SOF0 (FFC0) - обычный последовательный JPEG, не SOF2 (прогрессивный)
         assert!(j.windows(2).any(|w| w == [0xFF, 0xC0]) && !j.windows(2).any(|w| w == [0xFF, 0xC2]));
         let p4 = encode::png_gray(&p, 2).unwrap(); assert_eq!(encode::png_levels(&p4), 4);
         let dec = crate::decode(&p4).unwrap(); assert_eq!((dec.w, dec.c), (900, 1));

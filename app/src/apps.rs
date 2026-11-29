@@ -1,5 +1,5 @@
 //! Сторонние приложения для читалки: папка Apps рядом с программой.
-//! В ней лежат *.app; рядом по желанию — значок (<имя>.png/.jpg/.bmp) и описание <имя>.desk (title=…).
+//! В ней лежат *.app; рядом по желанию - значок (<имя>.png/.jpg/.bmp) и описание <имя>.desk (title=…).
 //! Установка и удаление на читалке идут через «На читалку» (копия файла + запись рабочего стола).
 
 use crate::App;
@@ -51,7 +51,7 @@ fn desk_title(t: &str) -> Option<String> {
 /// Приложения для читалки: общие (Apps) + только для неё (Apps\PB<код>). Обе папки создаются, чтобы их было видно.
 #[tauri::command]
 pub fn apps_list(app: tauri::State<App>, code: Option<String>, dir: Option<String>) -> Result<Value, String> {
-    // своя папка приложений этой читалки (из «Путей») — вместо Apps и Apps\PB<код>
+    // своя папка приложений этой читалки (из «Путей») - вместо Apps и Apps\PB<код>
     if let Some(own) = dir.filter(|x| !x.trim().is_empty()).map(PathBuf::from) {
         std::fs::create_dir_all(&own).map_err(|e| format!("{}: {e}", own.display()))?;
         let mut out = vec![];
@@ -74,7 +74,7 @@ pub fn apps_list(app: tauri::State<App>, code: Option<String>, dir: Option<Strin
 /// (из zip берутся *.app, значки icons/<имя>.bmp и описания desk/<имя>.desk). Возвращает имена добавленных приложений.
 #[tauri::command]
 pub fn apps_import(app: tauri::State<App>, paths: Vec<String>, code: Option<String>, dir: Option<String>) -> Result<Vec<String>, String> {
-    // dir — своя папка из «Путей»; code — только для этой читалки (Apps\\PB<код>); без них — для всех
+    // dir - своя папка из «Путей»; code - только для этой читалки (Apps\\PB<код>); без них - для всех
     let d = match (dir.filter(|x| !x.trim().is_empty()), &code) {
         (Some(x), _) => PathBuf::from(x),
         (None, Some(_)) => dev_dir(&app, &code).ok_or("Неизвестная модель читалки.")?,
@@ -94,7 +94,7 @@ pub fn apps_import(app: tauri::State<App>, paths: Vec<String>, code: Option<Stri
         } else if [".png", ".jpg", ".jpeg", ".bmp", ".webp", ".desk"].iter().any(|x| low.ends_with(x)) {
             std::fs::copy(&p, d.join(&name)).map_err(|e| format!("{name}: {e}"))?;
         } else {
-            return Err(format!("{name}: это не приложение — нужен файл .app или zip-архив с ним."));
+            return Err(format!("{name}: это не приложение - нужен файл .app или zip-архив с ним."));
         }
     }
     Ok(added)
@@ -135,7 +135,7 @@ fn from_zip(p: &Path, d: &Path) -> Result<Vec<String>, String> {
             }
         }
     }
-    // значок, названный не как приложение, — по описанию (icon=…)
+    // значок, названный не как приложение, - по описанию (icon=…)
     for (n, b) in &entries {
         if !n.to_lowercase().ends_with(".desk") { continue }
         let t = String::from_utf8_lossy(b);
@@ -151,7 +151,7 @@ fn from_zip(p: &Path, d: &Path) -> Result<Vec<String>, String> {
     Ok(added)
 }
 
-/// Убрать приложение из папки (в корзину) — вместе с его значком и описанием. Только внутри Apps.
+/// Убрать приложение из папки (в корзину) - вместе с его значком и описанием. Только внутри Apps.
 #[tauri::command]
 pub fn apps_forget(app: tauri::State<App>, path: String, dir: Option<String>) -> Result<usize, String> {
     let p = PathBuf::from(&path);

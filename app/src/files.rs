@@ -18,10 +18,10 @@ fn enc(b: &[u8]) -> String { base64::engine::general_purpose::STANDARD.encode(b)
 #[tauri::command]
 pub fn open_folder(path: String) -> Result<(), String> {
     let p = PathBuf::from(&path);
-    if !p.exists() { return Err("Папки ещё нет — она появится при первом сохранении.".into()) }
+    if !p.exists() { return Err("Папки ещё нет - она появится при первом сохранении.".into()) }
     #[cfg(windows)] {
         // explorer не понимает «"/select,C:\путь с пробелами"» (так кавычит Rust) и открывает «Документы»:
-        // аргумент передаётся как есть, в кавычках — только путь
+        // аргумент передаётся как есть, в кавычках - только путь
         use std::os::windows::process::CommandExt;
         let win = p.to_string_lossy().replace('/', "\\");
         let mut c = std::process::Command::new("explorer.exe");
@@ -32,13 +32,13 @@ pub fn open_folder(path: String) -> Result<(), String> {
     Ok(())
 }
 
-/// Картинки в папке (с вложенными, до 2000): путь, имя, размер, превью 200 px — для выбора обоев из своей папки
+/// Картинки в папке (с вложенными, до 2000): путь, имя, размер, превью 200 px - для выбора обоев из своей папки
 #[tauri::command]
 pub async fn list_images(dir: String) -> Result<Vec<Value>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         use rayon::prelude::*;
         let root = PathBuf::from(&dir);
-        if !root.is_dir() { return Err("Такой папки нет — укажите её в «Настройках» → «Папки и история» (Обои → Откуда брать).".to_string()) }
+        if !root.is_dir() { return Err("Такой папки нет - укажите её в «Настройках» → «Папки и история» (Обои → Откуда брать).".to_string()) }
         let mut files = vec![];
         fn walk(d: &Path, out: &mut Vec<PathBuf>, depth: u32) {
             let Ok(rd) = std::fs::read_dir(d) else { return };
@@ -92,10 +92,10 @@ pub fn dir_has_files(path: String) -> bool {
     any(std::path::Path::new(&path), 0)
 }
 
-/// Содержимое папки готового: файлы (до 10 000, вложенность до 8) — путь от папки, размер, время изменения.
-/// exts — только эти расширения (без точки, в нижнем регистре); пусто — все.
-/// reader — та же папка на подключённой читалке: тогда у каждого файла onReader: "same" (есть, тот же размер),
-/// "diff" (есть, другой размер), "none" (нет); без читалки — null.
+/// Содержимое папки готового: файлы (до 10 000, вложенность до 8) - путь от папки, размер, время изменения.
+/// exts - только эти расширения (без точки, в нижнем регистре); пусто - все.
+/// reader - та же папка на подключённой читалке: тогда у каждого файла onReader: "same" (есть, тот же размер),
+/// "diff" (есть, другой размер), "none" (нет); без читалки - null.
 #[tauri::command]
 pub async fn ready_list(dir: String, exts: Vec<String>, reader: Option<String>) -> Result<Vec<Value>, String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -133,7 +133,7 @@ pub async fn ready_list(dir: String, exts: Vec<String>, reader: Option<String>) 
     }).await.map_err(|e| e.to_string())?
 }
 
-/// Убрать файлы из папки готового — в корзину Windows (их можно вернуть оттуда). Только обычные файлы.
+/// Убрать файлы из папки готового - в корзину Windows (их можно вернуть оттуда). Только обычные файлы.
 #[tauri::command]
 pub fn ready_remove(paths: Vec<String>) -> Result<usize, String> {
     let files: Vec<PathBuf> = paths.iter().map(PathBuf::from).filter(|p| p.is_file()).collect();
@@ -141,7 +141,7 @@ pub fn ready_remove(paths: Vec<String>) -> Result<usize, String> {
     #[cfg(windows)] {
         use std::os::windows::ffi::OsStrExt;
         use windows_sys::Win32::UI::Shell::{SHFileOperationW, SHFILEOPSTRUCTW, FO_DELETE, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT};
-        // список путей через \0, в конце — двойной \0
+        // список путей через \0, в конце - двойной \0
         let mut buf: Vec<u16> = vec![];
         for f in &files { buf.extend(f.as_os_str().encode_wide()); buf.push(0); }
         buf.push(0);
@@ -160,7 +160,7 @@ pub fn ready_remove(paths: Vec<String>) -> Result<usize, String> {
 pub fn read_image(path: String) -> Result<Value, String> {
     let p = PathBuf::from(&path);
     let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
-    let mime = match ext.as_str() { "jpg" | "jpeg" => "image/jpeg", "png" => "image/png", "webp" => "image/webp", "bmp" => "image/bmp", "gif" => "image/gif", _ => return Err("Это не картинка — нужен JPG, PNG, WebP, BMP или GIF.".into()) };
+    let mime = match ext.as_str() { "jpg" | "jpeg" => "image/jpeg", "png" => "image/png", "webp" => "image/webp", "bmp" => "image/bmp", "gif" => "image/gif", _ => return Err("Это не картинка - нужен JPG, PNG, WebP, BMP или GIF.".into()) };
     if std::fs::metadata(&p).map_err(|e| e.to_string())?.len() > 60 << 20 { return Err("Картинка слишком большая (больше 60 МБ).".into()) }
     let b = std::fs::read(&p).map_err(|e| e.to_string())?;
     Ok(json!({ "name": p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(), "mime": mime, "data": enc(&b) }))
@@ -179,7 +179,7 @@ fn work_dir(app: &App, device: &str, kind: &str) -> Result<PathBuf, String> {
 }
 fn meta_dir(dir: &Path, kind: &str, name: &str) -> PathBuf { if kind == "sleep" { dir.join(name) } else { dir.join(format!("{name}.inkmaiden")) } }
 
-/// Сохранить работу в каталог. files — готовые файлы (BMP …), project/source/thumb — чтобы потом открыть и править дальше.
+/// Сохранить работу в каталог. files - готовые файлы (BMP …), project/source/thumb - чтобы потом открыть и править дальше.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub fn works_save(app: tauri::State<App>, device: String, kind: String, name: String, files: Vec<NamedFile>, project: Value, source: Option<String>, thumb: Option<String>) -> Result<Value, String> {
@@ -238,13 +238,13 @@ pub fn works_delete(app: tauri::State<App>, device: String, kind: String, name: 
 }
 
 /* ================================================================ иконка сна */
-// Прошивка берёт иконку из system\resources\<тема> (тема — из global.cfg, обычно Line).
-// Перед заменой прежние файлы копируются на компьютер: <папка читалки>\Бэкапы\Иконка сна\<время> — оттуда же откат.
-// Старые копии на самой читалке (system\resources\<тема>\old) при подключении переезжают туда же — читалку не засоряем.
+// Прошивка берёт иконку из system\resources\<тема> (тема - из global.cfg, обычно Line).
+// Перед заменой прежние файлы копируются на компьютер: <папка читалки>\Бэкапы\Иконка сна\<время> - оттуда же откат.
+// Старые копии на самой читалке (system\resources\<тема>\old) при подключении переезжают туда же - читалку не засоряем.
 
-/// Резервные копии иконки сна — на компьютере
+/// Резервные копии иконки сна - на компьютере
 fn backup_dir(app: &App, device: &str) -> PathBuf { crate::backups::dir(app, device).join(crate::backups::SLEEP) }
-/// Копии, оставшиеся на читалке от прежних версий (old\<время>), — на компьютер, папка old с читалки убирается
+/// Копии, оставшиеся на читалке от прежних версий (old\<время>), - на компьютер, папка old с читалки убирается
 pub fn move_reader_backups(app: &App, device: &str) -> Vec<String> {
     let Ok(td) = theme_dir(app, device) else { return vec![] };
     match pb_core::files::move_tree(&td.join("old"), &backup_dir(app, device)) {
@@ -257,6 +257,8 @@ fn theme_dir(app: &App, device: &str) -> Result<PathBuf, String> {
     let d = app.device(device)?;
     let root = app.connected_root(device).ok_or("Читалка не подключена.")?;
     let theme = app.usb.lock().unwrap().seen.iter().find(|s| s.mark.as_deref() == Some(device)).and_then(|s| s.theme.clone()).or(d.seen.theme.clone()).unwrap_or_else(|| "Line".into());
+    // папка стандартной темы - ровно «Line» (так её ищет прошивка), даже если в настройках записано иначе
+    let theme = if theme.trim().eq_ignore_ascii_case("line") || theme.trim().is_empty() { "Line".to_string() } else { theme };
     Ok(root.join("system").join("resources").join(clean_name(&theme)))
 }
 
@@ -266,7 +268,7 @@ fn work_files(app: &App, device: &str, name: &str) -> Result<Vec<(String, Vec<u8
     v["files"].as_array().into_iter().flatten().filter_map(|f| f.as_str()).map(|f| std::fs::read(md.join(f)).map(|b| (f.to_string(), b)).map_err(|e| e.to_string())).collect()
 }
 
-/// Поставить иконку сна из каталога — только из «На читалку» и только на подключённую читалку
+/// Поставить иконку сна из каталога - только из «На читалку» и только на подключённую читалку
 #[tauri::command]
 pub fn sleep_install(app: tauri::State<App>, device: String, name: String) -> Result<Value, String> {
     let store = app.store();
@@ -276,7 +278,35 @@ pub fn sleep_install(app: tauri::State<App>, device: String, name: String) -> Re
     d.sleep.pending = Some(name);
     store.save(&d).map_err(|e| e.to_string())?;
     let log = install_pending(&app, &device)?;
-    Ok(json!({ "installed": true, "log": log }))
+    // настоящие пути на читалке после записи (с теми буквами, что на диске)
+    let root = app.connected_root(&device).ok_or("Читалка не подключена.")?;
+    let td = theme_dir(&app, &device)?;
+    let rel = td.strip_prefix(&root).map(|p| p.display().to_string()).unwrap_or_default();
+    let real: Vec<String> = ["taskmgr_lock_background.bmp", "taskmgr_lock_background_landscape.bmp"].iter()
+        .filter(|n| td.join(n).is_file()).map(|n| pb_core::files::real_path(&root, &format!("{rel}/{n}"))).collect();
+    Ok(json!({ "installed": true, "log": log, "real": real }))
+}
+
+/// Где иконка сна на читалке: настоящий путь к папке темы и что в нём не так (буквы в именах папок).
+fn sleep_dir_check(root: &Path, td: &Path) -> (String, Vec<String>) {
+    let rel = td.strip_prefix(root).map(|p| p.display().to_string().replace('\\', "/")).unwrap_or_default();
+    let real = pb_core::files::real_path(root, &rel);
+    let mut fix = vec![];
+    for (want, have) in rel.split('/').zip(real.rsplit('\\').take(rel.split('/').count()).collect::<Vec<_>>().into_iter().rev()) {
+        if want != have { fix.push(format!("папка {have} будет переименована в {want}")) }
+    }
+    (real, fix)
+}
+
+/// Проверка пути иконки сна для показа в разделе: куда пишется, есть ли там файлы, что исправится при записи
+#[tauri::command]
+pub fn sleep_path(app: tauri::State<App>, device: String) -> Result<Value, String> {
+    let Some(root) = app.connected_root(&device) else { return Ok(json!({ "connected": false })) };
+    let td = theme_dir(&app, &device)?;
+    let (real, fix) = sleep_dir_check(&root, &td);
+    let files: Vec<&str> = ["taskmgr_lock_background.bmp", "taskmgr_lock_background_landscape.bmp"].into_iter().filter(|n| td.join(n).is_file()).collect();
+    Ok(json!({ "connected": true, "real": real, "want": td.strip_prefix(&root).map(|p| p.display().to_string().replace('/', "\\")).unwrap_or_default(),
+        "exists": td.is_dir(), "fix": fix, "files": files }))
 }
 
 /// Что запишется на читалку при установке иконки сна (для проверки в «На читалку»): файл, путь от корня читалки, размер, состояние
@@ -285,11 +315,12 @@ pub fn sleep_plan(app: tauri::State<App>, device: String, name: String) -> Resul
     let root = app.connected_root(&device).ok_or("Читалка не подключена.")?;
     let td = theme_dir(&app, &device)?;
     let md = meta_dir(&work_dir(&app, &device, "sleep")?, "sleep", &clean_name(&name));
+    let (_, fix) = sleep_dir_check(&root, &td);
     Ok(work_files(&app, &device, &name)?.into_iter().map(|(f, b)| {
         let dst = td.join(&f);
-        // та же иконка — только если совпадает содержимое (иконки одного разрешения всегда одного размера)
+        // та же иконка - только если совпадает содержимое (иконки одного разрешения всегда одного размера)
         let state = match std::fs::read(&dst) { Ok(x) if x == b => "same", Ok(_) => "changed", Err(_) => "new" };
-        json!({ "src": md.join(&f), "dst": dst.strip_prefix(&root).map(|p| p.display().to_string().replace('\\', "/")).unwrap_or_default(), "size": b.len(), "state": state })
+        json!({ "src": md.join(&f), "dst": dst.strip_prefix(&root).map(|p| p.display().to_string().replace('\\', "/")).unwrap_or_default(), "size": b.len(), "state": state, "fix": fix })
     }).collect())
 }
 
@@ -301,7 +332,7 @@ pub fn sleep_unpend(app: tauri::State<App>, device: String) -> Result<(), String
     app.store().save(&d).map_err(|e| e.to_string())
 }
 
-/// Иконка, отмеченная к установке (pending), — на читалку; вызывается только из sleep_install
+/// Иконка, отмеченная к установке (pending), - на читалку; вызывается только из sleep_install
 pub fn install_pending(app: &App, device: &str) -> Result<Vec<String>, String> {
     let store = app.store();
     let mut d = app.device(device)?;
@@ -309,7 +340,11 @@ pub fn install_pending(app: &App, device: &str) -> Result<Vec<String>, String> {
     let files = work_files(app, device, &name)?;
     let mut log = move_reader_backups(app, device);
     let bk = backup_dir(app, device);
-    log.extend(install(&theme_dir(app, device)?, &files, app.behavior("backup").then_some(bk.as_path()), &pb_core::util::stamp())?);
+    let td = theme_dir(app, device)?;
+    // и resources, и папка темы: каждая часть пути - с теми буквами, что ищет читалка; не вышло - не пишем
+    if let Some(r) = td.parent() { log.extend(pb_core::files::fix_case(r)?); }
+    log.extend(pb_core::files::fix_case(&td)?);
+    log.extend(install(&td, &files, app.behavior("backup").then_some(bk.as_path()), &pb_core::util::stamp())?);
     d.sleep.pending = None; d.sleep.installed = Some(name); d.sleep.installed_at = Some(now());
     store.save(&d).map_err(|e| e.to_string())?;
     Ok(log)
@@ -348,6 +383,8 @@ pub fn sleep_restore(app: tauri::State<App>, device: String, stamp: String) -> R
     let store = app.store();
     let mut d = app.device(&device)?;
     let mut pre = move_reader_backups(&app, &device);
+    if let Some(r) = dir.parent() { pre.extend(pb_core::files::fix_case(r)?); }
+    pre.extend(pb_core::files::fix_case(&dir)?);
     let log = if stamp == "default" {
         let names = ["taskmgr_lock_background.bmp", "taskmgr_lock_background_landscape.bmp"];
         let now_stamp = pb_core::util::stamp();
@@ -378,7 +415,7 @@ pub fn sleep_restore(app: tauri::State<App>, device: String, stamp: String) -> R
 }
 
 /* ================================================================ загрузка на читалку */
-// Источник — папка готового на компьютере (PB743K3\Books …), назначение — папка на читалке из настроек.
+// Источник - папка готового на компьютере (PB743K3\Books …), назначение - папка на читалке из настроек.
 // Копируются новые файлы и те, что отличаются по размеру; одинаковые пропускаются.
 
 /* ================================================================ загрузки на читалку */
@@ -413,19 +450,37 @@ pub async fn queue_run(h: AppHandle, device: String, files: Vec<QFile>) -> Resul
     tauri::async_runtime::spawn_blocking(move || {
         let all: u64 = files.iter().map(|f| std::fs::metadata(&f.src).map(|m| m.len()).unwrap_or(0)).sum();
         let t0 = std::time::Instant::now();
-        let (mut done, mut bytes, mut errors, mut ok) = (0, 0u64, vec![], vec![]);
+        let (mut done, mut bytes, mut errors, mut ok, mut replaced) = (0, 0u64, vec![], vec![], vec![]);
         for f in &files {
             if cancel.is_cancelled() { break }
             let _ = h.emit("queue://progress", QProgress { done, total: files.len(), name: f.dst.clone(), bytes, all, secs: t0.elapsed().as_secs_f64() });
-            match copy_checked(&f.src, &root.join(rel(&f.dst).unwrap())) {
-                Ok(n) => { bytes += n; ok.push(f.dst.clone()) }
+            let dst = root.join(rel(&f.dst).unwrap());
+            let existed = dst.is_file();
+            match copy_checked(&f.src, &dst) {
+                Ok(n) => {
+                    bytes += n; ok.push(f.dst.clone());
+                    let r = f.dst.replace('\\', "/").trim_start_matches('/').to_string();
+                    if existed && pb_core::library::is_user_book(&r) { replaced.push(r) }
+                }
                 Err(e) => errors.push(format!("{}: {e}", f.dst)),
             }
             done += 1;
         }
+        // заменённые книги: прошивка держит старую миниатюру обложки в своей базе - убрать её, список нарисует новую
+        let items: Vec<pb_core::library::Replaced> = replaced.iter().map(|r| {
+            let path = root.join(r);
+            let mut it = pb_core::library::Replaced { rel: r.clone(), size: std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0), ..Default::default() };
+            let name = r.rsplit('/').next().unwrap_or(r);
+            if let (Some(fmt), Ok(bytes)) = (pb_books::meta::Format::of(name), std::fs::read(&path)) {
+                if let Ok(m) = pb_books::meta::read(&bytes, fmt) { it.title = m.title; it.author = m.author; it.series = m.series; it.number = m.number; }
+            }
+            it
+        }).collect();
+        let covers = json!(pb_core::library::refresh_books(&root, &items));
         h.state::<App>().jobs.finish("queue");
         let secs = t0.elapsed().as_secs_f64();
         let _ = h.emit("queue://progress", QProgress { done, total: files.len(), name: String::new(), bytes, all, secs });
-        Ok(json!({ "copied": ok, "bytes": bytes, "secs": secs, "errors": errors, "cancelled": cancel.is_cancelled() }))
+        let real: serde_json::Map<String, Value> = ok.iter().map(|d: &String| (d.clone(), json!(pb_core::files::real_path(&root, d)))).collect();
+        Ok(json!({ "copied": ok, "real": real, "bytes": bytes, "secs": secs, "errors": errors, "cancelled": cancel.is_cancelled(), "replaced": replaced.len(), "covers": covers }))
     }).await.map_err(|e| e.to_string())?
 }

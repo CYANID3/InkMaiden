@@ -34,7 +34,7 @@ pub fn decode_text(b: &[u8]) -> String {
     if let Ok(s) = std::str::from_utf8(b) { return s.to_string() }
     let w = encoding_rs::WINDOWS_1251.decode_without_bom_handling(b).0.into_owned();
     let k = encoding_rs::KOI8_R.decode_without_bom_handling(b).0.into_owned();
-    // в нормальном русском тексте строчных букв больше, чем прописных; в неверной кодировке — наоборот
+    // в нормальном русском тексте строчных букв больше, чем прописных; в неверной кодировке - наоборот
     let score = |s: &str| s.chars().filter(|c| ('а'..='я').contains(c)).count() as i64 - s.chars().filter(|c| ('А'..='Я').contains(c)).count() as i64;
     if score(&k) > score(&w) { k } else { w }
 }
@@ -61,7 +61,7 @@ pub fn html_decode(s: &str) -> String {
     while let Some(i) = rest.find('&') {
         out.push_str(&rest[..i]);
         let tail = &rest[i..];
-        // мнемоника не длиннее 12 байт; граница — по целому символу (кириллица и т. п. — по 2 байта)
+        // мнемоника не длиннее 12 байт; граница - по целому символу (кириллица и т. п. - по 2 байта)
         let mut lim = tail.len().min(12);
         while !tail.is_char_boundary(lim) { lim -= 1 }
         if let Some(end) = tail[..lim].find(';') {
@@ -112,7 +112,7 @@ mod tests {
 #[cfg(test)]
 mod boundary {
     use super::*;
-    /// «&» перед кириллицей: раньше срез [..12] попадал в середину буквы — паника в поиске рекламы
+    /// «&» перед кириллицей: раньше срез [..12] попадал в середину буквы - паника в поиске рекламы
     #[test]
     fn ampersand_before_cyrillic() {
         assert_eq!(html_decode("Тест&ёжик ёлка"), "Тест&ёжик ёлка");
