@@ -1,7 +1,7 @@
 //! Диагностика с самой читалки. Что знает только система читалки (версия прошивки, процессор, ОЗУ, батарея,
-//! износ встроенной памяти eMMC), по USB не видно. Поэтому есть модуль — shell-скрипт data/diag.app: пользователь
+//! износ встроенной памяти eMMC), по USB не видно. Поэтому есть модуль - shell-скрипт data/diag.app: пользователь
 //! запускает его на читалке, он только читает /proc, /sys и /ebrmain и пишет отчёт system/inkmaiden/diag.txt.
-//! Здесь отчёт разбирается в понятные пункты; у каждого — откуда он взят.
+//! Здесь отчёт разбирается в понятные пункты; у каждого - откуда он взят.
 
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -14,7 +14,7 @@ pub const REPORT: &str = "system/inkmaiden/diag.txt";
 
 #[derive(Debug, Serialize, PartialEq)]
 pub struct Item { pub cat: &'static str, pub label: String, pub value: String, pub source: String,
-    /// ok / warn / bad — для показателей здоровья
+    /// ok / warn / bad - для показателей здоровья
     #[serde(skip_serializing_if = "Option::is_none")] pub level: Option<&'static str> }
 
 fn sections(t: &str) -> BTreeMap<String, String> {
@@ -38,7 +38,7 @@ fn maker(id: u32) -> Option<&'static str> {
         0x90 => "SK hynix", 0x9B => "YMTC", 0xD6 => "Foresee", 0x32 => "Phison", 0x89 => "Intel", 0xF4 => "Biwin", _ => return None })
 }
 
-/// износ eMMC: life_time «0x01 0x02» — доли ресурса по типам ячеек, шагами по 10 %
+/// износ eMMC: life_time «0x01 0x02» - доли ресурса по типам ячеек, шагами по 10 %
 fn life(v: u32) -> Option<String> {
     match v { 0 => None, 1..=10 => Some(format!("израсходовано {}–{} %", (v - 1) * 10, v * 10)), 11 => Some("ресурс исчерпан".into()), _ => None }
 }
@@ -51,7 +51,7 @@ pub fn parse(t: &str) -> Value {
     let rep = kv(&get("report"), '=');
 
     // прошивка и система
-    // прошивка: из version.txt, иначе — из имени файла в system/config/firmware или строки в /ebrmain
+    // прошивка: из version.txt, иначе - из имени файла в system/config/firmware или строки в /ebrmain
     let fw = fw_token(&get("firmware")).map(|f| (f, "/ebrmain/version.txt"))
         .or_else(|| fw_token(&get("fwfiles")).map(|f| (f, "system/config/firmware")))
         .or_else(|| fw_token(&get("fwgrep")).map(|f| (f, "/ebrmain (строка версии)")));
@@ -114,7 +114,7 @@ pub fn parse(t: &str) -> Value {
 
     // встроенная память (eMMC)
     let mut errors = None;
-    // служебные области чипа (boot0, boot1, rpmb) — одной строкой, а не повтором «Объём чипа»
+    // служебные области чипа (boot0, boot1, rpmb) - одной строкой, а не повтором «Объём чипа»
     let aux: Vec<String> = s.iter().filter(|(k, _)| k.starts_with("block:") && (k.contains("boot") || k.contains("rpmb")))
         .filter_map(|(k, v)| { let name = if k.contains("rpmb") { "RPMB".to_string() } else { k[k.find("boot").unwrap()..].to_string() };
             kv(v, '=').get("size").and_then(|x| x.parse::<f64>().ok()).map(|sz| format!("{name} {}", gb(sz * 512.0))) }).collect();
@@ -141,7 +141,7 @@ pub fn parse(t: &str) -> Value {
         errors = Some(0);
     }
     if !aux.is_empty() { add("storage", "Служебные области", aux.join(", "), "/sys/block/mmcblk0boot*, rpmb", None) }
-    // журнал ядра: ошибки самой памяти (mmc0/mmcblk0, ввод-вывод, файловая система) отдельно от сообщений Wi-Fi-модуля —
+    // журнал ядра: ошибки самой памяти (mmc0/mmcblk0, ввод-вывод, файловая система) отдельно от сообщений Wi-Fi-модуля -
     // он тоже на шине SD (sdc1/mmc1, SDIO) и при включении/выключении Wi-Fi пишет «err», это не ошибки памяти
     let dm = get("dmesg");
     let wifi = |l: &str| { let l = l.to_lowercase(); ["sdc1", "mmc1", "sdio", "aicwf", "aicbsp", "eth0", "wlan"].iter().any(|k| l.contains(k)) };
@@ -150,10 +150,10 @@ pub fn parse(t: &str) -> Value {
     let errs: Vec<String> = dm.lines().filter(|l| storage_err(l)).map(String::from).collect();
     let wifi_lines: Vec<String> = dm.lines().filter(|l| wifi(l) && { let x = l.to_lowercase(); x.contains("err") || x.contains("rto") || x.contains("remove") }).map(String::from).collect();
     if errors.is_some() || !dm.is_empty() {
-        add("health", "Ошибки памяти в журнале ядра", if errs.is_empty() { "нет".into() } else { format!("{} — подробнее", errs.len()) }, "dmesg", Some(if errs.is_empty() { "ok" } else { "warn" }));
+        add("health", "Ошибки памяти в журнале ядра", if errs.is_empty() { "нет".into() } else { format!("{} - подробнее", errs.len()) }, "dmesg", Some(if errs.is_empty() { "ok" } else { "warn" }));
     }
     if !wifi_lines.is_empty() {
-        add("net", "Wi-Fi модуль в журнале", format!("{} сообщений — подробнее", wifi_lines.len()), "dmesg (sdc1 / SDIO)", None);
+        add("net", "Wi-Fi модуль в журнале", format!("{} сообщений - подробнее", wifi_lines.len()), "dmesg (sdc1 / SDIO)", None);
     }
 
     // экран, разделы, сеть
@@ -174,6 +174,21 @@ pub fn parse(t: &str) -> Value {
     let net: Vec<String> = kv(&get("net"), '=').into_iter().filter(|(k, _)| k != "lo").map(|(k, v)| format!("{k} ({v})")).collect();
     if !net.is_empty() { add("net", "Сетевые интерфейсы", net.join(", "), "/sys/class/net", None) }
 
+    // иконка сна: тема, свои файлы, что ищет прошивка - как есть, по строке на пункт
+    let lines = |k: &str| get(k).lines().map(str::trim).filter(|l| !l.is_empty()).map(String::from).collect::<Vec<_>>();
+    let cfg = lines("sleep_cfg");
+    let theme = cfg.iter().find_map(|l| l.contains("/mnt/ext1/").then(|| l.split_once(": ").map(|x| x.1)).flatten().and_then(|l| l.strip_prefix("theme=")).map(String::from));
+    if s.contains_key("sleep_cfg") { add("sleep", "Тема оформления", theme.unwrap_or_else(|| "не указана в global.cfg".into()), "system/config/global.cfg", None) }
+    if !cfg.is_empty() { add("sleep", "Настройки", cfg.join("\n"), "global.cfg, device.cfg", None) }
+    let themes: Vec<String> = lines("sleep_themes").iter().filter(|l| !l.starts_with("total")).filter_map(|l| l.split_whitespace().last().map(String::from)).filter(|n| n != "0" && !n.ends_with(':')).collect();
+    if !themes.is_empty() { add("sleep", "Темы в прошивке", themes.join(", "), "/ebrmain/themes", None) }
+    let user = lines("sleep_user");
+    if s.contains_key("sleep_user") { add("sleep", "Папка system/resources", if user.is_empty() { "нет".into() } else { user.join("\n") }, "/mnt/ext1/system/resources", None) }
+    let found = lines("sleep_find");
+    if s.contains_key("sleep_find") { add("sleep", "Файлы иконки сна", if found.is_empty() { "не найдены".into() } else { found.join("\n") }, "find", None) }
+    let refs = lines("sleep_refs");
+    if s.contains_key("sleep_refs") { add("sleep", "Что ищет прошивка", if refs.is_empty() { "строк не найдено".into() } else { refs.join("\n") }, "libinkview, taskmgr", None) }
+
     json!({ "time": rep.get("time").and_then(|x| x.parse::<i64>().ok()), "items": it,
         "dmesg": errs.iter().take(40).collect::<Vec<_>>(), "wifiLog": wifi_lines.iter().take(40).collect::<Vec<_>>() })
 }
@@ -191,7 +206,7 @@ pub fn fw_token(t: &str) -> Option<String> {
     })
 }
 
-/// Журнал шагов модуля на читалке: если отчёта нет, а журнал есть — модуль запускался, но не дошёл до конца
+/// Журнал шагов модуля на читалке: если отчёта нет, а журнал есть - модуль запускался, но не дошёл до конца
 pub const LOG: &str = "system/inkmaiden/diag.log";
 /// Незаконченный запуск: журнал без отчёта (что успел сделать модуль)
 pub fn unfinished(root: &std::path::Path) -> Option<String> {
@@ -199,15 +214,15 @@ pub fn unfinished(root: &std::path::Path) -> Option<String> {
     std::fs::read_to_string(root.join(LOG)).ok().filter(|l| !l.trim().is_empty())
 }
 
-/// Папка модуля на читалке (отчёт и его временный файл) — только наша, системное не трогаем
+/// Папка модуля на читалке (отчёт и его временный файл) - только наша, системное не трогаем
 pub const DIR: &str = "system/inkmaiden";
 
 /// Забрать отчёт с читалки: копия в `dest` с датой в имени (diag-2026-11-21_15-04-09.txt), затем разбор.
-/// None — отчёта на читалке нет.
+/// None - отчёта на читалке нет.
 pub fn collect(root: &std::path::Path, dest: &std::path::Path) -> std::io::Result<Option<(std::path::PathBuf, Value)>> {
     let src = root.join(REPORT);
     let text = match std::fs::read_to_string(&src) { Ok(t) => t, Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None), Err(e) => return Err(e) };
-    // журнал шагов модуля — в ту же копию (разбор его пропускает), чтобы было видно, как прошёл запуск
+    // журнал шагов модуля - в ту же копию (разбор его пропускает), чтобы было видно, как прошёл запуск
     let text = match std::fs::read_to_string(root.join(LOG)) { Ok(l) if !l.trim().is_empty() => format!("{text}\n@@@ log\n{l}"), _ => text };
     let v = parse(&text);
     let t = v["time"].as_i64().filter(|t| *t > 1_000_000_000).unwrap_or_else(crate::devices::now);
@@ -218,14 +233,14 @@ pub fn collect(root: &std::path::Path, dest: &std::path::Path) -> std::io::Resul
     Ok(Some((out, v)))
 }
 
-/// Заводской рабочий стол из отчёта модуля (system/inkmaiden/desktop: view.json, apps_db.json, desktop_apps.cfg, bin.txt, lang.txt) —
+/// Заводской рабочий стол из отчёта модуля (system/inkmaiden/desktop: view.json, apps_db.json, desktop_apps.cfg, bin.txt, lang.txt) -
 /// на компьютер в dest (папка читалки\Desktop\system). Возвращает, скопировано ли что-нибудь.
 pub fn collect_desktop(root: &std::path::Path, dest: &std::path::Path) -> std::io::Result<bool> {
     let src = root.join(DIR).join("desktop");
     if !src.is_dir() { return Ok(false) }
     std::fs::create_dir_all(dest)?;
     let mut any = false;
-    // всё, что модуль положил (view.json, apps_db.json, desktop_apps.cfg, bin.txt, lang.txt и др.), — только файлы
+    // всё, что модуль положил (view.json, apps_db.json, desktop_apps.cfg, bin.txt, lang.txt и др.), - только файлы
     for e in std::fs::read_dir(&src)?.flatten() {
         if e.file_type().map(|t| t.is_file()).unwrap_or(false) {
             if let Ok(b) = std::fs::read(e.path()) { std::fs::write(dest.join(e.file_name()), b)?; any = true; }
@@ -291,9 +306,19 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
     #[test]
+    fn sleep_section() {
+        let t = "@@@ sleep_cfg\n/mnt/ext1/system/config/global.cfg: theme=Line\n@@@ sleep_themes\ntotal 8\n-rw-r--r-- 1 0 0 900 Jan 1 2020 Line.pbt\n@@@ sleep_user\n/mnt/ext1/system/resources:\nLine\n@@@ sleep_find\n@@@ sleep_refs\nlibinkview.so: taskmgr_lock_background.bmp\n";
+        let v = parse(t);
+        let f = |l: &str| v["items"].as_array().unwrap().iter().find(|x| x["label"] == l).map(|x| x["value"].as_str().unwrap().to_string());
+        assert_eq!(f("Тема оформления").unwrap(), "Line");
+        assert_eq!(f("Темы в прошивке").unwrap(), "Line.pbt");
+        assert_eq!(f("Файлы иконки сна").unwrap(), "не найдены");
+        assert!(f("Что ищет прошивка").unwrap().contains("taskmgr_lock_background.bmp"));
+    }
+    #[test]
     fn script_is_unix() { assert!(!SCRIPT.contains('\r') && SCRIPT.starts_with("#!/bin/sh")) }
 
-    /// настоящий отчёт с InkPad Color 3 (21.11.2026): ошибок памяти нет, сообщения Wi-Fi — отдельно
+    /// настоящий отчёт с InkPad Color 3 (21.11.2026): ошибок памяти нет, сообщения Wi-Fi - отдельно
     #[test]
     fn real_color3_report() {
         let v = parse(include_str!("../tests/data/diag-color3.txt"));

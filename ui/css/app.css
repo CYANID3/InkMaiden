@@ -1,4 +1,4 @@
-/* InkMaiden — палитра pb-tools/Мастерской: бумага e-ink, графит, олива. Светлая по умолчанию, тёмная — по выбору или системе. */
+/* InkMaiden - палитра pb-tools/Мастерской: бумага e-ink, графит, олива. Светлая по умолчанию, тёмная - по выбору или системе. */
 @font-face { font-family: Onest; font-weight: 400; font-display: swap; src: url(../fonts/onest-cyrillic-400-normal.woff2) format("woff2"); unicode-range: U+0400-04FF; }
 @font-face { font-family: Onest; font-weight: 400; font-display: swap; src: url(../fonts/onest-latin-400-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2116, U+2190-21FF, U+2212; }
 @font-face { font-family: Onest; font-weight: 500; font-display: swap; src: url(../fonts/onest-cyrillic-500-normal.woff2) format("woff2"); unicode-range: U+0400-04FF; }
@@ -49,22 +49,22 @@ button, input, select { font: inherit; color: inherit; }
   border: 0; background: none; border-radius: var(--r-s); padding: 0 12px; min-height: 40px; cursor: pointer; color: var(--ink-2); transition: background var(--t), color var(--t); }
 .nav-item svg { width: 20px; height: 20px; color: var(--muted); display: block; }
 .nav-item b { font-weight: 500; }
-.nav-item small { display: none; } /* подсказки — во всплывающей подсказке, в меню они только шумят */
+.nav-item small { display: none; } /* подсказки - во всплывающей подсказке, в меню они только шумят */
 .nav-item:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
-/* текущий раздел: заливка + метка слева — видно сразу и без цвета */
+/* текущий раздел: заливка + метка слева - видно сразу и без цвета */
 .nav-item[aria-current="page"] { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
 .nav-item[aria-current="page"]::before { content: ""; position: absolute; left: -14px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--olive); }
 .nav-item[aria-current="page"] svg { color: var(--olive-strong); }
 .nav-cap { font-size: var(--fs-xs); color: var(--muted); padding: 14px 12px 4px; }
 .nav-cap:first-child { padding-top: 0; }
-/* «На читалку» — особый пункт: единственное место записи */
+/* «На читалку» - особый пункт: единственное место записи */
 .nav-apply { border: 1px solid var(--line-strong); background: var(--card); }
 .nav-apply svg { color: var(--ink-2); }
 .nav-apply:hover { border-color: var(--ink-2); }
 .nav-apply[aria-current="page"] { border-color: var(--ink); box-shadow: none; }
 
 .main { overflow: auto; position: relative; }
-.page { max-width: none; margin: 0; padding: 22px 32px 120px; } /* все разделы — на всю ширину, как редакторы */
+.page { max-width: none; margin: 0; padding: 22px 32px 120px; } /* все разделы - на всю ширину, как редакторы */
 .page > * + * { margin-top: 16px; }
 .busy-block { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 14px; }
@@ -93,7 +93,7 @@ button, input, select { font: inherit; color: inherit; }
 .check input:checked::after { transform: translateX(16px); }
 select, .input { min-height: 40px; border: 1px solid var(--line-strong); border-radius: var(--r-s); background: var(--card); padding: 0 12px; }
 select:focus, .input:focus { outline: 2px solid var(--olive); outline-offset: 0; border-color: transparent; }
-/* выпадающие списки — в стиле программы, а не системные */
+/* выпадающие списки - в стиле программы, а не системные */
 select { appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 36px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2378782F' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 11px center; background-size: 16px; transition: border-color var(--t), background-color var(--t); }
@@ -110,7 +110,7 @@ select option { background: var(--card); color: var(--ink); }
 .panel h2 { font-size: var(--fs-l); font-weight: 600; margin: 0 0 4px; letter-spacing: -.01em; }
 .panel .hint { color: var(--muted); font-size: var(--fs-s); margin: 0 0 14px; }
 
-/* место для папки: пусто — большая зона, выбрано — строка */
+/* место для папки: пусто - большая зона, выбрано - строка */
 .drop { display: grid; place-items: center; text-align: center; gap: 10px; padding: 48px 24px; border: 2px dashed var(--line-strong); border-radius: var(--r-l); background: var(--surface); transition: background var(--t), border-color var(--t); }
 .drop.hot { background: var(--olive-wash); border-color: var(--olive); }
 .drop h2 { margin: 6px 0 0; font-size: 22px; font-weight: 600; }
@@ -428,7 +428,7 @@ dialog::backdrop { background: rgba(20,20,18,.4); }
 /* ---------- встроенные редакторы (обои, иконка сна) */
 .main.full { overflow: hidden; }
 .tool-page { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); }
-/* у редакторов те же места, что у остальных разделов: заголовок слева сверху, действия — нижней строкой */
+/* у редакторов те же места, что у остальных разделов: заголовок слева сверху, действия - нижней строкой */
 .tool-head { padding: 22px 32px 14px; margin: 0; align-items: flex-end; border-bottom: 1px solid var(--line); }
 .tool-head p { max-width: 80ch; }
 .tool-actions { position: static; margin: 0; }
@@ -645,7 +645,7 @@ button.link { border: 0; background: none; padding: 0; font: inherit; color: var
 .dlg details.log summary { cursor: pointer; color: var(--muted); font-size: var(--fs-s); }
 .dlg details.log pre { margin: 8px 0 0; max-height: 220px; overflow: auto; font: 12px Consolas, "Cascadia Mono", monospace; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px; white-space: pre-wrap; }
 .is-busy.quiet::after { display: none; }
-/* читалка отключена — видно сразу */
+/* читалка отключена - видно сразу */
 .cur.off { border-style: dashed; border-color: var(--line-strong); background: transparent; }
 .cur.off > :first-child { filter: grayscale(1); opacity: .5; }
 .cur.off small em { font-style: normal; color: var(--warn); font-weight: 500; }
@@ -689,7 +689,7 @@ button.link { border: 0; background: none; padding: 0; font: inherit; color: var
 .bk .btn { margin-top: 4px; }
 
 /* ---------- «На читалку»: одна и та же главная кнопка во всех разделах, всегда справа в нижней строке.
-   Графитовая, а не оливковая: оливковая — «сделать здесь», графитовая — «записать на читалку». */
+   Графитовая, а не оливковая: оливковая - «сделать здесь», графитовая - «записать на читалку». */
 .btn.apply { background: var(--ink); border-color: var(--ink); color: var(--paper); font-weight: 500; }
 .btn.apply:hover { background: var(--ink-2); border-color: var(--ink-2); }
 .btn.apply svg { width: 18px; height: 18px; }
@@ -699,13 +699,13 @@ button.link { border: 0; background: none; padding: 0; font: inherit; color: var
 .actions .btn.apply::before { content: ""; position: absolute; left: -11px; top: 8px; bottom: 8px; width: 1px; background: var(--line); }
 .bulk .btn.apply::before { display: none; }
 
-/* единые полосы: сплошные, со скруглением — без «нарезки» */
+/* единые полосы: сплошные, со скруглением - без «нарезки» */
 .progress i { border-radius: inherit; }
 .grow { flex: 1 1 auto; }
 
 /* ---------- настройки раздела: одинаковые плитки одной высоты (переключатели, выбор, кнопки) */
 
-/* «?» у настройки: щелчок — окно с пояснением */
+/* «?» у настройки: щелчок - окно с пояснением */
 .tip { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--card); color: var(--muted);
   font: 600 11px/1 Onest, sans-serif; display: inline-grid; place-items: center; cursor: help; padding: 0; margin-left: 2px; transition: color var(--t), border-color var(--t); }
 .tip:hover, .tip:focus-visible { color: var(--ink); border-color: var(--ink-2); }
@@ -715,7 +715,7 @@ button.link { border: 0; background: none; padding: 0; font: inherit; color: var
 .help-list dt { font-weight: 600; margin-top: 10px; }
 .help-list dd { margin: 2px 0 0; color: var(--ink-2); font-size: var(--fs-s); max-width: 80ch; }
 
-/* ---------- запись на читалку: экран читалки заполняется строками, листы плывут по кабелю, файл записан — вспышка e-ink */
+/* ---------- запись на читалку: экран читалки заполняется строками, листы плывут по кабелю, файл записан - вспышка e-ink */
 .xf-panel { padding: 26px 30px; overflow: hidden; }
 .xfer { display: grid; grid-template-columns: minmax(0, 1fr) 190px 132px; align-items: center; gap: 8px 22px; }
 .xf-pct { display: flex; align-items: baseline; gap: 4px; line-height: 1; }
@@ -743,7 +743,7 @@ button.link { border: 0; background: none; padding: 0; font: inherit; color: var
   100% { transform: translateX(175px) rotate(4deg) scale(.5); opacity: 0; } }
 /* читалка */
 .xf-reader { width: 132px; height: 176px; border-radius: 14px; background: var(--ink-2); padding: 10px 10px 24px; position: relative; box-shadow: var(--shadow); }
-:root[data-theme="dark"] .xf-reader { background: #1F1F1D; border: 1px solid var(--line); }
+:root[data-theme="dark"] .xf-reader { background: var(--surface); border: 1px solid var(--line); }
 .xf-screen { height: 100%; border-radius: 3px; background: #EDEDE6; padding: 9px 9px; display: grid; align-content: start; gap: 4px; overflow: hidden; }
 .xf-screen .ln { display: block; height: 4px; width: var(--w); border-radius: 2px; background: #3A3A36; transform-origin: left; transform: scaleX(var(--f, 0)); transition: transform var(--t-slow); }
 .xf-screen { position: relative; }
@@ -755,7 +755,7 @@ button.link { border: 0; background: none; padding: 0; font: inherit; color: var
 @media (max-width: 900px) { .xfer { grid-template-columns: 1fr 120px; } .xf-flow { display: none; } }
 .hist-menu button:disabled { opacity: .45; cursor: default; }
 
-/* комиксы: правая колонка (итог + режимы) — компактнее, список слева во всю высоту */
+/* комиксы: правая колонка (итог + режимы) - компактнее, список слева во всю высоту */
 .side .shelf { gap: 12px; padding: 18px 20px; }
 .side .saving { gap: 4px 12px; }
 .side .saving .big { font-size: 40px; }
@@ -811,7 +811,7 @@ td.name b .chip { margin-left: 8px; vertical-align: 1px; }
 .dk-pl b { font-weight: 500; }
 .dk-pl .btn.icon-only { width: 30px; min-height: 30px; font-size: 15px; }
 
-/* ---------- «Папка обоев»: карточка — картинка в рамке формата экрана, подпись под ней; выбор щелчком */
+/* ---------- «Папка обоев»: карточка - картинка в рамке формата экрана, подпись под ней; выбор щелчком */
 .wbar { padding: 8px 8px 8px 14px; }
 .wsel { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
 .wsel b { font-weight: 600; }
@@ -826,7 +826,7 @@ td.name b .chip { margin-left: 8px; vertical-align: 1px; }
 .wtile:hover .im img { transform: scale(1.03); }
 .wtile:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--olive) 45%, transparent); }
 .wtile.picked { border-color: var(--olive); background: var(--olive-wash); box-shadow: 0 0 0 1px var(--olive); }
-/* отметка: кружок на картинке слева сверху — при наведении и у выбранных */
+/* отметка: кружок на картинке слева сверху - при наведении и у выбранных */
 .wtile .ck { position: absolute; top: 14px; left: 14px; z-index: 1; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
   background: rgba(255,255,255,.92); box-shadow: 0 1px 4px rgba(0,0,0,.35); color: transparent; opacity: 0; transition: opacity var(--t-fast), background var(--t-fast); }
 .wtile .ck svg { width: 14px; height: 14px; }
@@ -895,7 +895,7 @@ td.name b .chip { margin-left: 8px; vertical-align: 1px; }
 .ready-row.picked { background: var(--olive-wash); }
 .ready-row .rck { cursor: pointer; }
 
-/* кружки выбора — только в режиме «Выбрать несколько» */
+/* кружки выбора - только в режиме «Выбрать несколько» */
 .ready-row .rck { display: none; }
 .ready-row.multi { grid-template-columns: 20px 40px minmax(0, 1fr) auto 36px; }
 .ready-row.multi .rck { display: grid; }
@@ -903,13 +903,13 @@ td.name b .chip { margin-left: 8px; vertical-align: 1px; }
 .ready-row:hover { background: var(--surface); }
 .ready-row .tags { margin: 0; justify-content: flex-end; flex-wrap: nowrap; align-items: center; }
 
-/* кнопки под названием в панели справа — одинаково для «Ваших файлов» и «Готово» */
+/* кнопки под названием в панели справа - одинаково для «Ваших файлов» и «Готово» */
 .insp-btns { display: flex; gap: 8px; }
 .insp-btns .grow { flex: 1; }
 .list-tools .seg { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .list-tools .seg button { white-space: nowrap; }
 .list-tools > .btn { flex: 0 0 auto; }
-.ready .list-tools { margin: 0 -8px; }
+.ready .list-tools { margin: 0; }
 .list-tools .seg { flex-wrap: nowrap; display: inline-flex; }
 
 /* ---------- выдвижная панель с вкладками («Мои работы» · «Из папки» · «Резервные копии») */
@@ -942,15 +942,15 @@ td.name b .chip { margin-left: 8px; vertical-align: 1px; }
 .opt-row.off { opacity: .5; }
 
 /* ================= неподвижные страницы: окно не листается, прокручиваются только списки и панели =================
-   Страница — колонка на всю высоту: заголовок, строка папки, рабочая область (растягивается), нижняя строка действий.
-   Если содержимое всё же не влезает (очень низкое окно) — листается только рабочая область. */
+   Страница - колонка на всю высоту: заголовок, строка папки, рабочая область (растягивается), нижняя строка действий.
+   Если содержимое всё же не влезает (очень низкое окно) - листается только рабочая область. */
 .main:not(.full) { overflow: hidden; }
 .main:not(.full) > .page-host > .page, .main:not(.full) > .page { height: 100%; display: flex; flex-direction: column; padding: 22px 32px 0; overflow: hidden; }
 .page > * { flex-shrink: 0; }
 .page > .page-head { margin-bottom: 0; }
 .page > .busy-block, .page > .split, .page > .settings, .page > .up-list, .page > .page-body { flex: 1 1 0; min-height: 0; }
 .page > .actions { position: static; margin: 16px -32px 0; }
-/* рабочая область: список слева и панель справа — каждый со своей прокруткой */
+/* рабочая область: список слева и панель справа - каждый со своей прокруткой */
 .busy-block { display: flex; flex-direction: column; }
 .busy-block > .split { flex: 1 1 0; min-height: 0; }
 .split { align-items: stretch; grid-template-rows: minmax(0, 1fr); height: 100%; min-height: 0; }
@@ -967,9 +967,9 @@ td.name b .chip { margin-left: 8px; vertical-align: 1px; }
 .settings > .sbody { overflow-y: auto; overflow-x: hidden; min-height: 0; padding: 0 6px 24px 0; align-content: start; }
 /* «На читалку»: список листается внутри */
 .page > .up-list { overflow-y: auto; overflow-x: hidden; }
-/* полосы прокрутки — тонкие и одинаковые везде */
+/* полосы прокрутки - тонкие и одинаковые везде */
 * { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
-/* ---------- метка состояния файла (stateChip) — одна для всех списков */
+/* ---------- метка состояния файла (stateChip) - одна для всех списков */
 .chip.st { min-width: 0; }
 .chip.st.wait { background: var(--olive-wash); color: var(--olive-strong); }
 .chip.st.edit { background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--warn); }
@@ -994,14 +994,14 @@ td.name b .chip { margin-left: 8px; vertical-align: 1px; }
 .page > .page-body { overflow-y: auto; overflow-x: hidden; display: block; margin-right: -12px; padding-right: 12px; }
 .page-body > * + * { margin-top: 16px; }
 
-/* узкое окно: список и панель всё равно рядом (панель уже), меню настроек — строкой сверху */
+/* узкое окно: список и панель всё равно рядом (панель уже), меню настроек - строкой сверху */
 @media (max-width: 1180px) { .split { grid-template-columns: minmax(0, 1fr) 300px; } }
 @media (max-width: 1100px) {
   .page > .settings { grid-template-rows: auto minmax(0, 1fr); gap: 12px; }
   .settings > .snav { display: flex; flex-wrap: wrap; gap: 4px; overflow: visible; }
   .settings > .snav .sep { display: none; }
 }
-/* очень низкое окно: рабочей области не хватит места — тогда листается она целиком, но не меньше 360 px на список */
+/* очень низкое окно: рабочей области не хватит места - тогда листается она целиком, но не меньше 360 px на список */
 @media (max-height: 700px) {
   .main:not(.full) > .page-host > .page, .main:not(.full) > .page { overflow-y: auto; }
   .page > .busy-block, .page > .split, .page > .settings, .page > .up-list, .page > .page-body { flex: 1 0 auto; min-height: 420px; height: 420px; }
@@ -1015,11 +1015,11 @@ td.name b .chip { margin-left: 8px; vertical-align: 1px; }
   .src-ctl { flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
 }
 .split > .side > * { min-width: 0; }
-/* метки: «сохранено» — спокойная, «не сохранено» — контуром, «на читалке» — зелёная */
+/* метки: «сохранено» - спокойная, «не сохранено» - контуром, «на читалке» - зелёная */
 .chip.st.done { background: none; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .chip.st.new { background: none; color: var(--olive-strong); box-shadow: inset 0 0 0 1px var(--olive); }
 :root[data-theme="dark"] .chip.st.new { color: var(--olive-strong); }
-/* «Сторонние»: две части одного вида — «На читалке» и «Можно установить» */
+/* «Сторонние»: две части одного вида - «На читалке» и «Можно установить» */
 .dk-sec { display: flex; align-items: center; gap: 10px; padding: 10px 10px 8px; }
 .dk-sec-t { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; column-gap: 8px; row-gap: 2px; min-width: 0; }
 .dk-sec-t b { font-weight: 600; font-size: var(--fs-m); }
@@ -1035,7 +1035,7 @@ td.name b .chip { margin-left: 8px; vertical-align: 1px; }
 /* меню поверх всего окна (позицию задаёт menuButton) */
 body > .hist-menu { z-index: 60; top: auto; max-height: 420px; box-shadow: 0 16px 40px -12px rgba(0,0,0,.35); }
 dialog > .hist-menu { z-index: 60; top: auto; max-height: 420px; }
-/* разделы книги: строка — выбрать раздел, «⋯» — править текст/код, удалить */
+/* разделы книги: строка - выбрать раздел, «⋯» - править текст/код, удалить */
 .parts .part-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-radius: 8px; }
 .parts .part-row:hover { background: var(--olive-wash); }
 .parts .part-row.cur { background: var(--card); box-shadow: var(--shadow); }
@@ -1056,7 +1056,7 @@ dialog > .hist-menu { z-index: 60; top: auto; max-height: 420px; }
 body { user-select: none; -webkit-user-select: none; }
 input, textarea, select, [contenteditable], .selectable, .src-edit, .help-dl dd, dialog p { user-select: text; -webkit-user-select: text; }
 
-/* ================= плотность (ТЗ «с нуля», этап 1): больше места под содержимое — меньше полей, а не мельче текст =================
+/* ================= плотность (ТЗ «с нуля», этап 1): больше места под содержимое - меньше полей, а не мельче текст =================
    Текст и зоны нажатия не уменьшаются (кнопки ≥ 36 px), сжимаются поля вокруг. */
 .app { grid-template-columns: 212px 1fr; }
 .rail { padding: 16px 10px 12px; }
@@ -1082,7 +1082,7 @@ input, textarea, select, [contenteditable], .selectable, .src-edit, .help-dl dd,
 .split > .inspector { gap: 12px; }
 @media (max-width: 1180px) { .split { grid-template-columns: minmax(0, 1fr) 320px; } }
 
-/* ================= рабочая область книги: вместо всплывающего окна — весь раздел ================= */
+/* ================= рабочая область книги: вместо всплывающего окна - весь раздел ================= */
 .main { position: relative; }
 .book-ws { position: absolute; inset: 0; z-index: 6; display: grid; grid-template-columns: 264px minmax(0, 1fr); background: var(--paper);
   opacity: 0; transform: translateY(6px); transition: opacity var(--t), transform var(--t); }
@@ -1115,9 +1115,9 @@ input, textarea, select, [contenteditable], .selectable, .src-edit, .help-dl dd,
 @media (max-width: 1100px) { .book-ws { grid-template-columns: 220px minmax(0, 1fr); } }
 
 /* =====================================================================================================================
-   ДИЗАЙН-СИСТЕМА «ОЛИВА» (0.15) — от иконки программы: оливковый (#80803D / #5C5C2D), бумага (#E7E7DE), графит.
-   Перекрывает слой «Чернила». Правила элементов: состояние меняет цвет и фон, но не размер и не жирность —
-   ничего не прыгает. Высота управляющих элементов — 36 px, строк — по содержимому.
+   ДИЗАЙН-СИСТЕМА «ОЛИВА» (0.15) - от иконки программы: оливковый (#80803D / #5C5C2D), бумага (#E7E7DE), графит.
+   Перекрывает слой «Чернила». Правила элементов: состояние меняет цвет и фон, но не размер и не жирность -
+   ничего не прыгает. Высота управляющих элементов - 36 px, строк - по содержимому.
    ===================================================================================================================== */
 :root {
   --paper: #ECEDE5; --surface: #F5F5EF; --card: #FFFFFF; --line: #DCDDD2; --line-strong: #C4C5B7;
@@ -1130,17 +1130,18 @@ input, textarea, select, [contenteditable], .selectable, .src-edit, .help-dl dd,
   --rail-bg: #24251D; --rail-fg: #EDEDE3; --rail-muted: #A3A492; --rail-hover: #2F3026; --rail-cur: #3A3B2E; --rail-line: #303127; --rail-accent: #C6C77C;
 }
 :root[data-theme="dark"] {
-  --paper: #191A15; --surface: #1F2019; --card: #26271F; --line: #35362C; --line-strong: #47483B;
-  --ink: #EDEDE3; --ink-2: #D3D4C7; --muted: #A2A394;
-  --olive: #BDBE74; --olive-strong: #D3D48E; --olive-wash: #2B2C1E; --olive-tint: #393A27;
-  --ok: #8FCF99; --warn: #EDBB71; --err: #F39A90; --stage: #121310;
-  --fill: color-mix(in srgb, var(--ink) 6%, transparent); --fill-2: color-mix(in srgb, var(--ink) 11%, transparent);
-  --shadow: 0 1px 2px rgba(0,0,0,.35), 0 12px 28px -14px rgba(0,0,0,.7);
-  --rail-bg: #121310; --rail-fg: #E9E9DF; --rail-muted: #96978A; --rail-hover: #1D1E18; --rail-cur: #2A2B21; --rail-line: #20211A; --rail-accent: #C6C77C;
+  /* 0.19: мягкая тёмная - не чёрная. Уровни: панель сверху (темнее) → холст → листы → заливки; текст - тёплый светлый */
+  --paper: #2A2B25; --surface: #303129; --card: #36372F; --line: #46473D; --line-strong: #5A5B4F;
+  --ink: #EEEEE5; --ink-2: #D7D8CC; --muted: #B0B1A3;
+  --olive: #C3C47D; --olive-strong: #D7D898; --olive-wash: #3E3F2E; --olive-tint: #4C4D35;
+  --ok: #93D29D; --warn: #EFC07A; --err: #F4A196; --stage: #23241F;
+  --fill: color-mix(in srgb, var(--ink) 7%, transparent); --fill-2: color-mix(in srgb, var(--ink) 12%, transparent);
+  --shadow: 0 1px 2px rgba(0,0,0,.22), 0 12px 28px -14px rgba(0,0,0,.45);
+  --rail-bg: #22231D; --rail-fg: #ECECE2; --rail-muted: #A6A799; --rail-hover: #2C2D26; --rail-cur: #393A30; --rail-line: #2E2F27; --rail-accent: #C9CA84;
 }
 ::selection { background: var(--olive-tint); }
 
-/* --- кнопки: три вида. Главная — олива; обычная — мягкая заливка без рамки; тихая — только текст */
+/* --- кнопки: три вида. Главная - олива; обычная - мягкая заливка без рамки; тихая - только текст */
 .btn { min-height: 36px; padding: 0 14px; border: 1px solid transparent; background: var(--fill); color: var(--ink); font-weight: 500; box-shadow: none; }
 .btn:hover:not(:disabled) { background: var(--fill-2); border-color: transparent; }
 .btn:active:not(:disabled) { transform: translateY(.5px); }
@@ -1155,12 +1156,12 @@ input, textarea, select, [contenteditable], .selectable, .src-edit, .help-dl dd,
 .btn.icon-only { width: 36px; padding: 0; }
 .btn:disabled { opacity: .45; }
 
-/* --- фильтры над списком: фишки с рамкой; выбранная — оливковая заливка (жирность та же) */
+/* --- фильтры над списком: фишки с рамкой; выбранная - оливковая заливка (жирность та же) */
 .seg { background: none; padding: 0; gap: 6px; border-radius: 0; }
 .seg button { font-weight: 500 !important; border: 1px solid var(--line-strong); border-radius: 99px; padding: 0 12px; min-height: 32px; background: transparent; color: var(--ink-2); box-shadow: none !important; }
 .seg button:hover { background: var(--fill); }
 .seg button[aria-pressed="true"] { background: var(--olive-wash); border-color: var(--olive); color: var(--olive-strong); }
-/* в редакторах и шапке книги вкладки-сегменты — сплошная дорожка */
+/* в редакторах и шапке книги вкладки-сегменты - сплошная дорожка */
 .book-ws .seg, .sheet-head .seg { background: var(--fill); padding: 3px; gap: 2px; border-radius: 10px; }
 .book-ws .seg button, .sheet-head .seg button { border: 0; border-radius: 8px; min-height: 32px; }
 .book-ws .seg button[aria-pressed="true"], .sheet-head .seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12) !important; }
@@ -1171,7 +1172,7 @@ input, textarea, select, [contenteditable], .selectable, .src-edit, .help-dl dd,
 .vtab .count { background: var(--fill); color: var(--muted); }
 .vtab[aria-selected="true"] .count { background: var(--olive-wash); color: var(--olive-strong); }
 
-/* --- поля: заливка без рамки, рамка — только в фокусе */
+/* --- поля: заливка без рамки, рамка - только в фокусе */
 .input, select, textarea.input { background-color: var(--fill); border: 1px solid transparent; border-radius: var(--r-s); min-height: 36px; }
 .input:hover, select:hover { background-color: var(--fill-2); }
 .input:focus, input.input:focus, textarea.input:focus, select:focus { background-color: var(--card); border-color: var(--olive); box-shadow: 0 0 0 3px color-mix(in srgb, var(--olive) 20%, transparent); }
@@ -1217,7 +1218,7 @@ input, textarea, select, [contenteditable], .selectable, .src-edit, .help-dl dd,
 .hist-menu button:hover { background: var(--fill); }
 .opts-pop { border-radius: 14px; }
 
-/* --- оливковая полоса слева (тёмная в обеих темах) — та же, что в «Чернилах», значения из :root выше */
+/* --- оливковая полоса слева (тёмная в обеих темах) - та же, что в «Чернилах», значения из :root выше */
 .rail .nav-item[aria-current="page"] { font-weight: inherit; }
 
 /* --- «Версии» книги: путь (ваш файл → готовая → читалка) и история */

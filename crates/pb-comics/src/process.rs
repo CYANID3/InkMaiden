@@ -24,7 +24,7 @@ fn sample_idx(n: usize, k: usize) -> Vec<usize> { let k = k.min(n); (0..k).map(|
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Built { pub pages: usize, pub gray: usize, pub in_bytes: u64, pub out_bytes: u64 }
 
-/// Пересобрать архив в CBZ по настройкам (`opt` = None — без обработки картинок, только порядок и названия)
+/// Пересобрать архив в CBZ по настройкам (`opt` = None - без обработки картинок, только порядок и названия)
 pub fn build_cbz(src: &Path, dst: &Path, opt: Option<&PageOpt>, meta: &Meta, cancel: &Cancel) -> Result<Built, String> {
     let content = archive::read(src, None)?;
     if content.pages.is_empty() { return Err("внутри нет картинок".into()) }
@@ -92,7 +92,7 @@ pub enum RunMode { Copies, InPlace, Rename }
 #[derive(Clone, Debug, Serialize)]
 pub struct Progress { pub index: usize, pub total: usize, pub name: String, pub status: String, pub ok: bool, pub in_bytes: u64, pub out_bytes: u64 }
 
-/// Обработать весь план. `out` — папка готовых копий, `backup` — папка оригиналов (для «на месте»).
+/// Обработать весь план. `out` - папка готовых копий, `backup` - папка оригиналов (для «на месте»).
 pub fn run(plan: &Plan, mode: RunMode, opt: Option<&PageOpt>, out: &Path, backup: &Path, cancel: &Cancel, report: &dyn Fn(Progress)) -> (usize, usize) {
     let (ok, fail, _) = run_some(plan, mode, opt, out, backup, cancel, report, None, false); (ok, fail)
 }
@@ -122,7 +122,8 @@ pub fn run_some(plan: &Plan, mode: RunMode, opt: Option<&PageOpt>, out: &Path, b
                 let dir = it.path.parent().unwrap();
                 let tmp = dir.join(format!("{}.polka-tmp", it.new_name));
                 let b = build_cbz(&it.path, &tmp, opt, &meta_of(it), cancel)?;
-                let bak = backup.join(&it.rel); std::fs::create_dir_all(&bak).map_err(|e| e.to_string())?;
+                let bak = if it.src == plan.root || it.src.as_os_str().is_empty() { backup.join(&it.rel) } else { backup.join(it.src.file_name().unwrap_or_default()).join(&it.rel) };
+                std::fs::create_dir_all(&bak).map_err(|e| e.to_string())?;
                 move_file(&it.path, &bak.join(&it.file_name))?;
                 std::fs::rename(&tmp, dir.join(&it.new_name)).map_err(|e| e.to_string())?;
                 Ok((format!("{} стр.", b.pages), b.in_bytes, b.out_bytes))

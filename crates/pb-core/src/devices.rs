@@ -1,5 +1,5 @@
 //! Читалки, подключённые к компьютеру, и запомненные устройства.
-//! Здесь — то, что не зависит от Windows: что прочитать в корне диска читалки и как хранить профиль.
+//! Здесь - то, что не зависит от Windows: что прочитать в корне диска читалки и как хранить профиль.
 //! Перебор дисков, метку тома и свободное место даёт программа (app/src/usb.rs).
 
 use crate::models::{norm_code, Models};
@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 /// Файл-метка, который InkMaiden кладёт на читалку при «Запомнить»: по нему отличаются две одинаковые модели.
 pub const MARK: &str = "system/config/inkmaiden.json";
 
-/// Что видно на подключённой читалке. Неизвестное — None, ничего не придумывается.
+/// Что видно на подключённой читалке. Неизвестное - None, ничего не придумывается.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Seen {
     /// корень диска: "E:\\"
@@ -58,10 +58,10 @@ pub fn kernel_from_rev(rev: &str) -> Option<String> {
     Some(format!("{a}.{b}"))
 }
 
-/// Это читалка PocketBook? Признак — файл system/.pocketbook (на Verse и Color 3 он пустой).
+/// Это читалка PocketBook? Признак - файл system/.pocketbook (на Verse и Color 3 он пустой).
 pub fn is_pocketbook(root: &Path) -> bool { root.join("system/.pocketbook").exists() }
 
-/// Прочитать всё, что известно, из корня диска. `label` — метка тома (её даёт Windows).
+/// Прочитать всё, что известно, из корня диска. `label` - метка тома (её даёт Windows).
 pub fn scan_root(root: &Path, label: &str, models: &Models) -> Seen {
     let sys = root.join("system");
     let mut s = Seen { root: root.display().to_string(), label: label.to_string(), ..Default::default() };
@@ -96,7 +96,7 @@ pub fn scan_root(root: &Path, label: &str, models: &Models) -> Seen {
 }
 
 /// Куда класть файлы этой читалки: на компьютере (абсолютные пути) и на самой читалке (от корня).
-/// Ключи: books, comics, manga, wallpapers, sleep. Пусто — по умолчанию.
+/// Ключи: books, comics, manga, wallpapers, sleep. Пусто - по умолчанию.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct DevicePaths {
     /// куда сохранять готовое на компьютере (по видам: books, comics, manga, wallpapers, sleep, other)
@@ -111,7 +111,7 @@ pub struct DevicePaths {
     /// свои пути под своими названиями
     #[serde(default)]
     pub saved: Vec<NamedPath>,
-    /// версия умолчаний: 1 — обои на читалке по умолчанию в «Wallpapers» (было system/logo/offlogo)
+    /// версия умолчаний: 1 - обои на читалке по умолчанию в «Wallpapers» (было system/logo/offlogo)
     #[serde(default)]
     pub v: u32,
 }
@@ -146,7 +146,7 @@ pub struct SleepState {
 /// Сохранённая читалка (Readers/PB743K3.json): профиль для обработки, сведения с последнего подключения, папки.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Device {
-    /// PB743K3, для второй такой же — PB743K3-2 (это и имя файла)
+    /// PB743K3, для второй такой же - PB743K3-2 (это и имя файла)
     pub id: String,
     pub name: String,
     pub code: String,
@@ -163,7 +163,7 @@ pub struct Device {
     pub firmware: Option<String>,
     #[serde(default)]
     pub sleep: SleepState,
-    /// подробности с диска читалки (память по видам файлов, настройки, библиотека) — последний снимок
+    /// подробности с диска читалки (память по видам файлов, настройки, библиотека) - последний снимок
     #[serde(default)]
     pub details: Option<Value>,
     /// когда отключили в последний раз
@@ -173,7 +173,7 @@ pub struct Device {
 
 pub fn now() -> i64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0) }
 
-/// Папки читалки по умолчанию: на компьютере — подпапки папки читалки, на читалке — существующие папки, если есть
+/// Папки читалки по умолчанию: на компьютере - подпапки папки читалки, на читалке - существующие папки, если есть
 pub const KINDS: [(&str, &str); 6] = [("books", "Books"), ("comics", "Comics"), ("manga", "Manga"), ("wallpapers", "Wallpapers"), ("sleep", "Sleep_icons"), ("other", "Other")];
 
 pub fn default_reader_paths(root: &Path) -> BTreeMap<String, String> {
@@ -211,7 +211,7 @@ impl Store {
         let mut v: Vec<Device> = std::fs::read_dir(&self.dir).map(|rd| rd.flatten().map(|e| e.path())
             .filter(|p| p.extension().map(|e| e == "json").unwrap_or(false))
             .filter_map(|p| std::fs::read_to_string(p).ok()).filter_map(|t| serde_json::from_str(&t).ok()).collect()).unwrap_or_default();
-        // старые умолчания путей — один раз на новые, с сохранением
+        // старые умолчания путей - один раз на новые, с сохранением
         for d in v.iter_mut() { if d.paths.migrate() { let _ = self.save(d); } }
         v.sort_by_key(|d| d.remembered);
         v
@@ -240,7 +240,7 @@ impl Store {
         if !self.dir.join(format!("{base}.json")).exists() { return base }
         (2..).map(|n| format!("{base}-{n}")).find(|id| !self.dir.join(format!("{id}.json")).exists()).unwrap()
     }
-    /// какая сохранённая читалка подключена — по файлу-метке на ней
+    /// какая сохранённая читалка подключена - по файлу-метке на ней
     pub fn match_seen(&self, s: &Seen) -> Option<Device> {
         if let Some(m) = &s.mark { return self.get(m) }
         None
@@ -281,7 +281,7 @@ mod tests {
         assert_eq!((s.language.as_deref(), s.last_update, s.night_mode), (Some("ru"), Some(1795101188), Some(false)));
         assert_eq!(s.logos["SleepLogo"]["random"], 2);
         assert_eq!(s.logos["OffLogo"]["custom"], true);
-        // метка тома переименована — код берётся из значка
+        // метка тома переименована - код берётся из значка
         let s2 = scan_root(&root, "МОЯ КНИГА", &models);
         assert_eq!(s2.code, "743K3");
         // запомнить и узнать снова

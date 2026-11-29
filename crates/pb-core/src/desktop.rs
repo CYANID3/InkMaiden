@@ -3,7 +3,7 @@
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-/// Заводской набор групп (как в /ebrmain/config/desktop/view.json прошивки 6.x) — когда пользовательской копии нет
+/// Заводской набор групп (как в /ebrmain/config/desktop/view.json прошивки 6.x) - когда пользовательской копии нет
 pub fn default_view() -> Value {
     json!({
         "version": "8",
@@ -26,22 +26,22 @@ pub struct AppOp {
     /// своё приложение: путь на читалке (/mnt/ext1/applications/X.app)
     #[serde(default)] pub path: Option<String>,
     #[serde(default)] pub title: Option<String>,
-    /// значок и значок в фокусе — пути от корня читалки (applications/icons/x.bmp)
+    /// значок и значок в фокусе - пути от корня читалки (applications/icons/x.bmp)
     #[serde(default)] pub icon: Option<String>,
     #[serde(default)] pub focused: Option<String>,
-    /// Some(true) — скрыть, Some(false) — показать, None — не менять
+    /// Some(true) - скрыть, Some(false) - показать, None - не менять
     #[serde(default)] pub hidden: Option<bool>,
     /// заголовок группы (@General, @Services, @Games или свой)
     #[serde(default)] pub group: Option<String>,
     /// убрать с рабочего стола совсем (свои приложения)
     #[serde(default)] pub remove: bool,
-    /// удалить своё приложение с читалки: файл .app и его значки (копия — на компьютер), запись — тоже
+    /// удалить своё приложение с читалки: файл .app и его значки (копия - на компьютер), запись - тоже
     #[serde(default)] pub uninstall: bool,
 }
 #[derive(Deserialize, Clone, Debug, Default)]
 pub struct Plan {
     #[serde(default)] pub apps: Vec<AppOp>,
-    /// панель главного экрана: ключи по порядку (None — не менять)
+    /// панель главного экрана: ключи по порядку (None - не менять)
     #[serde(default)] pub panel: Option<Vec<String>>,
 }
 
@@ -97,7 +97,7 @@ pub fn apply_plan(view: &mut Value, plan: &Plan) {
         // Библиотеку и Настройки не скрываем никогда: без них читалкой не пользоваться
         let hidden = if KEEP.contains(&op.key.as_str()) && op.hidden == Some(true) { None } else { op.hidden };
         match hidden { Some(true) => { e.insert("visible".into(), json!("0")); } Some(false) => { e.remove("visible"); } None => {} }
-        // у стоковых пустая запись — то же, что её нет
+        // у стоковых пустая запись - то же, что её нет
         if e.is_empty() && !k.starts_with("U_") { apps.remove(k); }
     }
 }
@@ -124,7 +124,7 @@ mod tests {
         let gen: Vec<&str> = v["view"]["groups"][0]["apps"].as_array().unwrap().iter().map(|x| x.as_str().unwrap()).collect();
         assert!(gen.contains(&"U_Tablo") && gen.contains(&"PB_Chess"));
         assert!(!v["view"]["groups"][2]["apps"].as_array().unwrap().iter().any(|x| x == "PB_Chess"));
-        // показать обратно — запись у стокового исчезает целиком
+        // показать обратно - запись у стокового исчезает целиком
         apply_plan(&mut v, &Plan { apps: vec![AppOp { key: "PB_Cloud".into(), hidden: Some(false), ..Default::default() },
             AppOp { key: "U_Tablo".into(), remove: true, ..Default::default() }], panel: None });
         assert!(v["applications"].get("PB_Cloud").is_none());

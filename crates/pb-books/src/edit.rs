@@ -1,5 +1,5 @@
 //! Подробное окно книги: своя обложка (показать), части книги (посмотреть и поправить), данные (название, автор, серия).
-//! Части: в EPUB — файлы глав по порядку чтения, в FB2 — разделы основного текста. Правка части заменяет её целиком;
+//! Части: в EPUB - файлы глав по порядку чтения, в FB2 - разделы основного текста. Правка части заменяет её целиком;
 //! перед записью проверяется, что книга после правки читается как XML.
 
 use crate::container::{dir_of, file_name, resolve, ZipBook};
@@ -10,7 +10,7 @@ use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-/// Новые данные книги: что задано — то и меняется
+/// Новые данные книги: что задано - то и меняется
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub struct MetaEdit {
     pub title: Option<String>,
@@ -27,7 +27,7 @@ pub struct PartEdit { pub id: String, #[serde(default)] pub source: String, #[se
 #[derive(Clone, Debug, Serialize)]
 pub struct Part { pub id: String, pub title: String, pub chars: usize }
 
-/// Часть для просмотра: HTML для показа (картинки — внутри) и исходник для правки
+/// Часть для просмотра: HTML для показа (картинки - внутри) и исходник для правки
 #[derive(Clone, Debug, Serialize)]
 pub struct PartView { pub id: String, pub html: String, pub source: String, pub kind: &'static str }
 
@@ -82,7 +82,7 @@ fn epub_cover(z: &ZipBook) -> Option<Vec<u8>> {
 
 /* ---------------------------------------------------------------- части */
 
-/// Части FB2: разделы основного текста; если разделов нет (текст прямо в <body>) — весь основной текст одной частью
+/// Части FB2: разделы основного текста; если разделов нет (текст прямо в <body>) - весь основной текст одной частью
 fn units<'a, 'i>(doc: &'a roxmltree::Document<'i>, fmt: Format) -> Vec<roxmltree::Node<'a, 'i>> {
     let s = crate::junk::main_sections(doc, fmt);
     if !s.is_empty() { return s }
@@ -169,7 +169,7 @@ pub fn part(bytes: &[u8], fmt: Format, id: &str) -> Result<PartView, String> {
     }
 }
 
-/// HTML для показа и правки текстом — по исходнику части (в том числе уже поправленному)
+/// HTML для показа и правки текстом - по исходнику части (в том числе уже поправленному)
 pub fn render(bytes: &[u8], fmt: Format, id: &str, source: &str) -> Result<String, String> {
     match fmt {
         Format::Epub => { let z = ZipBook::read(bytes)?; Ok(epub_html(&z, id, source)) }
@@ -188,7 +188,7 @@ pub fn render(bytes: &[u8], fmt: Format, id: &str, source: &str) -> Result<Strin
     }
 }
 
-/// тело XHTML без скриптов; картинки из книги — прямо в тексте
+/// тело XHTML без скриптов; картинки из книги - прямо в тексте
 fn epub_html(z: &ZipBook, name: &str, src: &str) -> String {
     let body = parse(src).ok().and_then(|d| d.descendants().find(|n| is(n, "body")).map(|b| src[inner_range(src, &b)].to_string())).unwrap_or_else(|| src.to_string());
     let script = fancy_regex::Regex::new(r#"(?is)<script\b.*?</script>|<script\b[^>]*/>|\son\w+\s*=\s*("[^"]*"|'[^']*')"#).unwrap();
@@ -197,7 +197,7 @@ fn epub_html(z: &ZipBook, name: &str, src: &str) -> String {
     let dir = dir_of(name);
     img.replace_all(&body, |c: &fancy_regex::Captures| {
         let p = resolve(&dir, &crate::text::url_decode(&c[3]));
-        // исходная ссылка — в data-pb-src: правка текстом вернёт её на место
+        // исходная ссылка - в data-pb-src: правка текстом вернёт её на место
         match z.get(&p).filter(|b| b.len() < 4 << 20) { Some(b) => format!("{}{}{}{} data-pb-src={}{}{}", &c[1], &c[2], data_url(b), &c[2], &c[2], &c[3], &c[2]), None => c[0].to_string() }
     }).into_owned()
 }
@@ -214,7 +214,7 @@ fn fb2_html(n: roxmltree::Node, root: roxmltree::Node, src: &str, out: &mut Stri
             "epigraph" => ("<blockquote class=\"ep\">", "</blockquote>"), "cite" => ("<blockquote>", "</blockquote>"),
             "poem" => ("<div class=\"poem\">", "</div>"), "stanza" => ("<div class=\"stanza\">", "</div>"), "v" => ("<p class=\"v\">", "</p>"),
             "text-author" => ("<p class=\"ta\">", "</p>"),
-            // ссылка: исходный открывающий тег — в data-pb-open, чтобы правка текстом вернула его как был
+            // ссылка: исходный открывающий тег - в data-pb-open, чтобы правка текстом вернула его как был
             "a" => {
                 let r = c.range(); let open_end = src[r.start..r.end].find('>').map(|i| r.start + i + 1).unwrap_or(r.end);
                 out.push_str(&format!("<u data-pb-open=\"{}\" data-pb-close=\"{}\">", esc(&src[r.start..open_end]), esc(&format!("</{}a>", prefix_of(src, &c)))));
@@ -255,7 +255,7 @@ pub fn check_part(bytes: &[u8], fmt: Format, e: &PartEdit) -> Result<(), String>
     }
 }
 
-/// Заменить разделы FB2. dropped — номера разделов, которые уже удалены чисткой (номера считаются по исходной книге).
+/// Заменить разделы FB2. dropped - номера разделов, которые уже удалены чисткой (номера считаются по исходной книге).
 fn replace_sections(src: &str, fmt: Format, edits: &[PartEdit], dropped: &[usize]) -> Result<String, String> {
     let doc = parse(src)?;
     let secs = units(&doc, fmt);
@@ -269,7 +269,7 @@ fn replace_sections(src: &str, fmt: Format, edits: &[PartEdit], dropped: &[usize
     Ok(ed.apply(src))
 }
 
-/// Применить правки частей к книге (после чистки — поэтому номера удалённых разделов передаются)
+/// Применить правки частей к книге (после чистки - поэтому номера удалённых разделов передаются)
 pub fn apply_parts(bytes: Vec<u8>, fmt: Format, edits: &[PartEdit], dropped: &[usize]) -> Result<Vec<u8>, String> {
     if edits.is_empty() { return Ok(bytes) }
     match fmt {
@@ -310,7 +310,7 @@ fn epub_drop(z: &mut ZipBook, name: &str) -> Result<(), String> {
         ed.delete(item.range());
         for r in refs.iter().filter(|r| r.attribute("idref") == Some(id)) { ed.delete(r.range()) }
         if let Some(g) = child(pkg, "guide") { for r in children(g, "reference").filter(|r| same(r.attribute("href").unwrap_or(""), &base)) { ed.delete(r.range()) } }
-        // оглавления: NCX и nav.xhtml — поправим отдельно
+        // оглавления: NCX и nav.xhtml - поправим отдельно
         let tocs: Vec<String> = children(man, "item").filter(|i| i.attribute("media-type") == Some("application/x-dtbncx+xml")
             || i.attribute("properties").map(|p| p.split_whitespace().any(|x| x == "nav")).unwrap_or(false))
             .map(|i| resolve(&base, i.attribute("href").unwrap_or(""))).collect();
@@ -404,7 +404,7 @@ fn epub_meta(src: &str, m: &MetaEdit) -> Result<String, String> {
     let md = child(pkg, "metadata").ok_or("OPF без metadata")?;
     let mut ed = Edits::default();
     let end = inner_range(src, &md).end;
-    // префикс как у найденного элемента; для нового — dc:
+    // префикс как у найденного элемента; для нового - dc:
     let dc = |n: Option<roxmltree::Node>| n.map(|n| prefix_of(src, &n)).unwrap_or_else(|| "dc:".into());
     if let Some(t) = &m.title {
         let n = child(md, "title");
@@ -427,7 +427,7 @@ fn epub_meta(src: &str, m: &MetaEdit) -> Result<String, String> {
                 if let Some(gp) = children(md, "meta").find(|x| x.attribute("refines") == Some(r.as_str()) && x.attribute("property") == Some("group-position")) { ed.replace(inner_range(src, &gp), esc(nu.trim())) }
             }
         }
-        // calibre:series — его читает и PocketBook
+        // calibre:series - его читает и PocketBook
         let set = |ed: &mut Edits, key: &str, val: &str| match named(key) {
             Some(x) => { if val.is_empty() { ed.delete(x.range()) } else { ed.replace(x.range(), format!("<{mp}meta name=\"{key}\" content=\"{}\"/>", esc(val))) } }
             None => if !val.is_empty() { ed.insert(end, format!("<{mp}meta name=\"{key}\" content=\"{}\"/>", esc(val))) },

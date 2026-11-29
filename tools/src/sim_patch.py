@@ -9,7 +9,7 @@ function saveSim(){try{localStorage.setItem("pbw-sim",JSON.stringify(SIM));}catc
 wall = rep(wall, 'var DEF={b:0,c:0,s:0,g:0,', SIM_JS + 'var DEF={b:0,c:0,s:0,g:0,')
 a = wall.index('function einkSimData(img,mode){'); b = wall.index('// simple (uncached) pipeline')
 wall = wall[:a] + r"""function einkSimData(img,mode){
-  // e-ink: 16 уровней на канал между «чёрным» и «бумагой» экрана; Kaleido — цвет вдвое реже (фильтр 2×2) и приглушён
+  // e-ink: 16 уровней на канал между «чёрным» и «бумагой» экрана; Kaleido - цвет вдвое реже (фильтр 2×2) и приглушён
   var W=img.width,H=img.height,d=img.data,i,xx,y,s=SIM[mode==="carta"?"v":"i"],w=s.white,t=s.warm;
   var P=[w+t*.25,w,w-t],K=[s.black,s.black,s.black+(mode==="carta"?2:4)];
   // упорядоченный дизеринг 4×4, как у прошивки при выводе картинок: плавные переходы вместо полос

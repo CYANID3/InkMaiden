@@ -1996,7 +1996,7 @@ dependencies = [
 
 [[package]]
 name = "inkmaiden"
-version = "0.18.0"
+version = "0.19.17"
 dependencies = [
  "base64 0.22.1",
  "image",
@@ -2909,7 +2909,7 @@ dependencies = [
 
 [[package]]
 name = "pb-books"
-version = "0.18.0"
+version = "0.19.17"
 dependencies = [
  "base64 0.22.1",
  "encoding_rs",
@@ -2924,7 +2924,7 @@ dependencies = [
 
 [[package]]
 name = "pb-comics"
-version = "0.18.0"
+version = "0.19.17"
 dependencies = [
  "base64 0.22.1",
  "fancy-regex",
@@ -2940,7 +2940,7 @@ dependencies = [
 
 [[package]]
 name = "pb-core"
-version = "0.18.0"
+version = "0.19.17"
 dependencies = [
  "rusqlite",
  "serde",
@@ -2949,7 +2949,7 @@ dependencies = [
 
 [[package]]
 name = "pb-image"
-version = "0.18.0"
+version = "0.19.17"
 dependencies = [
  "image",
  "mozjpeg",

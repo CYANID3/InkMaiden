@@ -1,9 +1,9 @@
 // «Рабочий стол»: замена приложения «Рабочий стол» на самой читалке. Что видно в «Приложениях» и на главном экране:
 // показать или скрыть встроенные, добавить свои (из applications), названия и значки своих, группы, панель главного экрана.
-// Читается с читалки (или последний снимок на компьютере); правки — черновик (config «desktop» по читалкам),
+// Читается с читалки (или последний снимок на компьютере); правки - черновик (config «desktop» по читалкам),
 // записываются одним пунктом в «На читалку» (desktop_apply накладывает их на файл, который лежит на читалке в момент записи).
 import { call, pickFiles, openPath } from '../api.js';
-import { h, fill, icon, toast, dialog, menuButton, plural, dateTime, busy } from '../ui.js';
+import { h, fill, icon, toast, dialog, menuButton, plural, dateTime, busy, maidy } from '../ui.js';
 import * as Q from '../queue.js';
 import { rowEl } from '../upload.js';
 import { tip } from '../help.js';
@@ -18,20 +18,22 @@ const STOCK = {
   PB_Chess: 'Шахматы', PB_Painter: 'Раскраска', PB_Klondike: 'Косынка', PB_Scribble: 'Scribble', PB_Sudoku: 'Судоку',
   PB_AudioBooks: 'Аудиокниги', PB_Player: 'Аудиоплеер', PB_Snake: 'Змейка', SYS_Apps: 'Приложения',
 };
-// партнёрские приложения других стран — на наших читалках их нет; Змейки нет ни на Color 3, ни на Verse
-// (это запасной список — пока нет точного каталога по проверке читалки)
+// партнёрские приложения других стран - на наших читалках их нет; Змейки нет ни на Color 3, ни на Verse
+// (это запасной список - пока нет точного каталога по проверке читалки)
 const ABSENT = new Set(['PB_Empik', 'PB_Onleihe', 'PB_Enotes', 'PB_Marschpat', 'PB_Bookstore2empikgo', 'PB_Snake']);
 const PARTNER = /empik|onleihe|enotes|marschpat|legimi|storytel|saxo|bookbeat|nextory/i;
-// без звука (Verse) — нет аудио
+// без звука (Verse) - нет аудио
 const NO_SOUND = new Set(['PB_AudioBooks', 'PB_Player', 'PB_Snake']);
 // не советуем прятать: без них читалкой не пользоваться
 const KEEP = new Set(['PB_Library', 'PB_Settings']);
 const GROUP = { '@General': 'Общие', '@Services': 'Сервисы', '@Games': 'Игры' };
 // вкладка в программе (не группа на читалке): все сторонние приложения вместе + папка Apps на компьютере
 const OWN = '#own';
+// вкладка «Главный экран»: значки нижней панели главного экрана и их порядок
+const PANEL = '#panel';
 const gName = t => GROUP[t] || String(t || '').replace(/^@/, '');
 
-/** каталог встроенных из отчёта модуля (apps_db.json прошивки): ключ → { path, title } — формат бывает разный */
+/** каталог встроенных из отчёта модуля (apps_db.json прошивки): ключ → { path, title } - формат бывает разный */
 function dbEntries(db) {
   const m = new Map(); if (!db) return m;
   const src = (db && typeof db === 'object') ? (db.applications || db.apps || db) : null;
@@ -40,8 +42,8 @@ function dbEntries(db) {
   return m;
 }
 /* Значения в заводском каталоге (apps_db.json) бывают условными: { "partner": { "all": "1", "vivlio": "0" } },
-   с вложением по device / partner / has_audio / has_cloud / localization / language / globalcfg — как описано в его _comment.
-   Выбираем ветку по этой читалке; неизвестное условие — ветка "all" (как у прошивки по умолчанию). */
+   с вложением по device / partner / has_audio / has_cloud / localization / language / globalcfg - как описано в его _comment.
+   Выбираем ветку по этой читалке; неизвестное условие - ветка "all" (как у прошивки по умолчанию). */
 const DIMS = ['device', 'partner', 'has_audio', 'has_cloud', 'localization', 'language', 'globalcfg'];
 function pick(v, cx, depth = 0) {
   if (!v || typeof v !== 'object' || Array.isArray(v) || depth > 16) return v;
@@ -62,7 +64,7 @@ function context(sys) {
   const lang = String(det.language || '').toLowerCase().slice(0, 2);
   const cloud = flags.have_pbcloud === '1' ? 'true' : flags.have_pbcloud === '0' ? 'false' : null;
   return {
-    device: [code, num, 'touch'].filter(Boolean),                 // обе читалки сенсорные — не "notouch"
+    device: [code, num, 'touch'].filter(Boolean),                 // обе читалки сенсорные - не "notouch"
     partner: partner ? [partner.toLowerCase()] : [],
     has_audio: [hasSound() ? 'true' : 'false'],
     has_cloud: cloud ? [cloud] : [],
@@ -87,7 +89,7 @@ function catalog() {
       const vis = pick(e.visible, cx);
       if (vis === '0' || vis === 0 || vis === false) return false;
       const pp = pick(e.path, cx), p = typeof pp === 'string' ? pp : '';
-      // модуль проверил путь на самой читалке — это точнее всего
+      // модуль проверил путь на самой читалке - это точнее всего
       if (p && paths && p in paths) return !!paths[p];
       return !p || !bins.size || !p.startsWith('/ebrmain/bin/') || bins.has(p.split('/').pop().toLowerCase());
     }
@@ -119,7 +121,7 @@ async function load() {
   S.loading = true; render();
   try {
     S.data = await Promise.race([call('desktop_read', { device: C.cur().id }),
-      new Promise((_, rej) => setTimeout(() => rej(new Error('Читалка долго не отвечает — нажмите «Обновить» ещё раз или переподключите её.')), 20000))]);
+      new Promise((_, rej) => setTimeout(() => rej(new Error('Читалка долго не отвечает - нажмите «Обновить» ещё раз или переподключите её.')), 20000))]);
     S.err = null;
   } catch (e) { S.err = String(e.message || e); if (!S.data) S.data = { source: 'none' }; }
   S.loading = false;
@@ -142,7 +144,7 @@ function effective() {
   const v = structuredClone(base());
   v.applications = v.applications || {}; v.view = v.view || {}; v.view.groups = v.view.groups || [];
   for (const [k, op] of Object.entries(S.draft.ops)) {
-    if (op.uninstall) continue; // показываем до записи — с пометкой «будет удалено»
+    if (op.uninstall) continue; // показываем до записи - с пометкой «будет удалено»
     if (op.group || op.remove) v.view.groups.forEach(g => { g.apps = (g.apps || []).filter(x => x !== k); });
     if (op.group && !op.remove) { let g = v.view.groups.find(g => g.title === op.group); if (!g) v.view.groups.push(g = { title: op.group, sort: 'title', apps: [] }); g.apps.push(k); }
     if (op.remove) { delete v.applications[k]; continue; }
@@ -160,8 +162,8 @@ function apps() {
   const v = effective(), out = [], seen = new Set(), files = new Set((S.data.files || []).map(f => f.toLowerCase()));
   const add = (k, g) => {
     if (seen.has(k) || k.startsWith('_')) return;
-    // встроенные: точно по каталогу читалки, если он известен; иначе — по известным спискам моделей
-    // партнёрские приложения других стран — никогда (их «видимость» в каталоге не значит, что они есть на модели)
+    // встроенные: точно по каталогу читалки, если он известен; иначе - по известным спискам моделей
+    // партнёрские приложения других стран - никогда (их «видимость» в каталоге не значит, что они есть на модели)
     if (!k.startsWith('U_') && !cat && (ABSENT.has(k) || PARTNER.test(k))) return;
     if (!k.startsWith('U_')) { if (cat ? !cat.has(k) : (!hasSound() && NO_SOUND.has(k))) return; }
     seen.add(k);
@@ -175,7 +177,7 @@ function apps() {
       iconUrl: op.iconUrl || (e.icon && typeof e.icon === 'object' && S.data.icons && S.data.icons[e.icon.path]) || null, changed: !!S.draft.ops[k] });
   };
   for (const g of v.view.groups) for (const k of g.apps || []) add(k, g.title);
-  // записи без группы (бывают у своих приложений) — в «Общие»
+  // записи без группы (бывают у своих приложений) - в «Общие»
   for (const k of Object.keys(v.applications)) if (k.startsWith('U_') && v.applications[k] && typeof v.applications[k] === 'object') add(k, '@General');
   return out;
 }
@@ -210,13 +212,13 @@ function prune() {
 const changes = () => Object.keys(S.draft.ops).length + (S.draft.panel ? 1 : 0);
 
 /* ================================================================ вид */
-// ошибка при разборе того, что прочитано с читалки, — не «вечное чтение», а понятное сообщение
+// ошибка при разборе того, что прочитано с читалки, - не «вечное чтение», а понятное сообщение
 function render() {
   if (!root) return;
   try { draw(); } catch (e) {
     console.error(e);
     fill(root, head(), h('section', { class: 'panel' }, h('h2', {}, 'Не получилось показать рабочий стол'),
-      h('p', { class: 'hint' }, 'Файлы рабочего стола на читалке в непривычном виде. Ничего не записывалось. Пришлите, пожалуйста, текст ниже — поправлю.'),
+      h('p', { class: 'hint' }, 'Файлы рабочего стола на читалке в непривычном виде. Ничего не записывалось. Пришлите, пожалуйста, текст ниже - поправлю.'),
       h('pre', { class: 'dk-err' }, String(e && e.stack || e)),
       h('button', { class: 'btn', onclick: load }, h('span', { html: icon('refresh') }), 'Обновить')));
   }
@@ -228,9 +230,9 @@ function draw() {
   if (S.loading && !S.data) return fill(root, head(), h('section', { class: 'panel' }, h('p', { class: 'hint', style: { margin: 0 } }, 'Читаю рабочий стол…')));
   if (!S.data || S.data.source === 'none') return fill(root, head(),
     h('section', { class: 'drop' }, h('span', { html: icon('grid') }), h('h2', {}, `Подключите «${d.name}»`),
-      h('p', {}, 'Программа прочитает, какие приложения сейчас на рабочем столе. Потом их можно менять и без читалки — по последнему снимку.')),
+      h('p', {}, 'Программа прочитает, какие приложения сейчас на рабочем столе. Потом их можно менять и без читалки - по последнему снимку.')),
     actions());
-  const list = apps(), groups = [...groupsList(), OWN], cnt = g => g === OWN ? list.filter(a => a.own).length : list.filter(a => !a.own && a.group === g).length;
+  const list = apps(), groups = [...groupsList(), OWN, PANEL], cnt = g => g === PANEL ? panelKeys().length : g === OWN ? list.filter(a => a.own).length : list.filter(a => !a.own && a.group === g).length;
   const inG = S.group === OWN ? list.filter(a => a.own) : list.filter(a => !a.own && a.group === S.group);
   const nf = found();
   fill(root, head(),
@@ -238,26 +240,26 @@ function draw() {
       h('div', { class: 'src-row' },
         h('span', { class: 'src-ic', html: icon('readers') }),
         h('div', { class: 'path' }, h('b', {}, d.name),
-          h('small', {}, S.data.source === 'reader' ? 'подключена' : `не подключена — показано, как было${d.seen && d.seen.at ? ` ${dateTime(d.seen.at)}` : ''}`)),
+          h('small', {}, S.data.source === 'reader' ? 'подключена' : `не подключена - показано, как было${d.seen && d.seen.at ? ` ${dateTime(d.seen.at)}` : ''}`)),
         h('div', { class: 'src-ctl' },
           h('button', { class: 'btn', title: 'Прочитать рабочий стол заново', onclick: load }, h('span', { html: icon('refresh') }), 'Обновить'),
           menuButton('Вернуть', backupsMenu, { title: 'Вернуть прежний рабочий стол или заводской' })))),
     !catalog() ? h('div', { class: 'panel fresh-bar dk-exact' }, h('span', { html: icon('info') }),
       h('div', {}, h('b', {}, 'Список может быть неточным'),
-        h('small', {}, 'Нажмите «Узнать точно» — программа спросит у самой читалки.')),
+        h('small', {}, 'Нажмите «Узнать точно» - программа спросит у самой читалки.')),
       h('span', { class: 'grow' }), h('button', { class: 'btn primary', onclick: exactList }, 'Узнать точно')) : null,
     nf.length ? h('div', { class: 'panel fresh-bar dk-found' }, h('span', { html: icon('plus') }),
-      h('div', {}, h('b', {}, `${nf.slice(0, 3).join(', ')}${nf.length > 3 ? ' …' : ''} — ${nf.length > 1 ? 'есть на читалке, но их нет на рабочем столе' : 'есть на читалке, но его нет на рабочем столе'}`)),
+      h('div', {}, h('b', {}, `${nf.slice(0, 3).join(', ')}${nf.length > 3 ? ' …' : ''} - ${nf.length > 1 ? 'есть на читалке, но их нет на рабочем столе' : 'есть на читалке, но его нет на рабочем столе'}`)),
       h('span', { class: 'grow' }), h('button', { class: 'btn primary', onclick: () => addFound(nf) }, nf.length > 1 ? 'Добавить все' : 'Добавить')) : null,
     busy(h('div', { class: 'split' },
       h('section', { class: 'panel list-panel' },
         h('div', { class: 'list-head' },
           h('div', { class: 'vtabs', role: 'tablist', 'aria-label': 'Группа' }, groups.map(g => h('button', { class: 'vtab', role: 'tab', 'aria-selected': String(S.group === g), onclick: () => { S.group = g; render(); } },
-            g === OWN ? 'Сторонние' : gName(g), h('span', { class: 'count' }, String(cnt(g))))), tip('desktop')),
+            g === OWN ? 'Сторонние' : g === PANEL ? 'Главный экран' : gName(g), h('span', { class: 'count' }, String(cnt(g))))), tip(S.group === PANEL ? 'panel' : 'desktop')),
           h('span', { class: 'grow' }), h('small', {}, `скрыто: ${list.filter(a => a.hidden).length}`)),
-        h('div', { class: 'blist dk-list' }, S.group === OWN ? secHead('На читалке', inG.length, 'Ваши приложения в папке applications на читалке. Переключатель — видно ли его в «Приложениях».') : null, inG.length ? inG.map(row) : h('p', { class: 'empty-note', style: { padding: '20px' } }, S.group === OWN ? 'На читалке пока нет сторонних приложений.' : 'В этой группе пусто.'),
+        S.group === PANEL ? h('div', { class: 'blist dk-list' }, panelBox(list)) : h('div', { class: 'blist dk-list' }, S.group === OWN ? secHead('На читалке', inG.length, 'Ваши приложения в папке applications на читалке. Переключатель - видно ли его в «Приложениях».') : null, inG.length ? inG.map(row) : h('p', { class: 'empty-note', style: { padding: '20px' } }, S.group === OWN ? 'На читалке пока нет сторонних приложений.' : 'В этой группе пусто.'),
           S.group === OWN ? libBox() : null)),
-      h('div', { class: 'stack side' }, panelBox(list))), S.loading ? 'Читаю…' : null),
+      h('div', { class: 'stack side' }, maidyBox(list))), S.loading ? 'Читаю…' : null),
     actions());
 }
 const head = () => h('header', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Рабочий стол'),
@@ -269,15 +271,15 @@ function tile(a) {
 function row(a) {
   const keep = KEEP.has(a.key);
   if (a.uninstall) return h('div', { class: 'item dk-row gone' }, tile(a),
-    h('div', { class: 'dk-name' }, h('b', {}, h('s', {}, a.title), h('span', { class: 'chip warn' }, 'удалится')), h('small', {}, `${a.file} — будет удалено с читалки, копия останется на компьютере`)),
+    h('div', { class: 'dk-name' }, h('b', {}, h('s', {}, a.title), h('span', { class: 'chip warn' }, 'удалится')), h('small', {}, `${a.file} - будет удалено с читалки, копия останется на компьютере`)),
     h('span'), h('button', { class: 'btn quiet', onclick: () => { delete S.draft.ops[a.key]; saveDraft(); render(); } }, 'Не удалять'));
   const menu = [
     a.own ? { label: 'Переименовать…', onClick: () => rename(a) } : null,
-    a.own ? { label: 'Значок…', hint: 'картинка с компьютера — сделается BMP нужного размера', onClick: () => pickIcon(a) } : null,
+    a.own ? { label: 'Значок…', hint: 'картинка с компьютера - сделается BMP нужного размера', onClick: () => pickIcon(a) } : null,
     { sep: 'Группа' },
     ...groupsList().filter(g => g !== a.group).map(g => ({ label: `В «${gName(g)}»`, onClick: () => setOp(a.key, { group: g }) })),
     a.own && a.file ? { sep: '' } : null,
-    a.own && a.file ? { label: 'Удалить с читалки…', hint: 'файл приложения и значки; копия — на компьютер', onClick: () => uninstall(a) } : null,
+    a.own && a.file ? { label: 'Удалить с читалки…', hint: 'файл приложения и значки; копия - на компьютер', onClick: () => uninstall(a) } : null,
     S.draft.ops[a.key] ? { sep: '' } : null,
     S.draft.ops[a.key] ? { label: 'Отменить изменения', onClick: () => { delete S.draft.ops[a.key]; saveDraft(); render(); } } : null,
   ].filter(Boolean);
@@ -286,8 +288,8 @@ function row(a) {
     tags: [a.changed ? h('span', { class: 'chip new' }, 'изменено') : null,
       keep
         // без Библиотеки и Настроек читалкой не пользоваться: переключателя нет совсем
-        ? h('span', { class: 'dk-vis dk-lock', title: 'Без этого приложения читалкой не пользоваться — его не скрыть' }, 'всегда')
-        : h('label', { class: 'check dk-vis', title: a.hidden ? 'Скрыто — нажмите, чтобы показать' : 'Видно — нажмите, чтобы скрыть', onclick: e => e.stopPropagation() },
+        ? h('span', { class: 'dk-vis dk-lock', title: 'Без этого приложения читалкой не пользоваться - его не скрыть' }, 'всегда')
+        : h('label', { class: 'check dk-vis', title: a.hidden ? 'Скрыто - нажмите, чтобы показать' : 'Видно - нажмите, чтобы скрыть', onclick: e => e.stopPropagation() },
           h('input', { type: 'checkbox', checked: !a.hidden, onchange: e => setOp(a.key, { hidden: !e.target.checked }) }), a.hidden ? 'скрыто' : '')],
     menu });
 }
@@ -298,20 +300,31 @@ function panelBox(list) {
   const name = k => (byKey[k] && byKey[k].title) || STOCK[k] || k.replace(/^U_/, '');
   const set = arr => { S.draft.panel = arr; prune(); saveDraft(); render(); };
   const can = list.filter(a => !a.hidden && !keys.includes(a.key));
-  return h('section', { class: 'panel dk-panel' },
-    h('div', { class: 'dk-ph' }, h('h2', {}, 'Главный экран'), tip('panel')),
-    !keys.length ? h('p', { class: 'hint', style: { margin: 0 } }, 'Как на читалке по умолчанию. Можно добавить свои значки.') : null,
-    
+  const addBtn = can.length ? menuButton('Добавить значок', can.map(a => ({ label: a.title, hint: gName(a.group), onClick: () => set([...keys.filter(k => k !== 'SYS_Apps'), a.key, ...(keys.includes('SYS_Apps') ? ['SYS_Apps'] : [])]) })), { icon: 'plus' }) : null;
+  return h('div', { class: 'dk-panel' },
+    secHead('Нижняя панель главного экрана', keys.length || null, keys.length ? 'Значки слева направо. Стрелки меняют порядок.' : 'Как на читалке по умолчанию. Можно добавить свои значки.', [addBtn]),
     h('ol', { class: 'dk-pl' }, keys.map((k, i) => h('li', { class: (S.draft.ops[k] || {}).uninstall ? 'gone' : null },
-      h('span', { class: 'n' }, String(i + 1)), h('b', {}, name(k)), (S.draft.ops[k] || {}).uninstall ? h('small', {}, 'удалится') : null,
+      h('span', { class: 'n' }, String(i + 1)), byKey[k] ? tile(byKey[k]) : tile({ title: name(k) }), h('b', {}, name(k)), (S.draft.ops[k] || {}).uninstall ? h('small', {}, 'удалится') : null,
       h('span', { class: 'grow' }),
       h('button', { class: 'btn quiet icon-only', title: 'Левее', disabled: i === 0, onclick: () => { const a = [...keys]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; set(a); } }, '↑'),
       h('button', { class: 'btn quiet icon-only', title: 'Правее', disabled: i === keys.length - 1, onclick: () => { const a = [...keys]; [a[i + 1], a[i]] = [a[i], a[i + 1]]; set(a); } }, '↓'),
-      h('button', { class: 'btn quiet icon-only', title: k === 'SYS_Apps' ? '«Приложения» убирать нельзя — иначе до них не добраться' : 'Убрать с главного экрана', disabled: k === 'SYS_Apps', onclick: () => set(keys.filter(x => x !== k)) }, '×')))),
-    keys.length >= 5 ? h('p', { class: 'hint', style: { color: 'var(--warn, var(--olive-strong))' } }, 'Больше 4–5 значков может не поместиться.') : null,
-    can.length ? menuButton('Добавить', can.map(a => ({ label: a.title, hint: gName(a.group), onClick: () => set([...keys.filter(k => k !== 'SYS_Apps'), a.key, ...(keys.includes('SYS_Apps') ? ['SYS_Apps'] : [])]) })), { icon: 'plus' }) : null);
+      h('button', { class: 'btn quiet icon-only', title: k === 'SYS_Apps' ? '«Приложения» убирать нельзя - иначе до них не добраться' : 'Убрать с главного экрана', disabled: k === 'SYS_Apps', onclick: () => set(keys.filter(x => x !== k)) }, '×')))),
+    keys.length >= 5 ? h('p', { class: 'hint', style: { color: 'var(--warn, var(--olive-strong))', padding: '0 10px' } }, 'Больше 4–5 значков может не поместиться.') : null);
 }
-/** что поменяется — строками (подсказка у «Изменений: N») */
+/** справа - Мэйди: подсказка по тому, что сейчас происходит на странице */
+function maidyBox(list) {
+  const n = changes(), hidden = list.filter(a => a.hidden).length, d = C.cur(), q = Q.list(C).some(x => x.kind === 'desktop' || x.kind === 'desktop-restore');
+  const [pose, anim, title, text] = S.loading ? ['read', 'mz-busy', 'Читаю рабочий стол…', 'Минутку - смотрю, что сейчас на читалке.']
+    : q ? ['cheer', 'mz-pop', 'Жду записи', 'Изменения уже в «На читалку». Запишите их - и перезагрузите читалку.']
+    : n ? ['cheer', 'mz-pop', `Изменений: ${n}`, 'Готово к записи. «На читалку» внизу справа - и после записи перезагрузите читалку.']
+    : S.data && S.data.source !== 'reader' ? ['sleep', 'mz-breathe', `${d.name} не подключена`, 'Показываю, как было в прошлый раз. Менять можно и сейчас - запишу, когда подключите.']
+    : S.group === PANEL ? ['peek', 'mz-bob', 'Главный экран', 'Здесь - значки внизу главного экрана. «Приложения» убрать нельзя: иначе до них не добраться.']
+    : S.group === OWN ? ['usb', 'mz-bob', 'Свои приложения', 'Добавьте файл .app или zip - сохраню его на компьютере и поставлю на читалку.']
+    : hidden ? ['peek', 'mz-bob', `Скрыто: ${hidden}`, 'Скрытые не удаляются - их можно вернуть переключателем.']
+    : ['hug', 'mz-bob', 'Всё как на читалке', 'Переключатель - видно ли приложение. «⋯» - группа и название.'];
+  return h('section', { class: 'panel dk-maidy', key: pose }, h('div', { class: 'dk-say' }, h('b', {}, title), h('p', {}, text)), maidy(pose, anim));
+}
+/** что поменяется - строками (подсказка у «Изменений: N») */
 function changeLines() {
   const list = apps(), byKey = Object.fromEntries(list.map(a => [a.key, a]));
   const lines = Object.entries(S.draft.ops).map(([k, op]) => {
@@ -337,11 +350,11 @@ function exactList() {
   return Q.addAndGo(C, [{ kind: 'diag', src: '', dst: 'applications', label: 'Проверка читалки (InkMaiden_Diag)' }]);
 }
 async function toQueue() {
-  // своей настройки на читалке нет, а заводская неизвестна — по догадке не пишем
+  // своей настройки на читалке нет, а заводская неизвестна - по догадке не пишем
   if (!S.data.exact) {
     const go = await dialog(close => h('div', { class: 'dlg' }, h('h2', {}, 'Сначала нужен точный список'),
       h('p', { style: { margin: 0 } }, 'На читалке нет своей настройки рабочего стола, а заводскую по USB не видно. Если записать наугад, можно спрятать или потерять приложения. Проверка узнает точный список у самой читалки:'),
-      h('ol', { class: 'steps' }, h('li', {}, '«Узнать точно» — проверка добавится в «На читалку», запишите её.'), h('li', {}, 'На читалке: «Приложения» → «@InkMaiden_Diag».'), h('li', {}, 'Подключите читалку — список обновится сам, изменения сохранятся.')),
+      h('ol', { class: 'steps' }, h('li', {}, '«Узнать точно» - проверка добавится в «На читалку», запишите её.'), h('li', {}, 'На читалке: «Приложения» → «@InkMaiden_Diag».'), h('li', {}, 'Подключите читалку - список обновится сам, изменения сохранятся.')),
       h('div', { class: 'dlg-foot' }, h('button', { class: 'btn', onclick: () => close(false) }, 'Позже'), h('button', { class: 'btn primary', onclick: () => close(true) }, 'Узнать точно'))));
     if (go) await Q.add(C, [{ kind: 'diag', src: '', dst: 'applications', label: 'Проверка читалки (InkMaiden_Diag)' }], { quiet: true });
     return go ? undefined : false;
@@ -352,26 +365,44 @@ async function toQueue() {
   { const apps = effective().applications || {};
     for (const k of KEEP) if (apps[k] && apps[k].visible === '0' && !ops.some(o => o.key === k))
       ops.push({ key: k, path: null, title: null, icon: null, focused: null, hidden: false, group: null, remove: false, uninstall: false }); }
-  // записи своих приложений, файлов которых на читалке нет, — убрать заодно
+  // записи своих приложений, файлов которых на читалке нет, - убрать заодно
   const files = new Set((S.data.files || []).map(f => f.toLowerCase())), b = base();
   for (const [k, e] of Object.entries(b.applications || {})) {
     const f = k.startsWith('U_') && e && e.path ? String(e.path).split('/').pop().toLowerCase() : null;
     if (f && !files.has(f) && !S.draft.ops[k]) ops.push({ key: k, remove: true });
   }
-  // удалённые — и с главного экрана
+  // удалённые - и с главного экрана
   const gone = new Set(Object.entries(S.draft.ops).filter(([, op]) => op.uninstall).map(([k]) => k));
   const pk = panelKeys(), panel = pk.some(k => gone.has(k)) ? pk.filter(k => !gone.has(k)) : S.draft.panel;
   const icons = Object.values(S.draft.ops).filter(op => op.iconFile && !op.uninstall).flatMap(op => op.iconFile.map(src => ({ src, dst: 'applications/icons', kind: 'other', label: `Значок ${src.split(/[\\/]/).pop()}` })));
   const inst = Object.values(S.draft.ops).filter(op => op.install && !op.uninstall).map(op => ({ src: op.install, dst: 'applications', kind: 'other', label: `Приложение ${op.install.split(/[\\/]/).pop()}` }));
   const n = changes();
-  await Q.add(C, [...inst, ...icons, { kind: 'desktop', src: '', dst: 'system/config', plan: { apps: ops, panel }, label: `Рабочий стол: ${n} ${plural(n, 'изменение', 'изменения', 'изменений')}` }], { quiet: true });
+  // понятный список: что именно станет с какими приложениями (показывается в «На читалку»)
+  const ba = b.applications || {}, nm = k => { const e = ba[k]; const t = e && typeof e.title === 'string' ? e.title : null;
+    return (t && !t.startsWith('@') ? t : null) || STOCK[k] || k.replace(/^U_/, '').replace(/^PB_/, ''); };
+  const details = [];
+  for (const op of ops) {
+    const file = op.path ? ` (${String(op.path).split('/').pop()})` : '';
+    if (op.uninstall) { details.push(`«${nm(op.key)}»${file} - удалить с читалки; копия останется на компьютере`); continue; }
+    if (op.remove) { details.push(`«${nm(op.key)}» - убрать с рабочего стола: файла приложения на читалке уже нет`); continue; }
+    const what = [];
+    if (S.draft.ops[op.key] && S.draft.ops[op.key].install) what.push('установить');
+    else if (op.path && !ba[op.key]) what.push('добавить на рабочий стол');
+    if (op.hidden === true) what.push('скрыть'); else if (op.hidden === false) what.push('показать');
+    if (op.title && op.title !== nm(op.key)) what.push(`назвать «${op.title}»`);
+    if (op.group) what.push(`в группу «${gName(op.group)}»`);
+    if (op.icon) what.push('новый значок');
+    if (what.length) details.push(`«${nm(op.key)}»${file} - ${what.join(', ')}`);
+  }
+  if (panel) details.push(`Главный экран, внизу: ${panel.length ? panel.map(k => nm(k) === 'SYS_Apps' ? 'Приложения' : nm(k)).join(' · ') : 'как на читалке по умолчанию'}`);
+  await Q.add(C, [...inst, ...icons, { kind: 'desktop', src: '', dst: 'system/config', plan: { apps: ops, panel }, details, label: `Рабочий стол: ${n} ${plural(n, 'изменение', 'изменения', 'изменений')}` }], { quiet: true });
 }
 function addFound(files) {
   for (const f of files) {
     const k = keyFor(f);
-    S.draft.ops[k] = Object.assign({}, S.draft.ops[k], { path: `/mnt/ext1/applications/${f}`, title: f.replace(/\.app$/i, ''), group: S.group || '@General' });
+    S.draft.ops[k] = Object.assign({}, S.draft.ops[k], { path: `/mnt/ext1/applications/${f}`, title: f.replace(/\.app$/i, ''), group: S.group && !String(S.group).startsWith('#') ? S.group : '@General' });
   }
-  saveDraft(); render(); toast(`Добавлено на рабочий стол: ${files.length}. Названия и значки — в меню «⋯» у приложения.`);
+  saveDraft(); render(); toast(`Добавлено на рабочий стол: ${files.length}. Названия и значки - в меню «⋯» у приложения.`);
 }
 /* ---------------------------------------------------------------- папка сторонних приложений на компьютере */
 async function libLoad() {
@@ -382,7 +413,7 @@ async function libLoad() {
 const ownDir = () => { const d = C.cur() || {}, g = (C.config.paths || {}).src || {}; return ((d.paths && d.paths.src) || {}).apps || g.apps || null; };
 const devCode = () => { const d = C.cur() || {}; return String(d.code || (d.seen && d.seen.code) || '').trim() || null; };
 const onReader = f => (S.data.files || []).some(x => x.toLowerCase() === f.toLowerCase());
-// заголовок части списка: название, сколько, пояснение, справа — действия (одинаково для обеих частей «Сторонних»)
+// заголовок части списка: название, сколько, пояснение, справа - действия (одинаково для обеих частей «Сторонних»)
 function secHead(title, n, hint, actions = []) {
   return h('div', { class: 'dk-sec' }, h('div', { class: 'dk-sec-t' }, h('b', {}, title), n != null ? h('span', { class: 'count' }, String(n)) : null, hint ? h('small', {}, hint) : null),
     h('span', { class: 'grow' }), ...actions.filter(Boolean));
@@ -402,14 +433,14 @@ function libBox() {
     S.lib.err ? h('p', { class: 'hint', style: { padding: '0 16px' } }, S.lib.err) : null,
     L.length ? L.map(libRow) : h('div', { class: 'dk-empty' }, h('span', { html: icon('plus') }),
       h('b', {}, 'Здесь пока ничего нет'),
-      h('p', {}, `Скачали приложение для PocketBook? Добавьте файл .app или zip-архив — он сохранится в папке ${folder} на компьютере, и его можно будет поставить на читалку.`),
+      h('p', {}, `Скачали приложение для PocketBook? Добавьте файл .app или zip-архив - он сохранится в папке ${folder} на компьютере, и его можно будет поставить на читалку.`),
       add));
 }
 function libRow(x) {
   const k = keyFor(x.file), op = S.draft.ops[k] || {}, on = onReader(x.file), pending = !!op.install;
   const title = x.title || x.file.replace(/\.app$/i, '');
   return rowEl({ cls: 'dk-row dk-librow', cover: tile({ title, own: true }), title, sub: x.file,
-    tags: [x.only ? h('span', { class: 'chip', title: 'Лежит в папке этой читалки — другим не предлагается' }, 'только эта читалка') : null,
+    tags: [x.only ? h('span', { class: 'chip', title: 'Лежит в папке этой читалки - другим не предлагается' }, 'только эта читалка') : null,
       on ? h('span', { class: 'chip ok' }, 'на читалке') : pending ? h('span', { class: 'chip new' }, 'будет установлено') : null,
       on ? h('button', { class: 'btn quiet', title: 'Заменить файл на читалке этим (например, новой версией)', onclick: e => { e.stopPropagation(); libUpdate(x); } }, 'Обновить')
         : pending ? h('button', { class: 'btn quiet', onclick: e => { e.stopPropagation(); delete S.draft.ops[k]; saveDraft(); render(); } }, 'Не ставить')
@@ -439,17 +470,17 @@ async function libInstall(x) {
       const [bmp, inv, url] = makeIcon(img, iconSize()), name = x.file.replace(/\.app$/i, '').toLowerCase().replace(/[^a-z0-9_-]/g, '_');
       const files = await call('desktop_icon_save', { device: C.cur().id, name, icon: bmp, focused: inv });
       Object.assign(op, { icon: `applications/icons/${name}.bmp`, focused: `applications/icons/${name}_f.bmp`, iconFile: files, iconUrl: url });
-    } catch (e) { toast(`Значок не подошёл (${e.message || e}) — поставлю без него.`); }
+    } catch (e) { toast(`Значок не подошёл (${e.message || e}) - поставлю без него.`); }
   }
   S.draft.ops[k] = Object.assign({}, S.draft.ops[k], op); saveDraft(); render();
-  toast(`«${title}» — установится через «На читалку».`);
+  toast(`«${title}» - установится через «На читалку».`);
 }
 function libUpdate(x) {
   return Q.add(C, [{ src: x.path, dst: 'applications', kind: 'other', label: `Приложение ${x.file} (новая версия)` }]);
 }
 async function libForget(x) {
   const ok = await dialog(close => h('div', { class: 'dlg' }, h('h2', {}, `Убрать «${x.file}» из папки?`),
-    h('p', { style: { margin: 0 } }, 'Файл (и его значок) уйдёт в корзину Windows. На читалке ничего не меняется — чтобы удалить с читалки, используйте «⋯ → Удалить с читалки…» у приложения выше.'),
+    h('p', { style: { margin: 0 } }, 'Файл (и его значок) уйдёт в корзину Windows. На читалке ничего не меняется - чтобы удалить с читалки, используйте «⋯ → Удалить с читалки…» у приложения выше.'),
     h('div', { class: 'dlg-foot' }, h('button', { class: 'btn', onclick: () => close(false) }, 'Отмена'), h('button', { class: 'btn primary', onclick: () => close(true) }, 'Убрать'))));
   if (!ok) return;
   try { await call('apps_forget', { path: x.path, dir: ownDir() }); } catch (e) { toast(String(e.message || e)); }
@@ -458,7 +489,7 @@ async function libForget(x) {
 }
 async function uninstall(a) {
   const ok = await dialog(close => h('div', { class: 'dlg' }, h('h2', {}, `Удалить «${a.title}» с читалки?`),
-    h('p', { style: { margin: 0 } }, `Удалится файл applications/${a.file} и его значки, приложение пропадёт с рабочего стола${panelKeys().includes(a.key) ? ' и с главного экрана' : ''}. Перед удалением всё копируется на компьютер — вернуть можно через «Копии».`),
+    h('p', { style: { margin: 0 } }, `Удалится файл applications/${a.file} и его значки, приложение пропадёт с рабочего стола${panelKeys().includes(a.key) ? ' и с главного экрана' : ''}. Перед удалением всё копируется на компьютер - вернуть можно через «Копии».`),
     h('p', { class: 'hint', style: { margin: 0 } }, 'Удаление выполнится в «На читалку», вместе с остальными изменениями. Настройки самого приложения (если есть) остаются.'),
     h('div', { class: 'dlg-foot' }, h('button', { class: 'btn', onclick: () => close(false) }, 'Отмена'), h('button', { class: 'btn primary', onclick: () => close(true) }, 'Удалить'))));
   if (!ok) return;
@@ -484,7 +515,7 @@ async function pickIcon(a) {
     setOp(a.key, { icon: `applications/icons/${name}.bmp`, focused: `applications/icons/${name}_f.bmp`, iconFile: files, iconUrl: url });
   } catch (e) { toast(String(e.message || e)); }
 }
-/** значок как у прошивки: BMP 8 бит серый, холст N×N, рисунок ≈ 70 % по центру; в фокусе — инверсия */
+/** значок как у прошивки: BMP 8 бит серый, холст N×N, рисунок ≈ 70 % по центру; в фокусе - инверсия */
 function makeIcon(img, N) {
   const c = document.createElement('canvas'); c.width = c.height = N;
   const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, N, N);
@@ -509,7 +540,7 @@ async function backupsMenu() {
   const list = await call('desktop_backups', { device: C.cur().id }).catch(() => []);
   const go = (stamp, label) => Q.addAndGo(C, [{ kind: 'desktop-restore', stamp, src: '', dst: 'system/config', label }]);
   return [
-    { label: 'Заводской рабочий стол', hint: 'убрать свою настройку — как после покупки', onClick: () => go('factory', 'Рабочий стол: заводской') },
+    { label: 'Заводской рабочий стол', hint: 'убрать свою настройку - как после покупки', onClick: () => go('factory', 'Рабочий стол: заводской') },
     list.length ? { sep: 'Копии на компьютере' } : null,
     ...list.slice(0, 12).map(b => ({ label: when(b.stamp), hint: b.factory ? 'тогда был заводской' : 'вернуть как было', onClick: () => go(b.stamp, `Рабочий стол из копии от ${when(b.stamp)}`) })),
     !list.length ? { label: 'Копий пока нет', hint: 'появятся при первой записи', disabled: true } : null,

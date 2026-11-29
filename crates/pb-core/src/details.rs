@@ -1,6 +1,6 @@
 //! Подробности о подключённой читалке, которые можно прочитать с её диска: настройки из global.cfg,
 //! что занимает память (книги, комиксы, звук, картинки, система), приложения, шрифты, словари.
-//! Медленно на больших дисках — вызывается в отдельном потоке.
+//! Медленно на больших дисках - вызывается в отдельном потоке.
 
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -11,7 +11,7 @@ const COMICS: &[&str] = &["cbz", "cbr", "cb7", "cbt"];
 const AUDIO: &[&str] = &["mp3", "m4a", "m4b", "ogg", "oga", "flac", "wav", "aac", "opus"];
 const IMAGES: &[&str] = &["jpg", "jpeg", "png", "bmp", "gif", "webp", "tif", "tiff"];
 
-/// Вид файла по имени (zip с «fb2» внутри имени — книга)
+/// Вид файла по имени (zip с «fb2» внутри имени - книга)
 pub fn kind_of(name: &str) -> &'static str {
     let n = name.to_lowercase();
     if n.ends_with(".fb2.zip") { return "books" }
@@ -58,7 +58,7 @@ fn settings(root: &Path) -> Value {
     })
 }
 
-/// Всё о читалке, что видно с её диска (кроме библиотеки — она в базе данных, см. программу)
+/// Всё о читалке, что видно с её диска (кроме библиотеки - она в базе данных, см. программу)
 pub fn read(root: &Path) -> Value { read_with(root, &|_| {}) }
 
 /// То же с прогрессом: progress(просмотрено файлов) примерно раз в 300 файлов
@@ -93,7 +93,7 @@ pub fn read_with(root: &Path, progress: &dyn Fn(u64)) -> Value {
     let fonts = names(&sys.join("fonts"), |n| { let l = n.to_lowercase(); l.ends_with(".ttf") || l.ends_with(".otf") });
     let dicts = names(&sys.join("dictionaries"), |n| !n.starts_with('.'))
         .into_iter().map(|n| n.trim_end_matches(".dic").to_string()).collect::<Vec<_>>();
-    // версия прошивки: прошивка кладёт system/config/firmware/<версия>.json — его видно и по USB
+    // версия прошивки: прошивка кладёт system/config/firmware/<версия>.json - его видно и по USB
     let firmware = std::fs::read_dir(root.join("system/config/firmware")).ok().and_then(|rd| {
         let mut names: Vec<String> = rd.flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect();
         names.sort(); names.iter().rev().find_map(|n| crate::diag::fw_token(n))

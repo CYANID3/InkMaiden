@@ -1,31 +1,45 @@
 // Подмена программы на Rust для проверки интерфейса в обычном браузере (без сборки).
-// Комиксы — настоящие расчёты на проверочной библиотеке (dev/mock-data.json из examples/mockdata.rs).
+// Комиксы - настоящие расчёты на проверочной библиотеке (dev/mock-data.json из examples/mockdata.rs).
 // Читалки: InkPad Color 3 подключена на F:\, Verse сохранена и не подключена.
-// Сценарии через адрес: ?scene=none — читалок нет; ?scene=offline — сохранены, но не подключены (окно выбора).
+// Сценарии через адрес: ?scene=none - читалок нет; ?scene=offline - сохранены, но не подключены (окно выбора).
 const D = await (await fetch(new URL('./mock-data.json', import.meta.url))).json();
-// серии: как в Rust (pb-comics split_parts) — название без номера тома
+// серии: как в Rust (pb-comics split_parts) - название без номера тома
 D.items.forEach(it => { const m = it.newName.replace(/\.[^.]+$/, '').match(/^(.*?)[\s_]*v?(\d+)$/i); it.series = m ? m[1].trim() : it.newName; it.vol = m ? m[2] : ''; });
 // настоящий заводской каталог InkPad Color 3 (из отчёта модуля 22.11)
 const DB743 = await (await fetch(new URL('./apps_db-743K3.json', import.meta.url))).json();
 const PH = (await (await fetch(new URL('./mock-photos.json', import.meta.url))).json()).photos;
-// справочник — тот же, что встроен в программу
+// справочник - тот же, что встроен в программу
 const MODELS = (await (await fetch(new URL('../crates/pb-core/data/models.json', import.meta.url))).json()).models
   .map(m => ({ ...m, colorPpi: m.color_ppi, body: m.body_mm }));
 let scene = new URLSearchParams(location.search).get('scene') || '';
-// ?scene=big — большая библиотека для проверки скорости: 704 книги, 640 томов в 40 сериях
+// ?scene=big - большая библиотека для проверки скорости: 704 книги, 640 томов в 40 сериях
 if (scene === 'big') { const base = D.items; D.items = []; for (let k = 0; k < 40; k++) for (let v = 1; v <= 16; v++) { const b = base[(k + v) % base.length];
   D.items.push({ kind: 'ZIP', name: `Seriya_${k}_v${String(v).padStart(2, '0')}_[scan].cbz`, newName: `Серия ${k} v${String(v).padStart(2, '0')}.cbz`, rel: `${k % 2 ? 'Манга' : 'Комиксы'}/Серия ${k}`, size: b.size }); }
   D.total = D.items.reduce((a, x) => a + x.size, 0);
   D.items.forEach(it => { const m = it.newName.replace(/\.[^.]+$/, '').match(/^(.*?)[\s_]*v?(\d+)$/i); it.series = m ? m[1].trim() : it.newName; it.vol = m ? m[2] : ''; }); }
+// ?scene=manga - две папки-источника («Манга» и «Комиксы»), Берсерк разложен по папкам томов (как у пользователя)
+if (scene === 'manga') { const base = D.items, M = 'C:\\Users\\User\\Desktop\\Для читалки\\Манга', K = 'C:\\Users\\User\\Desktop\\Для читалки\\Комиксы'; let k = 0;
+  const mk = (root, rel, name, series) => ({ root, kind: 'ZIP', name, newName: name, rel, size: base[k++ % base.length].size, series, vol: '' });
+  D.mainItems = []; for (let v = 1; v <= 6; v++) for (let c = 1; c <= 5; c++) D.mainItems.push(mk(M, `BERSERK/Том ${v}`, `Берсерк - Том ${String(v).padStart(2, '0')} Глава ${String((v - 1) * 5 + c).padStart(3, '0')}.cbz`, 'Берсерк'));
+  for (let v = 1; v <= 4; v++) D.mainItems.push(mk(M, 'Ночной город', `Ночной город v${String(v).padStart(2, '0')}.cbz`, 'Ночной город'));
+  D.extraItems = []; for (let v = 1; v <= 6; v++) D.extraItems.push(mk(K, 'Пацаны/Пацаны_Герогазм', `Пацаны Герогазм ${String(v).padStart(2, '0')}.cbz`, 'Пацаны Герогазм'));
+  for (let v = 1; v <= 3; v++) D.extraItems.push(mk(K, 'Kick-Ass/Kick-Ass 1', `Kick-Ass ${v}.cbz`, 'Kick-Ass'));
+  D.items = D.mainItems; D.total = D.items.reduce((a, x) => a + x.size, 0); }
 const subs = {};
 const emit = (ev, p) => (subs[ev] || []).forEach(cb => cb(p));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const now = () => Date.now() / 1000 | 0;
-// приветствие Мэйди в проверках не мешает; ?scene=welcome — показать, как при первом запуске
-let config = scene === 'welcome' ? {} : { welcomed: true };
+// приветствие Мэйди в проверках не мешает; ?scene=welcome - показать, как при первом запуске
+// первый запуск - ?scene=welcome (есть читалка) и ?scene=fresh (ни одной читалки, как у нового пользователя)
+let config = scene === 'badcfg' ? { welcomed: true, comics: 'oops', books: [1, 2], queue: { PB743K3: [null, { kind: 'books' }, 5], x: 'y' }, history: { books: 'a' }, uploadSpeed: 'fast', theme: 5, paths: { saved: 'no' }, current: 7 }
+  : scene === 'welcome' || scene === 'fresh' ? {} : scene === 'manga' ? { welcomed: true, comics: { root: D.mainItems[0].root } } : scene === 'tree' ? { welcomed: true }
+  // старые проверки щёлкают по книгам простым списком; вид по папкам - ?scene=tree
+  : { welcomed: true, books: { groupBy: 'list' } };
 const cancelled = {};
 const MODE = ['safe', 'balanced', 'max'];
-const famKey = id => /629|verse/i.test(id) ? 'verse' : 'color3';
+const famKey = id => id === 'Local' ? (/629/.test(localCode()) ? 'verse' : 'color3') : /629|verse/i.test(id) ? 'verse' : 'color3';
+// «Без читалки»: модель - выбранная (config.local.model) или Verse
+const localCode = () => ((typeof config !== 'undefined' && config.local) || {}).model || '629';
 const optKey = (reader, mode) => `${famKey(reader)}/${MODE.includes(mode) ? mode : 'balanced'}`;
 const ratio = (opt, i) => { const r = D.ratios[optKey(opt.reader, opt.mode)]; return r[i % r.length]; };
 const ROOT = 'D:\\InkMaiden';
@@ -50,7 +64,7 @@ const KINDS = { books: 'Books', comics: 'Comics', manga: 'Manga', wallpapers: 'W
 const RDEF = { books: 'Books', comics: 'Comics', manga: 'Manga', wallpapers: 'Wallpapers', other: 'Download' };
 const mk = (id, name, code, seen, last, connected) => ({ id, name, code, verified: true, remembered: 1795010000, lastSeen: last, seen, reader: reader(code, id, name),
   photo: PH[code] || null, on: connected, paths: { pc: {}, reader: {} }, firmware: code === '629' ? 'U629.6.11.2433' : null, sleep: { pending: null, installed: null, installed_at: null }, model: model(code), details: null });
-let devices = scene === 'none' ? [] : [mk('PB743K3', 'InkPad Color 3', '743K3', seenC3, now(), scene !== 'offline'), mk('PB629', 'Verse', '629', seenV, 1795180000, false)];
+let devices = scene === 'none' || scene === 'fresh' ? [] : [mk('PB743K3', 'InkPad Color 3', '743K3', seenC3, now(), scene !== 'offline'), mk('PB629', 'Verse', '629', seenV, 1795180000, false)];
 const T0 = now() - 754; // подключена ~12 минут назад
 const json = d => Object.assign({}, d, {
   connected: d.on ? d.seen.root : null, since: d.on ? T0 : null, lastOff: d.on ? null : d.offAt || null,
@@ -58,6 +72,7 @@ const json = d => Object.assign({}, d, {
   readerDirs: Object.fromEntries(Object.entries(RDEF).map(([k, v]) => [k, d.paths.reader[k] || v])) });
 const DISK = { fs: 'FAT32', cluster: 32768, dirty: false, partition: 29.1e9, diskSize: 31.2e9, bus: 'USB', removable: true, serial: '0123456789ABCDEF', volumeSerial: '4A1F-09C2', smart: false };
 const DIAG = await (await fetch(new URL('./diag_sample.json', import.meta.url))).json();
+let sleepLower = location.search.includes('lower');
 let diagInstalled = location.hash.includes('diag');
 // рабочий стол: как у пользователя на Color 3 (Табло и «Рабочий стол» свои, часть стоковых скрыта)
 // превью картинок папки обоев: тёмные и светлые, как настоящие обои
@@ -89,13 +104,17 @@ function deskApply(plan) {
 }
 const bak = new Map(); // «Бэкапы»: путь книги → когда сохранена прежняя версия
 let cplans = {}, ckind = 'manga'; const saved = new Set(), savedIdx = { books: new Set() };
-let scanned = false; setTimeout(() => { scanned = true; emit('devices://changed'); }, 700); // как наблюдатель USB: первый просмотр дисков
-// сцены «reset» (читалка после сброса — без метки) и «twin» (уже записана дважды: PB743K3 и PB743K3-2)
+let scanned = false; setTimeout(() => { scanned = true; emit('devices://changed'); }, 700);
+// для проверок: «подключить» читалку, когда её ещё не было (?scene=fresh)
+globalThis.__mockConnect = () => { if (!devices.length) devices.push(mk('PB743K3', 'InkPad Color 3', '743K3', seenC3, now(), true)); emit('devices://changed'); }; // как наблюдатель USB: первый просмотр дисков
+// сцены «reset» (читалка после сброса - без метки) и «twin» (уже записана дважды: PB743K3 и PB743K3-2)
 let unknown = [];
 if (scene === 'reset') { devices.forEach(d => { d.on = false; }); unknown = [{ seen: Object.assign({}, seenC3, { mark: null }), known: true, model: 'PocketBook InkPad Color 3', candidates: [{ id: 'PB743K3', name: 'InkPad Color 3', lastSeen: now() - 9000 }] }]; }
 if (scene === 'orphan') { devices = devices.filter(d => d.id !== 'PB743K3'); devices.unshift(mk('PB743K3-2', 'InkPad Color 3', '743K3', seenC3, now(), true)); }
 if (scene === 'twin') { devices.forEach(d => { d.on = false; }); devices.push(mk('PB743K3-2', 'InkPad Color 3', '743K3', seenC3, now(), true)); }
-const state = () => ({ devices: devices.map(json), unknown, scanned });
+const localDev = () => Object.assign(json(Object.assign(mk('Local', 'Без читалки', localCode(), {}, 0, false), { photo: null, firmware: null })), { local: true, modelChosen: !!(config.local || {}).model, lastSeen: 0 });
+let localFiles = scene === 'none' ? 0 : 0;
+const state = () => ({ devices: devices.map(json), unknown, scanned, local: localDev() });
 const dev = id => { const d = devices.find(x => x.id === id); if (!d) throw new Error('Такой читалки нет'); return d; };
 
 /* ---------------------------------------------------------------- книги */
@@ -116,9 +135,9 @@ let books = [];
 const savedRel = new Map(); // номер книги → путь в готовом (своё имя «Автор — Название»)
 const bookOut = i => savedRel.get(i) || books[i].rel.replace(/\.txt$/i, '.fb2');
 const findings = i => i % 3 === 1 ? [
-  { kind: 'page', label: 'Конец ознакомительного фрагмента — реклама полной версии · стр. 5 из 6', preview: 'Конец ознакомительного фрагмента. Текст предоставлен ООО «ЛитРес». Прочитайте эту книгу целиком, купив полную легальную версию на ЛитРес. Безопасно оплатить книгу можно банковской картой Visa, MasterCard, Maestro, со счета мобильного телефона, с платежного терминала, в салоне МТС или Связной, через PayPal, WebMoney, Яндекс.Деньги, QIWI Кошелек, бонусными картами или другим удобным Вам способом.', sure: true, on: true, chars: 397, target: { t: 'Sec', i: 4 } },
-  { kind: 'para', label: 'Рекламный абзац', preview: 'Скачано с сайта knigi-free.example — лучшие книги бесплатно', sure: true, on: true, chars: 61, target: { t: 'P', i: 3 } },
-  { kind: 'links', label: 'Внешние ссылки: 8 — станут обычным текстом', preview: 'https://www.litres.ru/book/123\nhttps://t.me/books\nhttp://example.com', sure: true, on: true, chars: 8, target: { t: 'Links' } }] : [];
+  { kind: 'page', label: 'Конец ознакомительного фрагмента - реклама полной версии · стр. 5 из 6', preview: 'Конец ознакомительного фрагмента. Текст предоставлен ООО «ЛитРес». Прочитайте эту книгу целиком, купив полную легальную версию на ЛитРес. Безопасно оплатить книгу можно банковской картой Visa, MasterCard, Maestro, со счета мобильного телефона, с платежного терминала, в салоне МТС или Связной, через PayPal, WebMoney, Яндекс.Деньги, QIWI Кошелек, бонусными картами или другим удобным Вам способом.', sure: true, on: true, chars: 397, target: { t: 'Sec', i: 4 } },
+  { kind: 'para', label: 'Рекламный абзац', preview: 'Скачано с сайта knigi-free.example - лучшие книги бесплатно', sure: true, on: true, chars: 61, target: { t: 'P', i: 3 } },
+  { kind: 'links', label: 'Внешние ссылки: 8 - станут обычным текстом', preview: 'https://www.litres.ru/book/123\nhttps://t.me/books\nhttp://example.com', sure: true, on: true, chars: 8, target: { t: 'Links' } }] : [];
 
 /* ---------------------------------------------------------------- каталог работ и иконка сна */
 const works = { wallpapers: [], sleep: [] };
@@ -131,20 +150,22 @@ export async function call(cmd, a = {}) {
   (globalThis.__mockCalls ||= []).push(cmd); // для проверок: какие команды вызывались
   await wait(30);
   switch (cmd) {
-    case 'app_info': return { version: '0.18.0', models: MODELS, modelsSource: 'встроенный справочник', modelErrors: [], modes: D.info.modes, templates: D.info.templates,
-      config: structuredClone(config), root: ROOT, beside: true };
+    case 'app_info': return { version: '0.19.17', models: MODELS, modelsSource: 'встроенный справочник', modelErrors: [], modes: D.info.modes, templates: D.info.templates,
+      config: structuredClone(config), root: ROOT, beside: true, firstRun: scene === 'welcome' || scene === 'fresh', configBroken: null };
     case 'config_set': config[a.key] = structuredClone(a.value); return null;
     case 'config_reset': config = {}; return null;
     case 'config_delete_all': config = {}; devices = []; return null;
     case 'job_cancel': cancelled[a.id] = true; return null;
 
     case 'devices_state': return structuredClone(state());
+    case 'local_ready': return { files: localFiles, bytes: localFiles * 3e5, model: localCode(), modelChosen: !!(config.local || {}).model };
+    case 'local_adopt': { const n = localFiles; localFiles = 0; return { moved: n, kept: 0 }; }
     case 'device_update': { const d = dev(a.id); if (a.name) { d.name = a.name; d.reader.name = a.name; } if (a.paths) d.paths = a.paths; if (a.firmware != null) d.firmware = a.firmware.trim() || null; return null; }
     case 'device_details': { const d = dev(a.id);
       if (d.on) { for (let n = 0; n <= 1500; n += 300) { emit('details://progress', { stage: 'Смотрю файлы на читалке', files: n }); await wait(90); }
         emit('details://progress', { stage: 'Читаю библиотеку', files: 0 }); await wait(150); emit('details://progress', { stage: 'Спрашиваю Windows о диске', files: 0 }); await wait(150);
         const rep = diagInstalled ? { diag: structuredClone(DIAG), diagFile: `D:\\InkMaiden\\${d.id}\\Diagnostics\\diag-2026-11-21_15-04-09.txt`, diagNew: true, diagAutoRemove: true } : {};
-        // отчёт забран; модуль остаётся на читалке — убрать его можно только через «На читалку»
+        // отчёт забран; модуль остаётся на читалке - убрать его можно только через «На читалку»
         d.details = Object.assign(structuredClone(DETAILS), { disk: DISK, diagInstalled }, rep.diag ? rep : { diag: d.details && d.details.diag, diagFile: d.details && d.details.diagFile }); }
       return d.details || null; }
     case 'device_forget': devices = devices.filter(d => d.id !== a.id); return null;
@@ -161,9 +182,12 @@ export async function call(cmd, a = {}) {
     case 'sleep_install': { const d = dev(a.device); if (!d.on) throw new Error('Читалка не подключена.');
       backups.unshift({ stamp: new Date().toISOString().slice(0, 19).replace('T', '_').replace(/:/g, '-'), files: ['taskmgr_lock_background.bmp', 'taskmgr_lock_background_landscape.bmp'] });
       d.sleep = { pending: null, installed: a.name, installed_at: now() };
-      return { installed: true, log: ['прежняя иконка → system/resources/Line/old/' + backups[0].stamp, 'записан system/resources/Line/taskmgr_lock_background.bmp', 'записан system/resources/Line/taskmgr_lock_background_landscape.bmp'] }; }
+      const fixed = sleepLower; sleepLower = false;
+      return { installed: true, real: ['E:\\system\\resources\\Line\\taskmgr_lock_background.bmp', 'E:\\system\\resources\\Line\\taskmgr_lock_background_landscape.bmp'], log: [...(fixed ? ['папка line переименована в Line - так её ищет читалка'] : []), 'прежняя иконка → system/resources/Line/old/' + backups[0].stamp, 'записан system/resources/Line/taskmgr_lock_background.bmp', 'записан system/resources/Line/taskmgr_lock_background_landscape.bmp'] }; }
     case 'sleep_plan': if (!dev(a.device).on) throw new Error('Читалка не подключена.'); await wait(150);
-      return ['taskmgr_lock_background.bmp', 'taskmgr_lock_background_landscape.bmp'].map((f, i) => ({ src: `D:\\InkMaiden\\${a.device}\\Sleep_icons\\${a.name}\\${f}`, dst: `system/resources/Line/${f}`, size: 2808054 + i * 10, state: 'changed' }));
+      return ['taskmgr_lock_background.bmp', 'taskmgr_lock_background_landscape.bmp'].map((f, i) => ({ src: `D:\\InkMaiden\\${a.device}\\Sleep_icons\\${a.name}\\${f}`, dst: `system/resources/Line/${f}`, size: 2808054 + i * 10, state: 'changed', fix: sleepLower ? ['папка line будет переименована в Line'] : [] }));
+    case 'sleep_path': { const d = dev(a.device); if (!d.on) return { connected: false };
+      return { connected: true, real: `E:\\system\\resources\\${sleepLower ? 'line' : 'Line'}`, want: 'system\\resources\\Line', exists: true, fix: sleepLower ? ['папка line будет переименована в Line'] : [], files: ['taskmgr_lock_background.bmp', 'taskmgr_lock_background_landscape.bmp'] }; }
     case 'sleep_backups': return structuredClone(backups).map((b, i) => Object.assign(b, { thumb: i ? null : PH['743K3'] || null }));
     case 'sleep_restore': { const d = dev(a.device); if (!d.on) throw new Error('Читалка не подключена.'); d.sleep = { pending: null, installed: a.stamp === 'default' ? null : `резервная копия ${a.stamp}`, installed_at: now() }; return []; }
 
@@ -175,8 +199,9 @@ export async function call(cmd, a = {}) {
     case 'queue_run': {
       cancelled.queue = false; const n = a.files.length, all = a.files.reduce((x, f) => x + (f.size || 2e6), 0); let bytes = 0;
       for (let i = 0; i < n; i++) { if (cancelled.queue) break; bytes += a.files[i].size || 2e6; emit('queue://progress', { done: i, total: n, name: a.files[i].dst, bytes: bytes - (a.files[i].size || 2e6), all, secs: (i + 1) * 0.2 }); await wait(200); }
+      const rep = a.files.slice(0, cancelled.queue ? 3 : n).filter(f => onReader.has(String(f.dst).split('/').pop()) && /\.(epub|fb2|pdf|mobi)$/i.test(f.dst)).length;
       a.files.slice(0, cancelled.queue ? 3 : n).forEach(f => onReader.add(String(f.dst).split('/').pop()));
-      return { copied: a.files.slice(0, cancelled.queue ? 3 : n).map(f => f.dst), bytes, secs: n * 0.2, errors: [], cancelled: !!cancelled.queue };
+      return { replaced: rep, covers: { covers: rep, titles: rep, error: null }, copied: a.files.slice(0, cancelled.queue ? 3 : n).map(f => f.dst), real: Object.fromEntries(a.files.map(f => [f.dst, 'E:\\' + f.dst.replace(/\//g, '\\')])), bytes, secs: n * 0.2, errors: [], cancelled: !!cancelled.queue };
     }
     case 'device_eject': { const d = dev(a.id); if (!d.on) throw new Error('Читалка не подключена.'); await wait(500); d.on = false; d.offAt = now(); d.ejected = true; emit('devices://changed'); return null; }
     case 'diag_install': if (!dev(a.id).on) throw new Error('Читалка не подключена.'); diagInstalled = true; return null;
@@ -206,7 +231,7 @@ export async function call(cmd, a = {}) {
     case 'books_check_part': { const d = new DOMParser().parseFromString(`<r>${a.source}</r>`, 'application/xml'); if (d.querySelector('parsererror')) throw new Error('Раздел не читается как FB2: ' + d.querySelector('parsererror').textContent.split('\n')[0]); return null; }
     // рабочий стол читалки
     case 'desktop_read': { const d = dev(a.device); if (!d.on && !deskSnap) return { source: 'none' }; deskSnap = true;
-      // scene=deskexact — каталог из отчёта модуля известен; scene=desknone — своей настройки нет и каталога нет
+      // scene=deskexact - каталог из отчёта модуля известен; scene=desknone - своей настройки нет и каталога нет
       if (scene === 'deskweird') { const v = structuredClone(desk.view); v.view.groups[0].apps.push(42, null); v.applications.PB_Calc = 'странно';
         return { source: 'reader', custom: true, exact: true, view: v, panel: { applications: ['PB_Library', { id: 'SYS_Apps' }, 7] }, files: [...deskFiles], icons: {},
           sys: { known: true, bins: 'не массив', lang: null, view: { view: { groups: 'нет' } },
@@ -220,9 +245,9 @@ export async function call(cmd, a = {}) {
           '@Player': 'Аудиоплеер', '@Calendar': 'Часы-календарь', '@Digital_Frame': 'Фоторамка', '@Library': 'Библиотека', '@Chess': 'Шахматы', '@Painter': 'Раскраска', '@Klondike': 'Косынка', '@Sudoku': 'Судоку' } } : { known: false };
       return { source: d.on ? 'reader' : 'snapshot', custom, exact: custom || sysKnown, view: structuredClone(desk.view), panel: structuredClone(desk.panel), files: [...deskFiles], icons: {}, sys }; }
     case 'desktop_apply': { if (!dev(a.device).on) throw new Error('Читалка не подключена.'); deskApply(a.plan); deskBk.unshift({ stamp: '2026-11-22_14-10-00', files: ['system/config/desktop/view.json'], factory: false });
-      return ['прежние файлы — копия на компьютере (2026-11-22_14-10-00)', `system/config/desktop/view.json: изменений ${a.plan.apps.length}`]; }
+      return ['прежние файлы - копия на компьютере (2026-11-22_14-10-00)', `system/config/desktop/view.json: изменений ${a.plan.apps.length}`]; }
     case 'desktop_backups': return deskBk;
-    case 'desktop_restore': return ['текущие файлы — копия на компьютере', 'рабочий стол возвращён'];
+    case 'desktop_restore': return ['текущие файлы - копия на компьютере', 'рабочий стол возвращён'];
     case 'apps_list': return { dir: 'D:\\InkMaiden\\Apps', devDir: a.code ? 'D:\\InkMaiden\\Apps\\PB' + a.code : null, apps: structuredClone(appLib) };
     case 'apps_import': { const out = []; for (const p of a.paths) { const f = p.split(/[\\/]/).pop(); if (/\.app$/i.test(f)) { if (!appLib.some(x => x.file === f)) appLib.push({ file: f, path: 'D:\\InkMaiden\\Apps\\' + f, size: 100000, title: null, icon: null }); out.push(f); } } return out; }
     case 'apps_forget': { const i = appLib.findIndex(x => x.path === a.path); if (i >= 0) appLib.splice(i, 1); return 1; }
@@ -232,7 +257,7 @@ export async function call(cmd, a = {}) {
     case 'books_done': return [...savedIdx.books];
     case 'comics_done': { const k = /Manga$/i.test(a.out) ? 'manga' : /Comics$/i.test(a.out) ? 'comics' : ckind; return [...(savedIdx[k] || [])]; }
     case 'ready_list': {
-      // что лежит в папке готового: сохранённые книги и тома; onReader — по тому, что записано через «На читалку»
+      // что лежит в папке готового: сохранённые книги и тома; onReader - по тому, что записано через «На читалку»
       const mark = list => a.reader ? list.map((f, i) => ({ ...f, onReader: onReader.has(f.rel.split('/').pop()) || (i < 3) ? 'same' : 'none' })) : list;
       return mark((() => {
       const kb = /Books$/i.test(a.dir), km = /Manga$/i.test(a.dir) ? 'manga' : /Comics$/i.test(a.dir) ? 'comics' : null;
@@ -241,10 +266,12 @@ export async function call(cmd, a = {}) {
       return [];
       })());
     }
-    case 'books_process': if (a.args.skip_done && savedIdx.books.has(a.args.index)) return { skipped: true }; if (savedIdx.books.has(a.args.index)) bak.set(bookOut(a.args.index), Date.now() / 1000 | 0); saved.add(a.args.out); savedIdx.books.add(a.args.index); { const b = books[a.args.index], dir = b.rel.includes('/') ? b.rel.slice(0, b.rel.lastIndexOf('/') + 1) : ''; savedRel.set(a.args.index, a.args.name ? dir + a.args.name : b.rel.replace(/\.txt$/i, '.fb2')); } await wait(180); return { path: 'x', rel: bookOut(a.args.index), links: a.args.unlink ? (a.args.index % 3 === 1 ? 4 : 0) : 0, bytes: 1 };
+    case 'books_process': if (a.args.skip_done && savedIdx.books.has(a.args.index)) return { skipped: true }; if (savedIdx.books.has(a.args.index)) bak.set(bookOut(a.args.index), Date.now() / 1000 | 0); saved.add(a.args.out); savedIdx.books.add(a.args.index); if (/\\Local\\/.test(a.args.out)) localFiles++; { const b = books[a.args.index], dir = b.rel.includes('/') ? b.rel.slice(0, b.rel.lastIndexOf('/') + 1) : ''; savedRel.set(a.args.index, a.args.name ? dir + a.args.name : b.rel.replace(/\.txt$/i, '.fb2')); } await wait(180); return { path: 'x', rel: bookOut(a.args.index), links: a.args.unlink ? (a.args.index % 3 === 1 ? 4 : 0) : 0, bytes: 1 };
 
     case 'comics_mode_opt': { const o = structuredClone(D.opts[optKey(a.reader, a.mode)]); o.reader = a.reader; return o; }
-    case 'comics_scan': await wait(400); cplans[ckind] = { root: a.args.path, total: D.total, items: D.items }; return cplans[ckind];
+    case 'comics_scan': await wait(400);
+      if (scene === 'manga') { D.items = [...D.mainItems, ...((a.args.extra || []).length ? D.extraItems : [])]; D.total = D.items.reduce((x, y) => x + y.size, 0); }
+      cplans[ckind] = { root: a.args.path, total: D.total, items: D.items }; return cplans[ckind];
     case 'device_claim': { unknown = []; const d = a.id ? dev(a.id) : (devices.push(mk('PB743K3-2', 'InkPad Color 3', '743K3', seenC3, now(), true)), devices[devices.length - 1]); d.on = true; return d.id; }
     case 'device_merge': { const i = devices.findIndex(x => x.id === a.from); const was = devices[i]; if (i >= 0) devices.splice(i, 1); dev(a.into).on = !!(was && was.on); emit('devices://changed'); return { moved: 12, kept: 1 }; }
     case 'device_orphans': return scene === 'orphan' && a.id === 'PB743K3-2' ? [{ id: 'PB743K3', files: 1416 }] : [];

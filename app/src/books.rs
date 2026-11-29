@@ -1,5 +1,5 @@
 //! «Книги»: найти книги в папке, обработать книгу (обложка, ссылки → текст, правки, TXT → FB2).
-//! Обложки рисует окно (canvas) — сюда приходит готовый JPEG.
+//! Обложки рисует окно (canvas) - сюда приходит готовый JPEG.
 
 use crate::App;
 use base64::Engine;
@@ -21,7 +21,7 @@ fn item(i: usize, b: &Book) -> Value {
 #[derive(Deserialize)]
 pub struct ScanArgs { path: String, txt: bool }
 
-/// Книги в папке (с вложенными). Чего с ними делать нельзя (MOBI, PDF …) — только счётчик.
+/// Книги в папке (с вложенными). Чего с ними делать нельзя (MOBI, PDF …) - только счётчик.
 #[tauri::command]
 pub async fn books_scan(h: AppHandle, args: ScanArgs) -> Result<Value, String> {
     let root = PathBuf::from(&args.path);
@@ -60,7 +60,7 @@ pub struct ProcessArgs {
     /// поправленные части книги
     #[serde(default)]
     parts: Vec<pb_books::edit::PartEdit>,
-    /// имя готового файла («Автор — Название.epub»); нет — как у исходного
+    /// имя готового файла («Автор - Название.epub»); нет - как у исходного
     #[serde(default)]
     name: Option<String>,
 }
@@ -74,7 +74,7 @@ pub async fn books_process(h: AppHandle, args: ProcessArgs) -> Result<Value, Str
     if args.skip_done && pb_books::scan::is_done_as(&book, &PathBuf::from(&args.out), args.name.as_deref()) { return Ok(json!({ "skipped": true, "rel": pb_books::scan::out_rel(&book, args.name.as_deref()), "links": 0, "bytes": 0 })) }
     let backup = (!args.device.is_empty()).then(|| crate::backups::dir(&h.state::<App>(), &args.device).join(crate::backups::BOOKS));
     tauri::async_runtime::spawn_blocking(move || {
-        // сбой на одной книге — её ошибка, а не падение всей обработки
+        // сбой на одной книге - её ошибка, а не падение всей обработки
         let job = Job { cover, unlink: args.unlink, meta: args.meta, parts: args.parts, backup, out_name: args.name, ..Default::default() };
         let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| pb_books::process(&book, &PathBuf::from(&args.out), &job)))
             .unwrap_or_else(|_| Err("не удалось обработать книгу (внутренняя ошибка)".to_string()))?;
@@ -86,7 +86,7 @@ fn book(app: &App, index: usize) -> Result<Book, String> {
     app.books.lock().unwrap().scan.as_ref().and_then(|s| s.books.get(index)).cloned().ok_or_else(|| "Нет такой книги.".into())
 }
 
-/// Своя обложка книги — уменьшенная картинка (data URL) или null
+/// Своя обложка книги - уменьшенная картинка (data URL) или null
 #[tauri::command]
 pub async fn books_cover(h: AppHandle, index: usize, height: u32) -> Result<Value, String> {
     let b = book(&h.state::<App>(), index)?;
@@ -100,7 +100,7 @@ pub async fn books_cover(h: AppHandle, index: usize, height: u32) -> Result<Valu
     }).await.map_err(|e| e.to_string())?
 }
 
-/// Своя картинка-обложка книги (уже под экран читалки, JPEG в base64) — на компьютер, в папку читалки Covers.
+/// Своя картинка-обложка книги (уже под экран читалки, JPEG в base64) - на компьютер, в папку читалки Covers.
 /// Возвращает путь: по нему выбор переживает «Обновить» и перезапуск.
 #[tauri::command]
 pub fn books_cover_keep(h: AppHandle, device: String, name: String, data: String) -> Result<String, String> {
@@ -116,7 +116,7 @@ pub fn books_cover_keep(h: AppHandle, device: String, name: String, data: String
     Ok(p.to_string_lossy().to_string())
 }
 
-/// Готовая книга по пути (вкладка «Готово для читалки»): данные и обложка — как они записаны в файле
+/// Готовая книга по пути (вкладка «Готово для читалки»): данные и обложка - как они записаны в файле
 #[tauri::command]
 pub async fn books_file_info(path: String) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -195,11 +195,11 @@ pub async fn books_check_part(h: AppHandle, index: usize, id: String, source: St
     }).await.map_err(|e| e.to_string())?
 }
 
-/// Какие книги уже сохранены в папку готового (копия есть и не старше оригинала) — индексы
+/// Какие книги уже сохранены в папку готового (копия есть и не старше оригинала) - индексы
 #[tauri::command]
 pub async fn books_done(h: AppHandle, out: String, names: Option<Vec<Option<String>>>) -> Result<Vec<usize>, String> {
     let books = h.state::<App>().books.lock().unwrap().scan.as_ref().map(|s| s.books.clone()).unwrap_or_default();
-    // names — имена готовых файлов по номерам книг (как их назовёт «Сохранить в папку»)
+    // names - имена готовых файлов по номерам книг (как их назовёт «Сохранить в папку»)
     let names = names.unwrap_or_default();
     tauri::async_runtime::spawn_blocking(move || {
         let out = PathBuf::from(out);

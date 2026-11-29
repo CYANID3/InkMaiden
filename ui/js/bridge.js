@@ -1,6 +1,6 @@
 // Мост для встроенных редакторов (tools/wallpaper.html, tools/sleep.html): они живут в iframe того же
 // происхождения и берут отсюда текущую читалку и её папки. Сохранение в каталог работ делают разделы
-// «Обои» и «Иконка сна» (js/modules/editor.js) — редактор только отдаёт готовую картинку и свои настройки.
+// «Обои» и «Иконка сна» (js/modules/editor.js) - редактор только отдаёт готовую картинку и свои настройки.
 import { toast } from './ui.js';
 
 const ctx = () => window.inkmaidenCtx;
@@ -9,18 +9,18 @@ const cur = () => ctx().cur();
 window.inkmaidenBridge = {
   toast,
   theme: () => document.documentElement.dataset.theme,
-  // подписки редактора снимаются, когда раздел закрывается (iframe удалён) — см. drop()
+  // подписки редактора снимаются, когда раздел закрывается (iframe удалён) - см. drop()
   subs: [],
   onDevices(f) { const off = ctx().onDevices(d => { if (cur()) f(d); }); window.inkmaidenBridge.subs.push(off); return off; },
   drop() { window.inkmaidenBridge.subs.splice(0).forEach(off => off()); },
   connected: id => { const d = ctx().device(id); return !!(d && d.connected); },
-  /** папка: wallpapers / sleep — на компьютере, readerWallpapers — на читалке */
+  /** папка: wallpapers / sleep - на компьютере, readerWallpapers - на читалке */
   folder: kind => { const d = cur(); return kind === 'readerWallpapers' ? d.readerDirs.wallpapers : d.dirs[kind]; },
   /** сохранить обои: раздел «Обои» подставляет сюда свою функцию */
   saveWall: (name, blob, up) => window.inkmaidenBridge.onWallSave ? window.inkmaidenBridge.onWallSave(name, blob, up) : Promise.reject(new Error('Раздел «Обои» не открыт')),
 
   /* ---- иконка сна: размер экрана текущей читалки ---- */
-  sleepModels() { const d = cur(), s = d.reader.screen; return { [d.id]: [s.width, s.height, d.name, Math.round(s.inches * 10) / 10] }; },
+  sleepModels() { const d = cur(), s = d.reader.screen; return { [d.id]: [s.width, s.height, d.name, Math.round(s.inches * 10) / 10, d.code || ''] }; },
 
   /* ---- обои: текущая читалка для рисунка корпуса и имитации экрана ---- */
   wallDevices() {

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Обои для PocketBook — редактор (v7)</title>
+<title>Обои для PocketBook - редактор (v7)</title>
 <style>
 :root{
   --bg:#121314; --panel:#1b1c1f; --panel2:#232428; --line:#2e3035; --fg:#ececea; --muted:#9a9ca3;
@@ -194,9 +194,9 @@ var IM = window.parent && window.parent.inkmaidenBridge;
 if (!IM) document.write('<p style="font:16px sans-serif;padding:20px">Этот редактор открывается внутри InkMaiden.</p>');
 document.documentElement.dataset.theme = IM ? IM.theme() : 'light';
 </script><style>
-/* оформка InkMaiden «Чернила»: бумага, графит, акцент — чернила */
+/* оформка InkMaiden «Чернила»: бумага, графит, акцент - чернила */
 :root{--bg:#E3E4DA;--panel:#F5F5EF;--panel2:#FFFFFF;--line:#DCDDD2;--fg:#1D1E17;--muted:#65665A;--accent:#6B6C2E;--accent2:#4F5022;--good:#2F7A3B;--warn:#B3261E}
-:root[data-theme="dark"]{--bg:#121310;--panel:#1F2019;--panel2:#26271F;--line:#35362C;--fg:#EDEDE3;--muted:#A2A394;--accent:#BDBE74;--accent2:#D3D48E}
+:root[data-theme="dark"]{--bg:#2A2B25;--panel:#36372F;--panel2:#3E3F36;--line:#46473D;--fg:#EEEEE5;--muted:#B0B1A3;--accent:#C3C47D;--accent2:#D7D898}
 body{font-family:"Onest","Segoe UI",system-ui,sans-serif}
 .logo{display:none}
 .ph{font:600 17px/1.3 "Onest",system-ui,sans-serif}
@@ -222,15 +222,16 @@ input[type=range]{accent-color:var(--accent)}
 .simcard .rst{background:none;border:0;color:var(--accent);cursor:pointer;font-size:.8rem}
 .simcard .sl{grid-template-columns:78px 1fr 40px}
 #devSeg{display:none}
-/* сохранение — кнопками InkMaiden внизу раздела */
+/* сохранение - кнопками InkMaiden внизу раздела */
 #topExport{display:none!important}
-/* единая раскладка редакторов InkMaiden: просмотр слева, настройки справа во вкладках, строка вида — под просмотром */
+/* единая раскладка редакторов InkMaiden: просмотр слева, настройки справа во вкладках, строка вида - под просмотром */
 .app{grid-template-rows:1fr}
 .main{grid-template-columns:minmax(0,1fr) 340px}
 .side{display:flex;flex-direction:column;min-height:0;background:var(--panel);border-left:1px solid var(--line)}
 .side .panel{border-left:0;flex:1}
-.rail{flex-direction:row;gap:0;padding:0 6px;border-right:0;border-bottom:1px solid var(--line);flex-wrap:nowrap}
-.rail button{flex:1 1 auto;justify-content:center;white-space:nowrap;flex-direction:row;border-radius:0;padding:14px 6px 12px;font-size:14px;font-weight:500;border-bottom:2px solid transparent;color:var(--muted)}
+/* вкладки - как в редакторе иконки сна: слева, по ширине названия */
+.rail{flex-direction:row;gap:2px;padding:0 8px;border-right:0;border-bottom:1px solid var(--line);flex-wrap:nowrap}
+.rail button{flex:0 0 auto;justify-content:center;white-space:nowrap;flex-direction:row;border-radius:0;padding:14px 10px 12px;font-size:14px;font-weight:500;border-bottom:2px solid transparent;color:var(--muted)}
 .rail button svg{display:none}
 .rail button.on{background:transparent;color:var(--fg);border-bottom-color:var(--accent)}
 .ph{display:none}
@@ -386,10 +387,10 @@ var FONTS=[
 ];
 function today(){var d=new Date(),m=["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];return d.getDate()+" "+m[d.getMonth()]+" "+d.getFullYear();}
 var TEMPLATES=[
-  {n:"Если нашли — верните",t:{text:"Если вы нашли эту книгу,\nпожалуйста, позвоните:\n+___ ___ ___ ___",size:.034,y:.88,font:4,bold:false,plate:true,stroke:false,color:"#000000"}},
+  {n:"Если нашли - верните",t:{text:"Если вы нашли эту книгу,\nпожалуйста, позвоните:\n+___ ___ ___ ___",size:.034,y:.88,font:4,bold:false,plate:true,stroke:false,color:"#000000"}},
   {n:"Сплю",t:{text:"Сплю.\nНажмите кнопку, чтобы читать дальше",size:.032,y:.9,font:4,bold:false,plate:true,stroke:false,color:"#000000"}},
   {n:"Моя библиотека",t:{text:"Моя библиотека",size:.07,y:.12,font:1,bold:true,stroke:true,color:"#ffffff"}},
-  {n:"Цитата",t:{text:"Одна страница —\nи ты уже не здесь",size:.05,y:.5,font:2,italic:true,bold:false,stroke:true,color:"#ffffff"}},
+  {n:"Цитата",t:{text:"Одна страница -\nи ты уже не здесь",size:.05,y:.5,font:2,italic:true,bold:false,stroke:true,color:"#ffffff"}},
   {n:"Дата",t:{text:today(),size:.04,y:.94,font:0,bold:false,stroke:true,color:"#ffffff"}}
 ];
 var COLORS_V=["#000000","#ffffff","#7f7f7f"],COLORS_I=["#000000","#ffffff","#c0392b","#2f6fd0","#2e7d4f","#f2c14e"];
@@ -588,7 +589,7 @@ function pipe(C,k,w,h,S,withText){
   var fin=x.getImageData(0,0,w,h);finalize(fin,k,S);return fin;
 }
 function einkSimData(img,mode){
-  // e-ink: 16 уровней на канал между «чёрным» и «бумагой» экрана; Kaleido — цвет вдвое реже (фильтр 2×2) и приглушён
+  // e-ink: 16 уровней на канал между «чёрным» и «бумагой» экрана; Kaleido - цвет вдвое реже (фильтр 2×2) и приглушён
   var W=img.width,H=img.height,d=img.data,i,xx,y,s=SIM[mode==="carta"?"v":"i"],w=s.white,t=s.warm;
   var P=[w+t*.25,w,w-t],K=[s.black,s.black,s.black+(mode==="carta"?2:4)];
   // упорядоченный дизеринг 4×4, как у прошивки при выводе картинок: плавные переходы вместо полос
@@ -604,7 +605,7 @@ function einkSimData(img,mode){
       d[i]=Q[r*3];d[i+1]=Q[gg*3+1];d[i+2]=Q[bb*3+2];}}}
   return img;
 }
-// simple (uncached) pipeline — used for thumbnails
+// simple (uncached) pipeline - used for thumbnails
 function compose(k,w,h,processed,S,opt){
   S=S||st.S;opt=opt||{};
   var c=mkCanvas(w,h);var x=c.getContext("2d",{willReadFrequently:true});
@@ -893,16 +894,16 @@ function renderPanel(){
   }else if(st.tool==="filters"||st.tool==="look"){
     var curP=PRESETS.filter(function(x){return x.id===st.preset;})[0];
     h='<div class="ph">Фильтры</div><div class="sec"><div id="strengthBox">'+strengthHTML()+'</div><div class="presets" id="presets">'+PRESETS.map(function(pr){return '<div class="pre'+(st.preset===pr.id?" on":"")+'" data-p="'+pr.id+'"><canvas width="90" height="120"></canvas>'+pr.name+'</div>';}).join("")+'</div>'+
-      '<p class="note">Миниатюры — ваш кадр так, как он будет на '+D().name+'.</p></div>';
+      '<p class="note">Миниатюры - ваш кадр так, как он будет на '+D().name+'.</p></div>';
   }
   if(st.tool==="adjust"||st.tool==="look"){
-    h+='<div class="ph">Коррекция</div><div class="sec"><h4>Тон <button class="rst" data-a="resetAdj">Сбросить всё</button></h4>'+slider("b","Яркость",-60,60,Math.round(S.b))+slider("c","Контраст",-50,80,Math.round(S.c))+slider("g","Тени",-50,50,Math.round(S.g))+(isV?"":'</div><div class="sec"><h4>Цвет</h4>'+toggle("mono","Чёрно-белая картинка (без цвета)",S.s<=-100)+slider("s","Цвет",-100,100,Math.round(S.s),S.s<=-100)+'<p class="note">−100 — полностью Ч/Б, 0 — как в оригинале, +100 — вдвое насыщеннее. На InkPad Ч/Б показывается в полном разрешении 300 ppi, без цветного слоя.</p>')+slider("sharp","Резкость",0,100,Math.round(S.sharp))+slider("temp","Температура",-50,50,Math.round(S.temp))+
+    h+='<div class="ph">Коррекция</div><div class="sec"><h4>Тон <button class="rst" data-a="resetAdj">Сбросить всё</button></h4>'+slider("b","Яркость",-60,60,Math.round(S.b))+slider("c","Контраст",-50,80,Math.round(S.c))+slider("g","Тени",-50,50,Math.round(S.g))+(isV?"":'</div><div class="sec"><h4>Цвет</h4>'+toggle("mono","Чёрно-белая картинка (без цвета)",S.s<=-100)+slider("s","Цвет",-100,100,Math.round(S.s),S.s<=-100)+'<p class="note">−100 - полностью Ч/Б, 0 - как в оригинале, +100 - вдвое насыщеннее. На InkPad Ч/Б показывается в полном разрешении 300 ppi, без цветного слоя.</p>')+slider("sharp","Резкость",0,100,Math.round(S.sharp))+slider("temp","Температура",-50,50,Math.round(S.temp))+
       (isV?'<p class="note">'+esc(D().name)+' показывает картинку в оттенках серого, поэтому настройки цвета здесь не нужны.</p>':'')+'</div>'+
       '<div class="sec"><h4>Эффекты</h4>'+slider("clarity100","Детали",-50,100,Math.round(S.clarity*100))+slider("edges100","Контуры",0,100,Math.round(S.edges*100))+slider("vig100","Виньетка",0,100,Math.round(S.vig*100))+slider("grain100","Зерно",0,100,Math.round(S.grain*100))+'</div>'+
       '<div class="sec"><h4>Стиль</h4>'+toggle("auto","Автоуровни (растянуть тона)",S.auto)+slider("sepia10","Сепия",0,10,Math.round(S.sepia*10))+slider("lift","Подъём чёрного",0,40,Math.round(S.lift))+slider("split100","Сплит-тон",0,100,Math.round(S.split*100))+'</div>'+
       '<div class="sec"><h4>Чёрно-белый порог</h4>'+toggle("bw","Только чёрный и белый",S.bw)+slider("level","Порог",40,220,S.level,!S.bw)+'</div>'+
       '<div class="sec"><h4>Плавные переходы'+(isV||S.bw||S.s<=-100?"":" (для Ч/Б картинки)")+'</h4>'+seg("data-dith",[["none","Нет"],["fs","Мягко"],["atk","Контрастно"],["bayer","Узором"]],S.dither)+
-      '<p class="note">Экран читалки показывает мало оттенков, и переходы распадаются на полосы. «Мягко» прячет их мелкими точками, «Контрастно» — резче, как в газете, «Узором» — сеткой, как гравюра. «Нет» — чистые цвета, но с полосами.</p></div>'+
+      '<p class="note">Экран читалки показывает мало оттенков, и переходы распадаются на полосы. «Мягко» прячет их мелкими точками, «Контрастно» - резче, как в газете, «Узором» - сеткой, как гравюра. «Нет» - чистые цвета, но с полосами.</p></div>'+
       '<div class="sec"><div class="grid2"><button class="btn" data-a="eink">Авто для читалки</button><button class="btn" data-a="resetAdj">Сбросить</button></div><p class="note">Двойное нажатие на ползунок сбрасывает его к нулю.</p></div>';
   }else if(st.tool==="text"){
     var t=st.texts[st.sel];
@@ -915,7 +916,7 @@ function renderPanel(){
       h+='<div class="sec"><h4>Текст</h4><textarea id="txt">'+esc(t.text)+'</textarea></div>'+
         '<div class="sec"><h4>Положение</h4><div class="grid3"><button class="btn" data-a="cH" title="По центру по горизонтали">↔ По центру гориз.</button><button class="btn" data-a="cV" title="По центру по вертикали">↕ По центру верт.</button><button class="btn" data-a="cB">✛ Точно в центр</button></div>'+
         '<div class="grid3" style="margin-top:8px"><button class="btn" data-a="pTop">Сверху</button><button class="btn" data-a="pMid">Середина</button><button class="btn" data-a="pBot">Снизу</button></div>'+
-        '<p class="note">Перетаскивайте надпись на холсте. Около центра она сама «прилипает» к нему — появится розовая линия.</p></div>'+
+        '<p class="note">Перетаскивайте надпись на холсте. Около центра она сама «прилипает» к нему - появится розовая линия.</p></div>'+
         '<div class="sec"><h4>Шрифт</h4><div class="fonts">'+FONTS.map(function(f,i){return '<button data-font="'+i+'" class="'+(t.font===i?"on":"")+'" style="font-family:'+esc(f.f)+'">Аа Читай<small>'+f.n+'</small></button>';}).join("")+'</div>'+
         '<p class="note">Шрифты берутся из вашей системы. Если какого-то нет, будет похожий.</p>'+
         '<div class="grid3" style="margin-top:10px"><button class="btn'+(t.bold?" on":"")+'" data-a="bold"><b>Ж</b> Жирный</button><button class="btn'+(t.italic?" on":"")+'" data-a="italic"><i>К</i> Курсив</button>'+
@@ -931,15 +932,15 @@ function renderPanel(){
     h='<div class="ph">Файл</div><div class="sec"><h4>Формат</h4>'+seg("data-fmt",[["bmp","BMP (для читалки)"],["png","PNG"]],st.fmt)+
       '<label class="sl" style="grid-template-columns:96px 1fr"><span>Имя файла</span><input id="prefix" value="'+esc(st.prefix)+'" style="background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:100%"></label></div>'+
       '<div class="sec">'+DK.map(function(k){var d=DEV[k],on=IM.connected(k);return '<div class="expcard"><div class="t"><b>'+esc(d.name)+'</b><span>'+d.W+'×'+d.H+' · '+(isG(k)?"8 бит, серый":"24 бит, цвет")+'</span></div><div class="row2"><button class="btn primary" data-dl="'+k+'"'+(st.src?"":" disabled")+'>Сохранить</button><button class="btn" data-up="'+k+'"'+(st.src?"":" disabled")+' title="Добавить в «На читалку» (папка на читалке: '+esc(IM.folder("readerWallpapers"))+')">На читалку</button></div></div>';}).join("")+
-      '<p class="note">Работа сохраняется в «Мои работы» — папка '+esc(IM.folder("wallpapers"))+'. Папки меняются в «Настройках».</p>'+
+      '<p class="note">Работа сохраняется в «Мои работы» - папка '+esc(IM.folder("wallpapers"))+'. Папки меняются в «Настройках».</p>'+
       '<p class="note">Для второй читалки используется тот же кадр, фильтры и надписи, подогнанные под его размер.</p></div>'+
-      '<div class="sec"><h4>Как поставить на читалку</h4><ol class="steps"><li>Нажмите «На читалку» внизу — обои сохранятся и добавятся в раздел «На читалку»; запись на читалку — только оттуда.</li><li>Файл ляжет в <code>'+esc(IM.folder("readerWallpapers"))+'</code> на читалке (папка меняется в «Настройках»).</li><li>Выберите его на читалке как заставку. На читалке: <b>Настройки → Персонализация</b> → «Логотип выключения» или «Логотип загрузки».</li></ol><p class="note">Названия пунктов могут немного отличаться в разных прошивках. Если файла нет в списке, попробуйте положить его в подпапку <code>offlogo</code>.</p></div>';
+      '<div class="sec"><h4>Как поставить на читалку</h4><ol class="steps"><li>Нажмите «На читалку» внизу - обои сохранятся и добавятся в раздел «На читалку»; запись на читалку - только оттуда.</li><li>Файл ляжет в <code>'+esc(IM.folder("readerWallpapers"))+'</code> на читалке (папка меняется в «Настройках»).</li><li>Выберите его на читалке как заставку. На читалке: <b>Настройки → Персонализация</b> → «Логотип выключения» или «Логотип загрузки».</li></ol><p class="note">Названия пунктов могут немного отличаться в разных прошивках. Если файла нет в списке, попробуйте положить его в подпапку <code>offlogo</code>.</p></div>';
   }
   p.innerHTML=h;
   if(st.tool==="look")groupLook(p);
   if(st.tool==="filters"||st.tool==="look")thumbs();
 }
-/* «Вид»: сверху готовые фильтры, ниже ручная настройка — свёрнутыми группами (открытые запоминаются) */
+/* «Вид»: сверху готовые фильтры, ниже ручная настройка - свёрнутыми группами (открытые запоминаются) */
 var LOOK_OPEN={"Свет и тон":true};
 var LOOK_GROUPS=[["Свет и тон",["Тон","Стиль"]],["Цвет",["Цвет"]],["Чёткость и эффекты",["Эффекты"]],["Для экрана читалки",["Чёрно-белый порог","Плавные переходы"]]];
 function groupLook(p){
@@ -967,7 +968,7 @@ function syncPanel(){if(st.tool==="crop"){var z=$("zoom");if(z){z.value=zoomVal(
 /* thumbnails */
 var thT=0,thKey="",thQ=[],thCache={};
 function strengthHTML(){var curP=PRESETS.filter(function(x){return x.id===st.preset;})[0];
-  return curP&&curP.id!=="orig"?'<div class="strength"><label class="sl" style="margin:0"><span>Сила: '+curP.name+'</span><input type="range" id="strength" min="0" max="100" value="'+st.strength+'"><span id="strengthV">'+st.strength+'%</span></label></div>':(st.preset==="custom"?'<p class="note" style="margin:0 0 10px">Свои настройки — ниже, в «Подправить вручную». Выберите фильтр, чтобы начать заново.</p>':'');}
+  return curP&&curP.id!=="orig"?'<div class="strength"><label class="sl" style="margin:0"><span>Сила: '+curP.name+'</span><input type="range" id="strength" min="0" max="100" value="'+st.strength+'"><span id="strengthV">'+st.strength+'%</span></label></div>':(st.preset==="custom"?'<p class="note" style="margin:0 0 10px">Свои настройки - ниже, в «Подправить вручную». Выберите фильтр, чтобы начать заново.</p>':'');}
 function thumbs(force){
   if(!st.src)return;var key=[JSON.stringify(SIM),st.dev,st.srcId,st.cx.toFixed(1),st.cy.toFixed(1),st.z.toFixed(4),st.flip,st.bg,st.bgColor].join("|"),els=[].slice.call(document.querySelectorAll("#presets .pre"));
   if(!els.length)return;
@@ -1089,7 +1090,7 @@ function segPick(id,attr,fn){$(id).addEventListener("click",function(e){var b=e.
 segPick("sideSeg","side",function(v){st.side=v;paintDevice();hideLens();});
 segPick("sceneSeg","sc",function(v){st.scene=v;paintDevice();});
 $("tiltBtn").addEventListener("click",function(){st.tilt=!st.tilt;this.classList.toggle("on",st.tilt);paintDevice();});
-/* InkMaiden: в режиме 3D читалку можно повернуть мышью; двойной щелчок — обратно в исходный наклон */
+/* InkMaiden: в режиме 3D читалку можно повернуть мышью; двойной щелчок - обратно в исходный наклон */
 (function(){var t=$("tilt"),rx=16,ry=-20,rz=4,drag=null;
   function apply(){t.style.transform=st.tilt?"rotateX("+rx.toFixed(1)+"deg) rotateY("+ry.toFixed(1)+"deg) rotateZ("+rz+"deg)":"";}
   t.addEventListener("pointerdown",function(e){if(!st.tilt||e.button!==0)return;drag={x:e.clientX,y:e.clientY,rx:rx,ry:ry};t.setPointerCapture(e.pointerId);t.classList.add("grab");e.preventDefault();e.stopPropagation();});
@@ -1098,7 +1099,7 @@ $("tiltBtn").addEventListener("click",function(){st.tilt=!st.tilt;this.classList
   t.addEventListener("pointerup",end);t.addEventListener("pointercancel",end);
   t.addEventListener("dblclick",function(){if(!st.tilt)return;rx=16;ry=-20;apply();toast("Наклон как был");});
   $("tiltBtn").addEventListener("click",apply);
-  $("tiltBtn").title="Наклон в 3D: потяните читалку мышью, двойной щелчок — вернуть";
+  $("tiltBtn").title="Наклон в 3D: потяните читалку мышью, двойной щелчок - вернуть";
 })();
 
 $("glareBtn").addEventListener("click",function(){st.glare=!st.glare;this.classList.toggle("on",st.glare);paintDevice();});

@@ -49,7 +49,7 @@ fn merge_seen(old: &Seen, new: &Seen) -> Seen {
 
 /// Подключённая читалка: найти её профиль по метке или сохранить новую (если включено «сохранять сами»)
 /// Читалка без метки, а такая модель уже сохранена: после полного сброса метка стирается, и без вопроса получилась бы
-/// «новая» PB743K3-2 с пустыми папками. Такую не сохраняем сами — окно спрашивает: это прежняя или другая такая же.
+/// «новая» PB743K3-2 с пустыми папками. Такую не сохраняем сами - окно спрашивает: это прежняя или другая такая же.
 fn needs_claim(app: &App, s: &Seen, busy: &[String]) -> bool {
     s.mark.is_none() && app.store().list().iter().any(|d| d.seen.code == s.code && !busy.contains(&d.id))
 }
@@ -65,7 +65,7 @@ fn adopt(app: &App, s: &mut Seen) -> Option<Device> {
     }
     if !app.behavior("autoSave") { return None }
     app.models.get(&s.code)?;
-    // метка есть, а профиля нет (его забыли) — вернуть то же имя, если свободно
+    // метка есть, а профиля нет (его забыли) - вернуть то же имя, если свободно
     let id = s.mark.clone().filter(|m| store.get(m).is_none() && m.starts_with("PB")).unwrap_or_else(|| store.new_id(&s.code));
     let d = Device::from_seen(s, &app.models, &id, None)?;
     store.save(&d).ok()?;
@@ -75,26 +75,26 @@ fn adopt(app: &App, s: &mut Seen) -> Option<Device> {
     Some(d)
 }
 
-/// Раз в 2 секунды смотрим, какие читалки подключены; при изменении — читаем их, сохраняем новые, сообщаем окну.
+/// Раз в 2 секунды смотрим, какие читалки подключены; при изменении - читаем их, сохраняем новые, сообщаем окну.
 pub fn watch(h: AppHandle) {
     std::thread::spawn(move || loop {
         let st = h.state::<App>();
-        // извлечённый диск забывается, когда его буква пропала — значит, кабель вынули
+        // извлечённый диск забывается, когда его буква пропала - значит, кабель вынули
         let skip: std::collections::HashSet<String> = { let mut u = st.usb.lock().unwrap(); let l = usb::letters(); u.ejected.retain(|r, _| l.contains(r)); u.ejected.keys().cloned().collect() };
         let list = usb::list_except(&skip);
-        // первый просмотр — всегда: окно ждёт его, чтобы не показать «Подключите читалку» раньше времени
+        // первый просмотр - всегда: окно ждёт его, чтобы не показать «Подключите читалку» раньше времени
         let changed = { let u = st.usb.lock().unwrap(); !u.scanned || u.drives != list };
         if changed {
             let mut seen: Vec<Seen> = list.iter().map(|d| usb::inspect(d, &st.models)).collect();
             let busy: Vec<String> = seen.iter().filter_map(|s| s.mark.clone()).collect();
             for s in seen.iter_mut() {
                 if needs_claim(&st, s, &busy) { continue }
-                // запись на читалку при подключении — только метка (чтобы узнавать её); всё остальное — через «На читалку»
+                // запись на читалку при подключении - только метка (чтобы узнавать её); всё остальное - через «На читалку»
                 let _ = adopt(&st, s);
             }
             {
                 let mut u = st.usb.lock().unwrap();
-                // время подключения; у отключившихся — запомнить, когда отключились
+                // время подключения; у отключившихся - запомнить, когда отключились
                 let ids: Vec<String> = seen.iter().filter_map(|s| s.mark.clone()).collect();
                 let gone: Vec<String> = u.since.keys().filter(|k| !ids.contains(k)).cloned().collect();
                 for g in gone { u.since.remove(&g); if let Some(mut d) = st.store().get(&g) { d.last_off = Some(now()); let _ = st.store().save(&d); } }
@@ -113,7 +113,7 @@ fn photo_of(app: &App, d: &Device) -> Option<String> {
     let mut u = app.usb.lock().unwrap();
     if let Some(x) = u.photos.get(&key) { return Some(x.clone()) }
     let raw = std::fs::read(&p).ok()?;
-    // фото, сохранённые до 0.4, — с полями: срезаем при показе
+    // фото, сохранённые до 0.4, - с полями: срезаем при показе
     let png = image::load_from_memory_with_format(&raw, image::ImageFormat::Png).ok()
         .and_then(|i| { let mut o = std::io::Cursor::new(vec![]); trim(i).write_to(&mut o, image::ImageFormat::Png).ok().map(|_| o.into_inner()) })
         .unwrap_or(raw);
@@ -143,12 +143,51 @@ pub fn devices_state(app: tauri::State<App>) -> Value {
     // подключённые, но не сохранённые: модели нет в справочнике или сохранение выключено
     let other: Vec<Value> = seen.iter().filter(|s| s.mark.as_ref().map(|m| !devices.iter().any(|d| &d.id == m)).unwrap_or(true))
         .map(|s| {
-            // такие же сохранённые модели, сейчас не подключённые — кандидаты «это она же после сброса»
+            // такие же сохранённые модели, сейчас не подключённые - кандидаты «это она же после сброса»
             let cands: Vec<Value> = if s.mark.is_none() { devices.iter().filter(|d| d.seen.code == s.code && !seen.iter().any(|x| x.mark.as_deref() == Some(&d.id)))
                 .map(|d| json!({ "id": d.id, "name": d.name, "lastSeen": d.last_seen })).collect() } else { vec![] };
             json!({ "seen": s, "known": app.models.get(&s.code).is_some(), "model": app.models.get(&s.code).map(|m| m.full_name()), "candidates": cands })
         }).collect();
-    json!({ "devices": list, "unknown": other, "scanned": scanned })
+    // «Без читалки» - для книг и комиксов, пока ни одной читалки нет (и как запасной профиль)
+    let local = app.local_device();
+    let mut lj = device_json(&app, &local, None);
+    if let Some(o) = lj.as_object_mut() { o.insert("local".into(), json!(true)); o.insert("modelChosen".into(), json!(app.local_model().is_some())); }
+    json!({ "devices": list, "unknown": other, "scanned": scanned, "local": lj })
+}
+
+const LOCAL_KINDS: [&str; 3] = ["books", "comics", "manga"];
+fn walk_files(p: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+    if let Ok(rd) = std::fs::read_dir(p) { for e in rd.flatten() { let q = e.path(); if q.is_dir() { walk_files(&q, out) } else { out.push(q) } } }
+}
+/// Сколько готового подготовлено без читалки (папки Local\Books, Comics, Manga)
+#[tauri::command]
+pub fn local_ready(app: tauri::State<App>) -> Value {
+    let local = app.local_device();
+    let (mut n, mut bytes) = (0u64, 0u64);
+    for k in LOCAL_KINDS { let mut v = vec![]; walk_files(&app.pc_dir(&local, k), &mut v); n += v.len() as u64; bytes += v.iter().filter_map(|p| p.metadata().ok()).map(|m| m.len()).sum::<u64>(); }
+    json!({ "files": n, "bytes": bytes, "model": local.code, "modelChosen": app.local_model().is_some() })
+}
+/// Перенести готовое «без читалки» в папки читалки. Ничего не перезаписывается: файл, который у читалки уже есть, остаётся в Local.
+#[tauri::command]
+pub fn local_adopt(app: tauri::State<App>, id: String) -> Result<Value, String> {
+    let dev = app.device(&id)?;
+    let local = app.local_device();
+    let (mut moved, mut kept) = (0u64, 0u64);
+    for k in LOCAL_KINDS {
+        let (src, dst) = (app.pc_dir(&local, k), app.pc_dir(&dev, k));
+        if src == dst { continue }
+        let mut files = vec![]; walk_files(&src, &mut files);
+        for f in files {
+            let Ok(rel) = f.strip_prefix(&src) else { continue };
+            let to = dst.join(rel);
+            if to.exists() { kept += 1; continue }
+            if let Some(p) = to.parent() { std::fs::create_dir_all(p).map_err(|e| format!("{}: {e}", p.display()))?; }
+            // переименование; на другой диск - копия, потом удаление исходного
+            if std::fs::rename(&f, &to).is_err() { std::fs::copy(&f, &to).map_err(|e| format!("{}: {e}", f.display()))?; let _ = std::fs::remove_file(&f); }
+            moved += 1;
+        }
+    }
+    Ok(json!({ "moved": moved, "kept": kept }))
 }
 
 /// Правка читалки: название, папки, версия прошивки
@@ -162,8 +201,8 @@ pub fn device_update(app: tauri::State<App>, id: String, name: Option<String>, p
     store.save(&d).map_err(|e| e.to_string())
 }
 
-/// Ответ на вопрос «это прежняя читалка?»: id — прежняя (на неё снова пишется метка, папки и работа остаются),
-/// None — другая такая же: сохранить как новую.
+/// Ответ на вопрос «это прежняя читалка?»: id - прежняя (на неё снова пишется метка, папки и работа остаются),
+/// None - другая такая же: сохранить как новую.
 #[tauri::command]
 pub fn device_claim(app: tauri::State<App>, root: String, id: Option<String>) -> Result<String, String> {
     let st = &*app;
@@ -194,10 +233,10 @@ pub fn device_merge(app: tauri::State<App>, from: String, into: String) -> Resul
     if from == into { return Err("Это одна и та же читалка.".into()) }
     let st = &*app;
     let a = st.device(&from)?; let b = st.device(&into)?;
-    if a.seen.code != b.seen.code { return Err("Это разные модели — объединить нельзя.".into()) }
+    if a.seen.code != b.seen.code { return Err("Это разные модели - объединить нельзя.".into()) }
     if !st.jobs.active().is_empty() { return Err("Дождитесь окончания текущей операции.".into()) }
     let (moved, kept) = pb_core::files::merge_dirs(&st.root.join(&from), &st.root.join(&into)).map_err(|e| e.to_string())?;
-    // очередь загрузок и прочее по id — к прежней
+    // очередь загрузок и прочее по id - к прежней
     if let Some(mut q) = st.config.get("queue").as_object().cloned() {
         if let Some(Value::Array(x)) = q.remove(&from) {
             let mut all = q.get(&into).and_then(|v| v.as_array().cloned()).unwrap_or_default(); all.extend(x);
@@ -244,7 +283,7 @@ pub fn device_rename(app: tauri::State<App>, id: String, to: String) -> Result<V
     let (moved, kept) = pb_core::files::merge_dirs(&st.root.join(&id), &st.root.join(&to)).map_err(|e| e.to_string())?;
     let store = st.store();
     d.id = to.clone(); d.reader.id = to.clone();
-    // свои пути, указывавшие в старую папку, — в новую
+    // свои пути, указывавшие в старую папку, - в новую
     let old = st.root.join(&id).display().to_string(); let new = st.root.join(&to).display().to_string();
     for v in d.paths.pc.values_mut() { if v.starts_with(&old) { *v = v.replacen(&old, &new, 1) } }
     store.save(&d).map_err(|e| e.to_string())?;
@@ -276,7 +315,7 @@ pub fn device_diag_load(app: tauri::State<App>, id: String, path: String) -> Res
     if !t.contains("@@@ ") { return Err("Это не отчёт модуля диагностики InkMaiden.".into()) }
     let g = pb_core::diag::parse(&t);
     let mut d = app.device(&id)?;
-    // копия — в папку Diagnostics этой читалки, если файл не оттуда
+    // копия - в папку Diagnostics этой читалки, если файл не оттуда
     let dir = app.root.join(&id).join("Diagnostics");
     let src = std::path::PathBuf::from(&path);
     let file = if src.starts_with(&dir) { src } else {
@@ -312,8 +351,8 @@ pub fn devices_forget_all(app: tauri::State<App>) -> Result<(), String> {
 }
 
 /// Подробности с диска подключённой читалки: память по видам файлов, настройки, приложения, библиотека,
-/// диск со стороны Windows и отчёт модуля диагностики. Сохраняются в файл читалки — без подключения виден последний снимок.
-/// Прогресс — событие «details://progress» { stage, files }.
+/// диск со стороны Windows и отчёт модуля диагностики. Сохраняются в файл читалки - без подключения виден последний снимок.
+/// Прогресс - событие «details://progress» { stage, files }.
 #[tauri::command]
 pub async fn device_details(h: tauri::AppHandle, id: String) -> Result<Value, String> {
     let app = h.state::<App>();
@@ -330,9 +369,9 @@ pub async fn device_details(h: tauri::AppHandle, id: String) -> Result<Value, St
         v["library"] = pb_core::library::read(&root);
         stage("Спрашиваю Windows о диске", 0);
         v["disk"] = crate::usb::disk(&root);
-        // отчёт модуля: копия с датой в папку читалки на компьютере; убрать модуль с читалки — пунктом в «На читалку»
+        // отчёт модуля: копия с датой в папку читалки на компьютере; убрать модуль с читалки - пунктом в «На читалку»
         if let Some(l) = pb_core::diag::unfinished(&root) { v["diagUnfinished"] = json!(l); }
-        // заводской рабочий стол из отчёта — для «Рабочего стола» (точный список приложений)
+        // заводской рабочий стол из отчёта - для «Рабочего стола» (точный список приложений)
         let _ = pb_core::diag::collect_desktop(&root, &diag_dir.parent().unwrap_or(&diag_dir).join("Desktop").join("system"));
         match pb_core::diag::collect(&root, &diag_dir) {
             Ok(Some((file, d))) => {
@@ -354,7 +393,7 @@ pub async fn device_details(h: tauri::AppHandle, id: String) -> Result<Value, St
     let fw = v.get("diag").and_then(|g| g["items"].as_array()).and_then(|it| it.iter().find(|x| x["label"] == "Прошивка")).and_then(|x| x["value"].as_str()).map(String::from)
         .or_else(|| v.get("firmware").and_then(|f| f.as_str()).map(String::from));
     if let Some(f) = fw { d.firmware = Some(f) }
-    // нового отчёта нет — остаётся прежний; если и его нет в записи (например, запись создана заново), берётся
+    // нового отчёта нет - остаётся прежний; если и его нет в записи (например, запись создана заново), берётся
     // самый свежий файл из папки Diagnostics этой читалки
     if v.get("diag").map(|x| x.is_null()).unwrap_or(true) {
         if let Some(old) = d.details.as_ref().filter(|o| o.get("diag").map(|x| !x.is_null()).unwrap_or(false)) { for k in ["diag", "diagFile"] { if let Some(x) = old.get(k) { v[k] = x.clone() } } }
@@ -376,23 +415,23 @@ pub fn diag_install(app: tauri::State<App>, id: String) -> Result<(), String> {
 #[tauri::command]
 pub fn diag_remove(app: tauri::State<App>, id: String) -> Result<(), String> {
     let root = app.connected_root(&id).ok_or("Читалка не подключена.")?;
-    // отчёт, который ещё не забрали, сначала копируется на компьютер — чтобы не пропал вместе с модулем
+    // отчёт, который ещё не забрали, сначала копируется на компьютер - чтобы не пропал вместе с модулем
     pb_core::diag::collect(&root, &app.root.join(&id).join("Diagnostics")).map_err(|e| e.to_string())?;
     let _ = pb_core::diag::collect_desktop(&root, &app.root.join(&id).join("Desktop").join("system"));
     pb_core::diag::remove(&root).map(|_| ()).map_err(|e| e.to_string())
 }
 
-/// Безопасно извлечь читалку. Пока идёт загрузка или чтение диска — нельзя.
+/// Безопасно извлечь читалку. Пока идёт загрузка или чтение диска - нельзя.
 #[tauri::command]
 pub async fn device_eject(h: tauri::AppHandle, id: String) -> Result<(), String> {
     let app = h.state::<App>();
     let root = app.connected_root(&id).ok_or("Читалка не подключена.")?;
     let busy: Vec<String> = app.jobs.active().into_iter().filter(|j| ["queue", "details"].contains(&j.as_str())).collect();
-    if !busy.is_empty() { return Err(format!("Сейчас идёт {} — дождитесь окончания.", if busy.iter().any(|b| b == "queue") { "загрузка на читалку" } else { "чтение диска читалки" })) }
+    if !busy.is_empty() { return Err(format!("Сейчас идёт {} - дождитесь окончания.", if busy.iter().any(|b| b == "queue") { "загрузка на читалку" } else { "чтение диска читалки" })) }
     let r2 = root.clone();
     tauri::async_runtime::spawn_blocking(move || crate::usb::eject(&r2)).await.map_err(|e| e.to_string())??;
-    // после извлечения диск больше не трогаем (обращение подключило бы том снова) — читалка считается отключённой
-    // сразу считать читалку отключённой и сообщить окну — не ждать следующего просмотра дисков
+    // после извлечения диск больше не трогаем (обращение подключило бы том снова) - читалка считается отключённой
+    // сразу считать читалку отключённой и сообщить окну - не ждать следующего просмотра дисков
     {
         let app = h.state::<App>();
         let r = root.display().to_string();

@@ -55,7 +55,7 @@ fn epub_clean_and_cover() {
     assert!(kinds.contains(&("page", true)), "{kinds:?}");
     assert!(kinds.contains(&("para", true)), "{kinds:?}");
     assert!(kinds.iter().any(|k| k.0 == "links"), "{kinds:?}");
-    // «Магазин закрыт» — реплика героя, не реклама
+    // «Магазин закрыт» - реплика героя, не реклама
     assert!(!j.findings.iter().any(|f| f.preview.contains("Магазин закрыт")));
     let dir = std::env::temp_dir().join(format!("pbbooks-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -198,7 +198,7 @@ fn fb2_without_sections_and_zip() {
     assert!(edit::part(&z, Format::Fb2Zip, "s1").unwrap().html.contains("Глава 1"));
 }
 
-/// У книги не было обложки, добавили свою и сохранили — готовая книга определяется как книга С обложкой
+/// У книги не было обложки, добавили свою и сохранили - готовая книга определяется как книга С обложкой
 #[test]
 fn added_cover_is_detected() {
     // настоящий маленький JPEG (≈1 КБ), чтобы проверка «картинка не пустая» сработала как в жизни
@@ -234,10 +234,10 @@ fn resave_keeps_previous_in_backups() {
     let d1 = process(bk, &out, &job("Первое")).unwrap();
     assert!(!bak.exists(), "в первый раз копировать нечего");
     let v1 = std::fs::read(&d1.path).unwrap();
-    // то же самое ещё раз — файл не переписывается, копии нет
+    // то же самое ещё раз - файл не переписывается, копии нет
     process(bk, &out, &job("Первое")).unwrap();
     assert!(!bak.join(&d1.rel).exists());
-    // другое — прежняя версия в «Бэкапах», новая на месте
+    // другое - прежняя версия в «Бэкапах», новая на месте
     let d2 = process(bk, &out, &job("Второе")).unwrap();
     assert_eq!(std::fs::read(bak.join(&d2.rel)).unwrap(), v1);
     assert!(String::from_utf8(std::fs::read(&d2.path).unwrap()).unwrap().contains("Второе"));
@@ -252,7 +252,7 @@ fn walkdir(p: &std::path::Path) -> Vec<std::path::PathBuf> {
     v
 }
 
-/// своё имя готового файла: та же папка, имя — заданное; исходный файл не трогается; плохие имена не принимаются
+/// своё имя готового файла: та же папка, имя - заданное; исходный файл не трогается; плохие имена не принимаются
 #[test]
 fn out_name_renames_ready_file_only() {
     let dir = std::env::temp_dir().join(format!("pbname-{}", std::process::id()));
@@ -263,16 +263,16 @@ fn out_name_renames_ready_file_only() {
     let s = scan(&dir.join("in"), false);
     let bk = &s.books[0];
     let out = dir.join("out");
-    let job = Job { out_name: Some("Стругацкие — Трудно быть богом.fb2".into()), ..Default::default() };
+    let job = Job { out_name: Some("Стругацкие - Трудно быть богом.fb2".into()), ..Default::default() };
     let d = process(bk, &out, &job).unwrap();
-    assert_eq!(d.rel.replace('\\', "/"), "Фантастика/Стругацкие — Трудно быть богом.fb2");
-    assert!(out.join("Фантастика/Стругацкие — Трудно быть богом.fb2").is_file());
+    assert_eq!(d.rel.replace('\\', "/"), "Фантастика/Стругацкие - Трудно быть богом.fb2");
+    assert!(out.join("Фантастика/Стругацкие - Трудно быть богом.fb2").is_file());
     assert!(!out.join("Фантастика/Strugackiy_Trudno-byt-bogom.434934.fb2").exists());
     assert!(src.is_file(), "исходный файл на месте");
-    assert!(pb_books::scan::is_done_as(bk, &out, Some("Стругацкие — Трудно быть богом.fb2")));
+    assert!(pb_books::scan::is_done_as(bk, &out, Some("Стругацкие - Трудно быть богом.fb2")));
     assert!(!pb_books::scan::is_done(bk, &out));
     for bad in ["", "a/b.fb2", "..", "x:y.fb2", "имя.", " x.fb2"] { assert!(!pb_books::scan::safe_name(bad), "{bad}"); }
-    // плохое имя — файл ложится под исходным
+    // плохое имя - файл ложится под исходным
     let d2 = process(bk, &out, &Job { out_name: Some("a/b.fb2".into()), ..Default::default() }).unwrap();
     assert_eq!(d2.rel.replace('\\', "/"), "Фантастика/Strugackiy_Trudno-byt-bogom.434934.fb2");
     let _ = std::fs::remove_dir_all(&dir);

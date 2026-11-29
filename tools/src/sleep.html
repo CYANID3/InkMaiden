@@ -9,12 +9,12 @@
 <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,650&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
   :root{
-    --paper:#E6E6E0;      /* фон сцены — серый e-ink */
+    --paper:#E6E6E0;      /* фон сцены - серый e-ink */
     --panel:#F5F5F1;
     --ink:#1B1B1A;
     --muted:#66665F;
     --rule:#D2D2CA;
-    --olive:#808040;      /* цвет прозрачности из файла — акцент */
+    --olive:#808040;      /* цвет прозрачности из файла - акцент */
     --olive-deep:#55552A;
     --olive-wash:#E9E9D6;
     --graphite:#2D2D2B;
@@ -170,7 +170,7 @@
     <div class="field"><label for="outline">Белая обводка снаружи <output id="outlineV"></output></label><input id="outline" type="range" min="0" max="20" value="0"></div>
     <label class="check"><input id="fillInside" type="checkbox" checked>Заливать рисунок внутри белым</label>
     <label class="check"><input id="invert" type="checkbox">Светлые линии на тёмном фоне</label>
-    <p class="hint">Если часть рисунка осталась прозрачной (контур не замкнут), прибавьте «разрывы». Залилось лишнее — уберите во вкладке «Правка», не долилось — докрасьте там же белой кистью.</p>
+    <p class="hint">Если часть рисунка осталась прозрачной (контур не замкнут), прибавьте «разрывы». Залилось лишнее - уберите во вкладке «Правка», не долилось - докрасьте там же белой кистью.</p>
   </section>
 
   <section class="pane" id="pane-edit">
@@ -186,15 +186,15 @@
     </div>
     <div class="field"><label for="brush">Размер кисти <output id="brushV"></output></label><input id="brush" type="range" min="2" max="60" value="12"></div>
     <div class="row"><button class="btn sm" id="undo" disabled>Отменить</button><button class="btn sm" id="resetEdits">Сбросить правки</button></div>
-    <p class="hint">«Убрать» делает прозрачным кусок, по которому кликнули, например просвет внутри буквы Z. «Залить» закрашивает его белым. Ластик стирает всё под кистью, вместе с линиями. Белая кисть закрашивает белым — если заливка не попала в часть рисунка. Чёрная кисть дорисовывает контур; ею же можно закрыть разрыв в линии, и заливка внутри сразу пересчитается.</p>
+    <p class="hint">«Убрать» делает прозрачным кусок, по которому кликнули, например просвет внутри буквы Z. «Залить» закрашивает его белым. Ластик стирает всё под кистью, вместе с линиями. Белая кисть закрашивает белым - если заливка не попала в часть рисунка. Чёрная кисть дорисовывает контур; ею же можно закрыть разрыв в линии, и заливка внутри сразу пересчитается.</p>
     <h2>Ручная обводка</h2>
-    <p class="hint" style="margin-top:0">Для фото и рисунков без замкнутого контура. Возьмите «Обвести» и ведите мышкой вокруг нужной части, отпустите — обводка замкнётся. Внутри всё останется как есть, снаружи станет прозрачным. С <kbd>Shift</kbd> — добавить кусок, с <kbd>Alt</kbd> — вырезать.</p>
+    <p class="hint" style="margin-top:0">Для фото и рисунков без замкнутого контура. Возьмите «Обвести» и ведите мышкой вокруг нужной части, отпустите - обводка замкнётся. Внутри всё останется как есть, снаружи станет прозрачным. С <kbd>Shift</kbd> - добавить кусок, с <kbd>Alt</kbd> - вырезать.</p>
     <div class="field"><label for="lassoStroke">Чёрная линия по краю обводки <output id="lassoStrokeV"></output></label><input id="lassoStroke" type="range" min="0" max="24" value="0"></div>
     <button class="btn sm" id="lassoClear" disabled>Убрать обводку</button>
     <h2>Клавиши</h2>
     <div class="keys">
       <span><kbd>Ctrl</kbd>+<kbd>Z</kbd></span><span>отменить</span>
-      <span><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></span><span>сдвиг, с <kbd>Shift</kbd> — крупнее</span>
+      <span><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></span><span>сдвиг, с <kbd>Shift</kbd> - крупнее</span>
       <span>колесо</span><span>размер рисунка</span>
     </div>
   </section>
@@ -328,7 +328,7 @@ $("snapEdge").onchange=()=>{ fitToCorner(true); render(true); };
 $("flip").onclick=()=>{ if(S.bbox){ const r=relFromCurrent(); S.flip=!S.flip; placeFor(r); } else S.flip=!S.flip; $("flip").classList.toggle("on",S.flip); render(true); };
 $("undo").onclick=()=>{ if(!S.undo.length) return; const u=S.undo.pop(); S.ov=u.ov; S.lasso=u.lasso; $("undo").disabled=!S.undo.length; buildLassoEdge(); processImage(); $("lassoClear").disabled=!S.lasso; };
 $("resetEdits").onclick=()=>{ if(!S.ov) return; pushUndo(); S.ov.fill(0); S.lasso=null; buildLassoEdge(); processImage(); $("lassoClear").disabled=true; };
-$("lassoClear").onclick=()=>{ if(!S.lasso) return; pushUndo(); S.lasso=null; lassoChanged(); setStatus("Обводка убрана — снова работает автоматическое выделение"); };
+$("lassoClear").onclick=()=>{ if(!S.lasso) return; pushUndo(); S.lasso=null; lassoChanged(); setStatus("Обводка убрана - снова работает автоматическое выделение"); };
 $("lassoStroke").oninput=()=>{ syncVals(); if(S.lasso){ buildLassoEdge(); buildSprite(); render(true); } };
 function lassoChanged(){ $("lassoClear").disabled=!S.lasso; buildLassoEdge(); buildSprite(); render(true); }
 function buildLassoEdge(){
@@ -405,7 +405,7 @@ addEventListener("dragenter",e=>{ if([...e.dataTransfer.types].includes("Files")
 addEventListener("dragover",e=>e.preventDefault());
 addEventListener("dragleave",()=>{ if(--dragDepth<=0){ dragDepth=0; document.body.classList.remove("dragging"); } });
 addEventListener("drop",e=>{ e.preventDefault(); dragDepth=0; document.body.classList.remove("dragging");
-  const f=[...e.dataTransfer.files].find(f=>f.type.startsWith("image/")); if(f) loadFile(f); else setStatus("Это не картинка — нужен PNG, JPG, WebP или BMP","err"); });
+  const f=[...e.dataTransfer.files].find(f=>f.type.startsWith("image/")); if(f) loadFile(f); else setStatus("Это не картинка - нужен PNG, JPG, WebP или BMP","err"); });
 addEventListener("paste",e=>{ const it=[...e.clipboardData.items].find(i=>i.type.startsWith("image/")); if(it) loadFile(it.getAsFile()); });
 
 function loadFile(f){ loadURL(URL.createObjectURL(f), f.name); }
@@ -474,7 +474,7 @@ function processImage(){
   const free=new Uint8Array(N); for(let i=0;i<N;i++) free[i]=closed[i]?0:1;
   const seeds=[]; for(let x=0;x<w;x++){seeds.push(x, (h-1)*w+x);} for(let y=0;y<h;y++){seeds.push(y*w, y*w+w-1);}
   const out0=flood(free,w,h,seeds,new Uint8Array(N));
-  // возвращаем «снаружи» вплотную к линиям, но только в пределах утолщения — внутрь через разрыв не пускаем
+  // возвращаем «снаружи» вплотную к линиям, но только в пределах утолщения - внутрь через разрыв не пускаем
   const grow=dilate(out0,w,h,r+1), out=new Uint8Array(N);
   for(let i=0;i<N;i++) out[i] = !line[i] && (out0[i] || (grow[i] && closed[i])) ? 1:0;
   // белая обводка снаружи
@@ -642,7 +642,7 @@ const isBrush=t=>t==="brush"||t==="white"||t==="black";
 function toSrcF(p){ let sx=(p.x-S.place.x)/S.place.s, sy=(p.y-S.place.y)/S.place.s; if(S.flip) sx=S.w-sx; return {x:sx,y:sy}; }
 function finishLasso(mode){
   const pts=S.draft; S.draft=null;
-  if(!pts||pts.length<4){ render(true); setStatus("Обводка слишком короткая — ведите мышкой вокруг рисунка"); return; }
+  if(!pts||pts.length<4){ render(true); setStatus("Обводка слишком короткая - ведите мышкой вокруг рисунка"); return; }
   const {w,h}=S, c=document.createElement("canvas"); c.width=w; c.height=h;
   const x=c.getContext("2d"); x.fillStyle="#000"; x.beginPath(); x.moveTo(pts[0].x,pts[0].y); for(const q of pts) x.lineTo(q.x,q.y); x.closePath(); x.fill();
   const d=x.getImageData(0,0,w,h).data, m=new Uint8Array(w*h);
@@ -653,7 +653,7 @@ function finishLasso(mode){
   else if(mode==="sub"){ S.lasso=new Uint8Array(w*h).fill(1); for(let i=0;i<m.length;i++) S.lasso[i]&=m[i]^1; }
   else S.lasso=m;
   lassoChanged();
-  setStatus(mode==="add"?"Кусок добавлен к обводке":mode==="sub"?"Кусок вырезан из обводки":"Обводка готова: снаружи прозрачно. Shift — добавить, Alt — вырезать.","ok");
+  setStatus(mode==="add"?"Кусок добавлен к обводке":mode==="sub"?"Кусок вырезан из обводки":"Обводка готова: снаружи прозрачно. Shift - добавить, Alt - вырезать.","ok");
 }
 function pushUndo(){ S.undo.push({ov:S.ov.slice(), lasso:S.lasso&&S.lasso.slice()}); if(S.undo.length>40) S.undo.shift(); $("undo").disabled=false; }
 const onActive = e => e.target===activeCanvas();
@@ -710,7 +710,7 @@ function paint(s){
 }
 function regionEdit(s, mode){
   const {w,h}=S, i0=s.y*w+s.x;
-  if(S.line[i0] && S.ov[i0]!==1){ setStatus("Это линия — кликните по пустому месту рядом или возьмите ластик"); return; }
+  if(S.line[i0] && S.ov[i0]!==1){ setStatus("Это линия - кликните по пустому месту рядом или возьмите ластик"); return; }
   const sp=S.sprite.getContext("2d").getImageData(0,0,w,h).data;
   const opaque0 = sp[i0*4+3]>0;
   const pass=new Uint8Array(w*h);
@@ -756,13 +756,13 @@ const idb = (()=>{ let p; const open=()=>p||(p=new Promise((res,rej)=>{const r=i
 
 const fsOK = "showDirectoryPicker" in window;
 if(!fsOK){ $("write").disabled=true; $("pick").disabled=true; $("restore").disabled=true;
-  $("targetInfo").innerHTML="Этот браузер не умеет писать на диск напрямую — откройте файл в <b>Chrome</b> или <b>Edge</b>, либо используйте архив со скриптом ниже."; document.querySelector("details").open=true; }
+  $("targetInfo").innerHTML="Этот браузер не умеет писать на диск напрямую - откройте файл в <b>Chrome</b> или <b>Edge</b>, либо используйте архив со скриптом ниже."; document.querySelector("details").open=true; }
 
 async function resolveLine(dir){
   if(dir.name.toLowerCase()==="line") return dir;
   let sys;
   if(dir.name.toLowerCase()==="system") sys=dir;
-  else { try{ sys=await dir.getDirectoryHandle("system"); }catch(e){ throw new Error("В выбранной папке нет папки system — выберите диск читалки целиком (например F:\\) или папку system."); } }
+  else { try{ sys=await dir.getDirectoryHandle("system"); }catch(e){ throw new Error("В выбранной папке нет папки system - выберите диск читалки целиком (например F:\\) или папку system."); } }
   try{ await sys.getDirectoryHandle("config"); }catch(e){ throw new Error("Это не похоже на читалку PocketBook (нет system\\config)."); }
   const res=await sys.getDirectoryHandle("resources",{create:true});
   return res.getDirectoryHandle("Line",{create:true});
@@ -776,7 +776,7 @@ function askModel(where){
     const dlg=$("ask"), box=$("askBtns"); box.innerHTML="";
     $("askWhere").textContent = `Диск ${where}. Выбор запомнится: на читалке появится файл ${MARK}.`;
     const list=[...MY, ...Object.keys(MODELS).filter(k=>!MY.includes(k)&&MODELS[k][0])];
-    for(const k of list){ const b=document.createElement("button"); b.value=k; b.textContent=`${MODELS[k][2]} — ${MODELS[k][0]}×${MODELS[k][1]}`; b.className = MY.includes(k)?"btn primary":"btn"; box.append(b); }
+    for(const k of list){ const b=document.createElement("button"); b.value=k; b.textContent=`${MODELS[k][2]} - ${MODELS[k][0]}×${MODELS[k][1]}`; b.className = MY.includes(k)?"btn primary":"btn"; box.append(b); }
     dlg.onclose=()=>res(dlg.returnValue||null);
     dlg.returnValue=""; dlg.showModal();
   });
@@ -819,9 +819,9 @@ async function analyzeBmp(file, W, H){
   let key=0;
   if(bpp===24&&comp===0){ const row=Math.ceil(w*3/4)*4; for(let y=0;y<h;y++){ let o=off+y*row; for(let x=0;x<w;x++,o+=3) if(buf[o]===64&&buf[o+1]===128&&buf[o+2]===128) key++; } }
   const issues=[];
-  if(bpp!==24||comp!==0) issues.push(`${bpp} бит${comp?", со сжатием":""} — нужно 24 бит без сжатия`);
+  if(bpp!==24||comp!==0) issues.push(`${bpp} бит${comp?", со сжатием":""} - нужно 24 бит без сжатия`);
   if(W&&!(w===W&&h===H)) issues.push(`размер ${w}×${h}, а должен быть ${W}×${H}`);
-  if(bpp===24&&comp===0&&key===0) issues.push("нет прозрачного цвета #808040 — картинка закроет весь экран");
+  if(bpp===24&&comp===0&&key===0) issues.push("нет прозрачного цвета #808040 - картинка закроет весь экран");
   return {w,h,bpp,keyPct:w*h?key/(w*h)*100:0,issues};
 }
 async function checkReaders(interactive=true){
@@ -830,7 +830,7 @@ async function checkReaders(interactive=true){
   if(!rs.length){ log("Нет подключённых читалок (или браузер не дал доступ). Подключите и нажмите «Проверить» ещё раз.","warn"); return; }
   for(const r of rs){
     const m=await readMarker(r.line), [W,H]=m?MODELS[m]:[0,0];
-    log(`${P(lineLabel(r.d))}  —  ${m?`${MODELS[m][2]}, экран ${W}×${H}`:"модель не задана (будет спрошена при записи)"}`,"head");
+    log(`${P(lineLabel(r.d))}  -  ${m?`${MODELS[m][2]}, экран ${W}×${H}`:"модель не задана (будет спрошена при записи)"}`,"head");
     const list=[]; for await (const e of r.line.entries()) list.push(e);
     list.sort((a,b)=>a[0].localeCompare(b[0]));
     let main=false, land=false;
@@ -847,11 +847,11 @@ async function checkReaders(interactive=true){
         const a=await analyzeBmp(f, isL?H:W, isL?W:H);
         log(`  ${a.issues.length?"✗":"✓"} ${n.padEnd(39)} ${MB(f.size).padStart(7)}   ${a.w}×${a.h}, ${a.bpp} бит, прозрачно ${a.keyPct.toFixed(0)}%   ${when}`, a.issues.length?"err":"ok");
         for(const i of a.issues) log(`      ↳ ${esc(i)}`,"err");
-      } else if(low.startsWith("taskmgr_lock_background")) log(`  ✗ ${esc(n)}   лишний файл — читалка его не использует`,"warn");
+      } else if(low.startsWith("taskmgr_lock_background")) log(`  ✗ ${esc(n)}   лишний файл - читалка его не использует`,"warn");
       else log(`  · ${esc(n).padEnd(39)} ${MB(f.size).padStart(7)}`,"dim");
     }
-    if(!main) log("  ✗ нет taskmgr_lock_background.bmp — будет стандартная иконка","warn");
-    else if(!land) log("  ! нет landscape-версии — в горизонтальной ориентации может остаться стандартная","warn");
+    if(!main) log("  ✗ нет taskmgr_lock_background.bmp - будет стандартная иконка","warn");
+    else if(!land) log("  ! нет landscape-версии - в горизонтальной ориентации может остаться стандартная","warn");
     else log("  Всё на месте. Осталось перезагрузить читалку.","ok");
   }
 }
@@ -868,7 +868,7 @@ async function install(r, m, files){
     const f=await (await line.getFileHandle(n)).getFile(); await writeFile(oldDir,n,f); await line.removeEntry(n);
     log(`  ↪ прежний ${n} → ${P(base+"\\old\\"+stamp+"\\"+n)}`,"dim");
   }
-  if(!oldDir) log("  (прежних иконок не было — заменять нечего)","dim");
+  if(!oldDir) log("  (прежних иконок не было - заменять нечего)","dim");
   for(const [n,b] of files){ await writeFile(line,n,b);
     const d = n===NAME_L ? `${H}×${W}` : `${W}×${H}`;
     log(`  ✓ записан ${P(base+"\\"+n)}  ${MB(b.size)}, ${d}, размер проверен`,"ok"); }
@@ -907,7 +907,7 @@ $("write").onclick=async()=>{
     if(!done.length) throw new Error("Ничего не записано");
     await checkReaders(false);
     const miss=MY.filter(k=>!done.some(t=>t.startsWith(MODELS[k][2])));
-    setStatus(`✓ Записано: ${done.join(", ")}.`+(miss.length?` Не подключены: ${miss.map(k=>MODELS[k][2]).join(", ")} — подключите и нажмите ещё раз.`:"")+" Дальше: «Безопасное извлечение» и перезагрузка читалки.","ok");
+    setStatus(`✓ Записано: ${done.join(", ")}.`+(miss.length?` Не подключены: ${miss.map(k=>MODELS[k][2]).join(", ")} - подключите и нажмите ещё раз.`:"")+" Дальше: «Безопасное извлечение» и перезагрузка читалки.","ok");
     showReaders();
   }catch(e){ if(e.name==="AbortError") setStatus("Отменено"); else { setStatus(e.message||String(e),"err"); log("Ошибка: "+esc(e.message||e),"err"); } }
 };
@@ -935,7 +935,7 @@ foreach ($drive in $drives) {
   $mark = Join-Path $line '${MARK}'
   $m = if (Test-Path $mark) { (Get-Content $mark -Raw).Trim() } else { '' }
   if ($models -notcontains $m) {
-    Write-Host ""; Write-Host "Читалка $($drive.Root) — какая это модель?"
+    Write-Host ""; Write-Host "Читалка $($drive.Root) - какая это модель?"
     for ($i = 0; $i -lt $models.Count; $i++) { Write-Host "  $($i + 1). $($models[$i])" }
     $n = [int](Read-Host 'Номер'); $m = $models[$n - 1]
     Set-Content $mark $m -NoNewline -Encoding ascii

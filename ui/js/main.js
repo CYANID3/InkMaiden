@@ -3,10 +3,10 @@
 // Чтобы добавить раздел: создать js/modules/<имя>.js и вписать его в список ниже.
 //
 // Текущая читалка одна на все разделы. Подключённая выбирается сама; если не подключено ничего,
-// а сохранённые есть — при запуске окно выбора; если читалок нет совсем — экран «Подключите читалку».
+// а сохранённые есть - при запуске окно выбора; если читалок нет совсем - экран «Подключите читалку».
 // Сменить текущую можно только в «Настройках».
 import { call, on, onDrop } from './api.js';
-import { $, $$, h, icon, fill, toast, dialog, date, dateTime, span, live, maidy } from './ui.js';
+import { $, $$, h, icon, fill, toast, dialog, date, dateTime, span, live, maidy, plural, selectMenu } from './ui.js';
 import device from './modules/device.js';
 import books from './modules/books.js';
 import comics from './modules/comics.js';
@@ -19,8 +19,8 @@ import * as Q from './queue.js';
 import { welcome } from './welcome.js';
 const OFF_BY_DEFAULT = new Set(['openFolderAfterSave']);
 
-// «Моё устройство» открывается карточкой читалки над меню — отдельного пункта в меню нет
-// меню: разделы, где готовят данные, — группой; ниже отдельно «На читалку» — единственный, откуда пишется на читалку
+// «Моё устройство» открывается карточкой читалки над меню - отдельного пункта в меню нет
+// меню: разделы, где готовят данные, - группой; ниже отдельно «На читалку» - единственный, откуда пишется на читалку
 const MODULES = [device, books, comics, wallpapers, sleep, desktop, uploads];
 const NAV = MODULES.filter(m => m.id !== 'device' && m.id !== 'uploads');
 const FOOT = [settings];
@@ -32,13 +32,13 @@ const notify = () => ctx.subs.forEach(f => { try { f(ctx.dev); } catch (e) { con
 const ctx = {
   info: null, dev: { devices: [], unknown: [] }, subs: new Set(),
   get config() { return ctx.info.config; },
-  async refresh() { ctx.info = await call('app_info'); return ctx.info; },
+  async refresh() { ctx.info = await call('app_info'); sanitize(ctx.info.config); return ctx.info; },
   async refreshDevices() {
     const had = !!ctx.cur();
     ctx.dev = await call('devices_state');
     claimAsk();
     pickCurrent();
-    if (!had && ctx.cur() && current && current.id !== 'settings') { notify(); chip(); show(current.id); return ctx.dev; }
+    if (!had && ctx.cur() && current && current.id !== 'settings') { notify(); chip(); show(current.id); adoptAsk(); return ctx.dev; }
     notify();
     chip(); gate();
     return ctx.dev;
@@ -46,12 +46,14 @@ const ctx = {
   onDevices(f) { ctx.subs.add(f); return () => ctx.subs.delete(f); },
   /** текущая читалка (сохранённая) или null */
   cur() { return ctx.dev.devices.find(d => d.id === ctx.config.current) || null; },
-  device: id => ctx.dev.devices.find(d => d.id === id) || null,
+  device: id => ctx.dev.devices.find(d => d.id === id) || (ctx.dev.local && ctx.dev.local.id === id ? ctx.dev.local : null),
+  /** для «Книг» и «Комиксов»: текущая читалка, а пока ни одной нет - профиль «Без читалки» (папка Local рядом с программой) */
+  work() { return ctx.cur() || ctx.dev.local; },
   async setCurrent(id) { await ctx.set('current', id); notify(); chip(); gate(); if (current && current.id !== 'settings') show(current.id); },
   async set(key, value) { ctx.config[key] = value; await call('config_set', { key, value }); },
-  // по умолчанию всё включено, кроме перечисленного: папку после сохранения открывать не нужно — программа сама показывает «Готово для читалки»
+  // по умолчанию всё включено, кроме перечисленного: папку после сохранения открывать не нужно - программа сама показывает «Готово для читалки»
   behavior: key => { const v = (ctx.config.behavior || {})[key]; return OFF_BY_DEFAULT.has(key) ? v === true : v !== false; },
-  /** недавние папки: kind — «source», «books», «comics» … */
+  /** недавние папки: kind - «source», «books», «comics» … */
   history: kind => ((ctx.config.history || {})[kind] || []),
   async remember(kind, path) {
     if (!path) return;
@@ -79,7 +81,7 @@ function setTheme(t) {
 }
 
 /* ---------- читалка без метки, а такая модель уже сохранена: после сброса или форматирования метка пропадает.
-   Спросить, это прежняя (папки, готовое и очередь остаются её) или другая такая же — вместо «новой» PB…-2 */
+   Спросить, это прежняя (папки, готовое и очередь остаются её) или другая такая же - вместо «новой» PB…-2 */
 const claiming = new Set();
 async function claimAsk() {
   for (const u of ctx.dev.unknown || []) {
@@ -88,13 +90,14 @@ async function claimAsk() {
     const one = u.candidates.length === 1 ? u.candidates[0] : null;
     let pick = one ? one.id : u.candidates[0].id;
     const ans = await dialog(close => h('div', { class: 'dlg' }, h('h2', {}, `Подключена ${u.model || u.seen.label}`),
-      h('p', { style: { margin: 0 } }, one ? `Это ваша «${one.name}»? На ней нет метки InkMaiden — так бывает после сброса настроек или форматирования памяти. Если это она, всё готовое, папки и список «На читалку» останутся её — заново ничего обрабатывать не нужно.`
-        : 'На ней нет метки InkMaiden — так бывает после сброса настроек или форматирования. Если это одна из ваших, выберите её — папки, готовое и список «На читалку» останутся её.'),
-      one ? null : h('select', { class: 'input', onchange: e => { pick = e.target.value; } }, u.candidates.map(c => h('option', { value: c.id }, `${c.name} (${c.id})`))),
+      h('p', { style: { margin: 0 } }, one ? `Это ваша «${one.name}»? На ней нет метки InkMaiden - так бывает после сброса настроек или форматирования памяти. Если это она, всё готовое, папки и список «На читалку» останутся её - заново ничего обрабатывать не нужно.`
+        : 'На ней нет метки InkMaiden - так бывает после сброса настроек или форматирования. Если это одна из ваших, выберите её - папки, готовое и список «На читалку» останутся её.'),
+      one ? null : (() => { const slot = h('div', { style: { marginTop: '12px' } }); const draw = () => fill(slot, selectMenu({ value: pick, label: 'Какая читалка', width: 380, cls: 'wide',
+        options: u.candidates.map(c => ({ value: c.id, label: c.name, hint: c.id })), onChange: v => { pick = v; draw(); } })); draw(); return slot; })(),
       h('div', { class: 'dlg-foot' },
         h('button', { class: 'btn', onclick: () => close('new') }, 'Нет, другая читалка'),
         h('button', { class: 'btn primary', onclick: () => close('same') }, one ? `Да, это «${one.name}»` : 'Да, это она'))));
-    if (!ans) { claiming.delete(u.seen.root); gate(); continue; } // закрыли окно — спросим снова (кнопка на экране и при подключении)
+    if (!ans) { claiming.delete(u.seen.root); gate(); continue; } // закрыли окно - спросим снова (кнопка на экране и при подключении)
     try {
       const id = await call('device_claim', { root: u.seen.root, id: ans === 'same' ? pick : null });
       await ctx.setCurrent(id); toast(ans === 'same' ? 'Узнал: прежние папки и готовое на месте' : 'Сохранена как новая читалка');
@@ -106,17 +109,17 @@ async function claimAsk() {
 /* ---------- выбор текущей читалки */
 let chooserOpen = false, asked = false;
 function pickCurrent() {
-  // сначала ответ на «это прежняя читалка?» — выбор текущей подождёт
+  // сначала ответ на «это прежняя читалка?» - выбор текущей подождёт
   if ((ctx.dev.unknown || []).some(u => u.candidates && u.candidates.length)) return;
   const devs = ctx.dev.devices, cur = ctx.cur();
   const connected = devs.filter(d => d.connected);
-  // текущая подключена или подключённых нет — ничего не меняем (несколько подключённых: остаётся прежняя)
+  // текущая подключена или подключённых нет - ничего не меняем (несколько подключённых: остаётся прежняя)
   if (cur && (cur.connected || !connected.length)) return;
   if (connected.length) {
     const next = connected[0];
     const was = cur;
     ctx.set('current', next.id).catch(() => {});
-    if (was && asked) toast(`Текущая читалка — ${next.name}`);
+    if (was && asked) toast(`Текущая читалка - ${next.name}`);
     return;
   }
   if (!devs.length) { if (ctx.config.current) ctx.set('current', null).catch(() => {}); return; }
@@ -129,7 +132,7 @@ async function chooser() {
   const devs = ctx.dev.devices;
   const id = await dialog(close => h('div', { class: 'dlg' },
     h('h2', {}, 'С какой читалкой работаем?'),
-    h('p', { class: 'hint', style: { margin: 0 } }, 'Сейчас ни одна не подключена. Выберите сохранённую — все разделы будут готовить файлы под неё. Сменить её можно в «Настройках».'),
+    h('p', { class: 'hint', style: { margin: 0 } }, 'Сейчас ни одна не подключена. Выберите сохранённую - все разделы будут готовить файлы под неё. Сменить её можно в «Настройках».'),
     h('div', { class: 'choices' }, devs.map(d => h('button', { onclick: () => close(d.id) },
       h('span', {}, d.photo ? h('img', { src: d.photo, alt: '' }) : h('span', { html: icon('readers') })),
       h('b', {}, d.name), d.id === ctx.config.current ? h('span', { class: 'chip' }, 'в прошлый раз') : h('span'),
@@ -146,37 +149,57 @@ function chip() {
   const el = $('#cur'); if (!el) return;
   const d = ctx.cur();
   if (!d) { fill(el, h('span', { class: 'plug', html: icon('plug') }), h('b', {}, 'Нет читалки'), h('small', {}, ctx.dev.scanned ? 'подключите по USB' : 'ищу…')); return; }
-  el.classList.toggle('off', !d.connected); // отключённая — заметно: пунктир, бледное фото
+  el.classList.toggle('off', !d.connected); // отключённая - заметно: пунктир, бледное фото
   fill(el, h('span', {}, d.photo ? h('img', { src: d.photo, alt: '' }) : h('span', { html: icon('readers') })),
     h('b', { title: d.name }, d.name),
-    // буква диска — только в подсказке: в карточке «на связи 7 мин»
+    // буква диска - только в подсказке: в карточке «на связи 7 мин»
     h('small', { title: d.connected ? `Подключена как диск ${d.connected.replace(/\\$/, '')}${d.since ? ' с ' + dateTime(d.since) : ''}` : d.lastOff ? `Отключена ${dateTime(d.lastOff)}` : '' }, h('i', { class: 'dot' + (d.connected ? ' on' : '') }),
       d.connected ? (d.since ? live(t => `на связи ${span(t)}`, d.since) : 'подключена')
         : h('em', {}, d.ejected ? 'извлечена' : d.lastOff || d.lastSeen ? `отключена ${short(d.lastOff || d.lastSeen)}` : 'не подключена')));
 }
 
+/* ---------- первое подключение: готовое «без читалки» - перенести к ней? (ничего не перезаписывается) */
+let adoptAsked = false;
+async function adoptAsk() {
+  const d = ctx.cur(); if (!d || adoptAsked) return; adoptAsked = true;
+  const r = await call('local_ready').catch(() => null);
+  if (!r || !r.files) return;
+  const same = r.modelChosen && r.model === d.code;
+  const go = await dialog(close => h('div', { class: 'dlg mz-adopt' }, h('div', { class: 'mz-head' }, maidy('cheer', 'mz-pop'), h('div', {},
+    h('h2', {}, `Нашла ${d.name}!`),
+    h('p', { style: { margin: 0 } }, `Без читалки я подготовила ${r.files} ${plural(r.files, 'файл', 'файла', 'файлов')}. Перенести их в её «Готовое»? Файлы, которые там уже есть, не заменятся.`),
+    same ? null : h('p', { class: 'hint', style: { margin: '8px 0 0' } }, 'Готовила под другую модель - обложки и сжатие лучше сделать заново: «Сохранить в папку».'))),
+    h('div', { class: 'dlg-foot' }, h('button', { class: 'btn', onclick: () => close(false) }, 'Оставить в «Без читалки»'),
+      h('button', { class: 'btn primary', onclick: () => close(true) }, 'Перенести'))));
+  if (!go) return;
+  try { const x = await call('local_adopt', { id: d.id }); toast(`Перенесено ${x.moved}${x.kept ? `, уже было у читалки: ${x.kept}` : ''}`); notify(); }
+  catch (e) { toast(String(e)); }
+}
+
 /* ---------- экран «Подключите читалку», если читалок нет совсем */
-// Мэйди с кабелем USB вместо рисунка; пока диски не просмотрены — выглядывает («Ищу читалку»)
+// Мэйди с кабелем USB вместо рисунка; пока диски не просмотрены - выглядывает («Ищу читалку»)
+// без читалки работают «Книги», «Комиксы» и «Настройки»; остальным нужна читалка
+const LOCAL_OK = new Set(['settings', 'books', 'comics']);
 function gate() {
   const main = $('#main'); let g = $('.gate', main.parentNode);
-  // «Подключите читалку» — только когда читалка не подключена и сохранённых нет; пока диски не просмотрены — «Ищу читалку»
-  const need = !ctx.dev.devices.length && !(current && current.id === 'settings');
+  // «Подключите читалку» - только когда читалка не подключена и сохранённых нет; пока диски не просмотрены - «Ищу читалку»
+  const need = !ctx.dev.devices.length && !(current && LOCAL_OK.has(current.id));
   if (!need) { if (g) g.remove(); return; }
   const unknown = ctx.dev.unknown[0];
   if (!ctx.dev.scanned) {
     if (!g) { g = h('div', { class: 'gate' }); main.parentNode.append(g); }
-    fill(g, h('div', { class: 'box' }, maidy('peek', 'mz-bob'), h('h2', {}, 'Ищу читалку…'), h('p', {}, 'Смотрю подключённые диски — это пара секунд.')));
+    fill(g, h('div', { class: 'box' }, maidy('peek', 'mz-bob'), h('h2', {}, 'Ищу читалку…'), h('p', {}, 'Смотрю подключённые диски - это пара секунд.')));
     return;
   }
   const text = unknown
-    ? (unknown.candidates && unknown.candidates.length ? `На ${unknown.seen.root} ${unknown.model || unknown.seen.label} без метки InkMaiden — возможно, ваша прежняя после сброса. Ответьте, она это или другая, — тогда можно работать.`
-      : unknown.known ? `Нашёл ${unknown.model || unknown.seen.label} на ${unknown.seen.root}. Сохранение выключено в «Настройках» — включите его, чтобы начать.`
+    ? (unknown.candidates && unknown.candidates.length ? `На ${unknown.seen.root} ${unknown.model || unknown.seen.label} без метки InkMaiden - возможно, ваша прежняя после сброса. Ответьте, она это или другая, - тогда можно работать.`
+      : unknown.known ? `Нашёл ${unknown.model || unknown.seen.label} на ${unknown.seen.root}. Сохранение выключено в «Настройках» - включите его, чтобы начать.`
       : `На ${unknown.seen.root} читалка ${unknown.seen.label}, но её модели нет в справочнике. Пока с ней работать нельзя.`)
     : 'Подключите PocketBook к компьютеру кабелем и выберите на читалке «Связь с ПК». Программа сама узнает модель, сохранит её и откроет все разделы.';
   if (!g) { g = h('div', { class: 'gate' }); main.parentNode.append(g); }
   fill(g, h('div', { class: 'box' }, maidy(unknown ? 'ask' : 'usb', 'mz-bob'), h('h2', {}, unknown ? 'Читалка подключена' : 'Подключите читалку'),
     unknown ? h('p', {}, text) : h('ol', { class: 'mz-steps' }, h('li', {}, h('i', {}, '1'), h('span', {}, 'Соедините PocketBook с компьютером кабелем USB.')),
-      h('li', {}, h('i', {}, '2'), h('span', {}, 'На читалке выберите «Связь с ПК».')), h('li', {}, h('i', {}, '3'), h('span', {}, 'Подождите пару секунд — я узнаю модель, запомню её и открою все разделы.'))),
+      h('li', {}, h('i', {}, '2'), h('span', {}, 'На читалке выберите «Связь с ПК».')), h('li', {}, h('i', {}, '3'), h('span', {}, 'Подождите пару секунд - я узнаю модель, запомню её и открою все разделы.'))),
     unknown && unknown.candidates && unknown.candidates.length ? h('button', { class: 'btn primary', onclick: () => claimAsk() }, 'Ответить')
       : h('button', { class: 'btn quiet', onclick: () => show('settings') }, 'Открыть настройки')));
 }
@@ -192,8 +215,13 @@ function show(id) {
   $$('.nav-item, #cur').forEach(b => b.removeAttribute('aria-current'));
   const navEl = m.id === 'device' ? $('#cur') : $(`.nav-item[data-id="${m.id}"]`); if (navEl) navEl.setAttribute('aria-current', 'page');
   const main = $('#main');
-  const cur = ctx.cur() ? ctx.cur().id : null;
-  if (pagesFor !== cur) { dropPages(); pagesFor = cur; }
+  const cur = ctx.work() ? ctx.work().id : null;
+  if (pagesFor !== cur) {
+    // первое подключение: «Книги» и «Комиксы» без читалки остаются как есть (найденные книги, правки) - дальше работают с ней
+    if (pagesFor === 'Local') { for (const [pid, el] of [...pages]) if (!LOCAL_OK.has(pid) || pid === 'settings') { const pm = ALL.find(x => x.id === pid); try { pm && pm.unmount && pm.unmount(); } catch (e) { console.error(e); } el.remove(); pages.delete(pid); } }
+    else dropPages();
+    pagesFor = cur;
+  }
   // уходим со страницы: запомнить прокрутку и спрятать
   if (current && pages.has(current.id)) { const el = pages.get(current.id); el.dataset.scroll = main.scrollTop; el.hidden = true; if (current.hide) current.hide(); }
   if (current && current.id === 'settings' && pages.has('settings')) { if (current.unmount) current.unmount(); pages.get('settings').remove(); pages.delete('settings'); }
@@ -201,7 +229,7 @@ function show(id) {
   current = m; gate();
   let el = pages.get(m.id);
   if (el) { el.hidden = false; main.scrollTop = +el.dataset.scroll || 0; if (m.show) m.show(); }
-  else if (m.id === 'settings' || ctx.cur()) {
+  else if (m.id === 'settings' || ctx.cur() || (LOCAL_OK.has(m.id) && ctx.work())) {
     el = h('div', { class: 'page-host' }); main.append(el); pages.set(m.id, el); main.scrollTop = 0;
     m.mount(el, ctx);
   }
@@ -209,6 +237,21 @@ function show(id) {
 }
 ctx.show = show;
 
+/** настройки, которые правили руками или записали не до конца: чужой тип у раздела - как будто его нет (файл не трогается,
+ * раздел перезапишется, только когда его поменяют в программе) */
+function sanitize(cfg) {
+  if (!cfg || typeof cfg !== 'object') return;
+  const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+  for (const k of ['books', 'comics', 'desktop', 'paths', 'history', 'behavior', 'local', 'queue']) if (k in cfg && !isObj(cfg[k])) delete cfg[k];
+  if ('uploadSpeed' in cfg && !(Number.isFinite(cfg.uploadSpeed) && cfg.uploadSpeed > 0)) delete cfg.uploadSpeed;
+  if (cfg.queue) for (const k of Object.keys(cfg.queue)) { if (!Array.isArray(cfg.queue[k])) delete cfg.queue[k]; else cfg.queue[k] = cfg.queue[k].filter(x => x && typeof x === 'object' && typeof x.kind === 'string' && (typeof x.src === 'string' || Q.ACTIONS.has(x.kind))); }
+  for (const k of ['current', 'theme']) if (k in cfg && cfg[k] != null && typeof cfg[k] !== 'string') delete cfg[k];
+  const arr = (o, k) => { if (o && k in o && !Array.isArray(o[k])) delete o[k]; };
+  arr(cfg.comics, 'extra'); arr(cfg.comics, 'myTemplates'); arr(cfg.paths, 'saved');
+  if (cfg.comics && 'root' in cfg.comics && typeof cfg.comics.root !== 'string') delete cfg.comics.root;
+  if (cfg.books && 'root' in cfg.books && typeof cfg.books.root !== 'string') delete cfg.books.root;
+  if (cfg.history) for (const k of Object.keys(cfg.history)) if (!Array.isArray(cfg.history[k])) delete cfg.history[k];
+}
 async function start() {
   await ctx.refresh();
   $('#ver').textContent = `Версия ${ctx.info.version}`;
@@ -216,33 +259,46 @@ async function start() {
     h('span', { html: icon(m.icon) }), h('b', {}, m.title, m.id === 'uploads' ? h('i', { class: 'badge', id: 'up-badge', hidden: true }) : null), m.hint ? h('small', {}, m.hint) : null);
   $('#nav').append(h('div', { class: 'nav-cap' }, 'Подготовка'), ...NAV.map(m => item(m)), h('div', { class: 'nav-cap' }, 'Запись'), item(uploads, 'nav-apply'));
   FOOT.forEach(m => $('#nav-foot').append(item(m)));
-  // карточка читалки ведёт на «Моё устройство»; её настройки — только в «Настройках»
+  // карточка читалки ведёт на «Моё устройство»; её настройки - только в «Настройках»
   $('#cur').addEventListener('click', () => show(ctx.cur() ? 'device' : 'settings'));
   let t = ctx.config.theme; if (!t) { try { t = localStorage.getItem('inkmaiden-theme'); } catch (e) {} }
   setTheme(t || 'light');
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (ctx.config.theme === 'auto') setTheme('auto'); });
   await ctx.refreshDevices();
-  // сколько ждёт переноса на текущую читалку — значок у «Загрузок»
+  // сколько ждёт переноса на текущую читалку - значок у «Загрузок»
   const badge = () => { const b = $('#up-badge'); if (!b) return; const n = ctx.cur() ? Q.list(ctx).length : 0; b.hidden = !n; b.textContent = n; };
   Q.onChange(badge); ctx.onDevices(badge); badge();
   onDrop(paths => current && current.drop && current.drop(paths), hot => current && current.hover && current.hover(hot));
   on('devices://changed', () => ctx.refreshDevices().catch(e => toast(String(e))));
-  // иконка сна, ждавшая подключения в прежних версиях, — пунктом в «На читалку» (сама больше ничего не ставится)
+  // иконка сна, ждавшая подключения в прежних версиях, - пунктом в «На читалку» (сама больше ничего не ставится)
   const unpend = async () => { const d = ctx.cur(); if (!d || !d.sleep || !d.sleep.pending) return;
     await Q.add(ctx, [{ src: `${d.dirs.sleep}\\${d.sleep.pending}`, dst: 'system/resources', kind: 'sleep', work: d.sleep.pending, label: `Иконка сна «${d.sleep.pending}»` }], { quiet: true });
     await call('sleep_unpend', { device: d.id }).catch(() => {}); d.sleep.pending = null; };
   ctx.onDevices(() => { unpend().catch(() => {}); }); unpend().catch(() => {});
   let page = MODULES[0].id; try { page = localStorage.getItem('inkmaiden-page') || page; } catch (e) {}
+  // первый запуск - под приветствием «Книги» (работают и без читалки); без читалки - тоже «Книги», а не экран подключения
+  if (ctx.info.firstRun || (!ctx.dev.devices.length && !LOCAL_OK.has(page))) page = 'books';
   show(page);
-  // первый запуск: ни одной папки ещё не выбрано — приветствие Мэйди
-  const cfg = ctx.config;
-  if (!cfg.welcomed && !(cfg.books || {}).root && !(cfg.comics || {}).root && !((cfg.comics || {}).ws)) ctx.welcome();
+  // первый запуск - рядом с программой не было Config.json (или он был повреждён): приветствие Мэйди
+  if (ctx.info.configBroken) toast(`Файл настроек был повреждён - начинаю с чистого листа. Старый сохранён: ${String(ctx.info.configBroken).split(/[\\/]/).pop()}`, 9000);
+  // (или первая настройка не была закончена: приветствие не пройдено, а папок ещё нет)
+  const cfg = ctx.config, unfinished = !cfg.welcomed && !(cfg.books || {}).root && !(cfg.comics || {}).root && !(cfg.comics || {}).ws;
+  if (ctx.info.firstRun || unfinished) ctx.welcome();
 }
-/** приветствие; «Выбрать папку…» — открыть раздел и сразу окно выбора папки */
-ctx.welcome = () => welcome(ctx, id => { show(id); const m = ALL.find(x => x.id === id); setTimeout(() => { if (m && m.pick) m.pick(); }, 400); });
+/** приветствие; выбранные папки - сразу в разделы (книги открываются, если папка выбрана) */
+ctx.welcome = () => welcome(ctx, async picked => {
+  for (const kind of ['comics', 'books']) {
+    const p = picked[kind]; if (!p) continue;
+    const m = ALL.find(x => x.id === kind);
+    if (pages.has(kind) && m.open) m.open(p);
+    else await ctx.set(kind, Object.assign({}, ctx.config[kind], { root: p })).catch(() => {});
+  }
+  const to = picked.books ? 'books' : picked.comics ? 'comics' : null;
+  if (to) show(to);
+});
 start().catch(e => { document.body.textContent = `Не удалось запустить InkMaiden: ${e}`; });
 
-// правая кнопка мыши: вместо меню браузера («Назад», «Обновить», «Печать») — меню «⋯» той строки, где щёлкнули.
+// правая кнопка мыши: вместо меню браузера («Назад», «Обновить», «Печать») - меню «⋯» той строки, где щёлкнули.
 // В полях ввода остаётся обычное меню (вырезать, копировать, вставить).
 addEventListener('contextmenu', e => {
   if (e.target.closest('input, textarea, [contenteditable]')) return;
@@ -251,5 +307,5 @@ addEventListener('contextmenu', e => {
   const b = row && row.querySelector('.hist > .btn[aria-haspopup]');
   if (b && b.getAttribute('aria-expanded') !== 'true') b.click();
 });
-// двойной щелчок по строке открывает её — без выделения слов
+// двойной щелчок по строке открывает её - без выделения слов
 addEventListener('mousedown', e => { if (e.detail > 1 && !e.target.closest('input, textarea, [contenteditable], .selectable')) e.preventDefault(); });

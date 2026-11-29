@@ -46,7 +46,7 @@ impl Edits {
     pub fn insert(&mut self, at: usize, s: impl Into<String>) { self.list.push((at, at, s.into())) }
     pub fn is_empty(&self) -> bool { self.list.is_empty() }
     pub fn apply(mut self, src: &str) -> String {
-        // по началу; при равном начале — сначала вставки, потом замены; потом — более широкие
+        // по началу; при равном начале - сначала вставки, потом замены; потом - более широкие
         self.list.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| (a.0 == a.1).cmp(&(b.0 == b.1)).reverse()).then_with(|| (b.1 - b.0).cmp(&(a.1 - a.0))));
         let mut out = String::with_capacity(src.len());
         let mut pos = 0;
