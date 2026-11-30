@@ -15,7 +15,7 @@ const spec = (label, value, extra) => h('div', { class: 'spec' }, h('small', {},
 const COLORS = { books: '#2F80ED', comics: '#E0367A', audio: '#12B5A0', images: '#F2A900', other: '#8E5CF7', system: '#4A4F57' };
 
 export default {
-  id: 'device', title: 'Моё устройство', hint: 'читалка и её память', icon: 'readers',
+  id: 'device', title: 'Читалка', hint: 'читалка и её память', icon: 'readers',
   mount(main, ctx) {
     C = ctx; root = h('div', { class: 'page' }); main.append(root);
     const d = ctx.cur(); D = d.details || null; forId = d.id;
@@ -56,7 +56,7 @@ function render() {
   const d = C.cur(); if (!d) return;
   const top = root.querySelector('.page-body') ? root.querySelector('.page-body').scrollTop : 0;
   fill(root,
-    h('header', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Моё устройство'),
+    h('header', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Читалка'),
       h('p', {}, 'Память, книги и настройки вашей читалки.'))),
     // заголовок и нижняя строка на месте - листается только содержимое
     h('div', { class: 'page-body' },
@@ -279,7 +279,7 @@ const diagRemove = () => Q.addAndGo(C, [diagItem('diag-remove')]);
 async function firmware(d) {
   const v = await dialog(close => h('form', { class: 'dlg', onsubmit: e => { e.preventDefault(); close(e.target.f.value) } },
     h('h2', {}, 'Версия прошивки'),
-    h('p', { class: 'hint', style: { margin: 0 } }, 'Читалка не пишет её ни в один файл, видимый по USB. Посмотрите на читалке: Настройки → О устройстве → Программное обеспечение - и впишите сюда, например U743K3.6.10.2433.'),
+    h('p', { class: 'hint', style: { margin: 0 } }, 'Читалка не пишет её ни в один файл, видимый по USB. Посмотрите на читалке: Настройки → Об устройстве → Программное обеспечение - и впишите сюда, например U743K3.6.10.2433.'),
     h('input', { class: 'input', name: 'f', value: d.firmware || '', placeholder: 'U743K3.6.10.2433', autofocus: true }),
     h('div', { class: 'dlg-foot' }, h('button', { class: 'btn', type: 'button', onclick: () => close(null) }, 'Отмена'), h('button', { class: 'btn primary' }, 'Сохранить'))));
   if (v == null) return;

@@ -124,7 +124,11 @@ pub fn same_content(a: &Path, b: &Path, size: u64) -> bool {
     use std::io::{Read, Seek, SeekFrom};
     const CH: u64 = 64 * 1024;
     let (Ok(mut fa), Ok(mut fb)) = (std::fs::File::open(a), std::fs::File::open(b)) else { return false };
-    let marks = if size <= 3 * CH { vec![0] } else { vec![0, size / 2 - CH / 2, size - CH] };
+    // книги - сравниваем целиком: правка внутри файла того же размера (новая обложка, исправленный текст)
+    // иначе могла бы остаться «уже есть». Тома комиксов и прочее - выборочно (читать гигабайты с читалки долго)
+    let book = a.extension().and_then(|e| e.to_str()).map(|e| matches!(e.to_ascii_lowercase().as_str(), "epub" | "fb2" | "fb3" | "zip" | "txt" | "rtf" | "mobi" | "azw3" | "doc" | "docx" | "html" | "htm")).unwrap_or(false);
+    let marks: Vec<u64> = if book && size <= 64 * 1024 * 1024 { (0..size.div_ceil(CH)).map(|i| i * CH).collect() }
+        else { vec![0, size / 2 - CH / 2, size - CH] };
     for at in marks {
         let n = CH.min(size - at) as usize;
         let (mut x, mut y) = (vec![0u8; n], vec![0u8; n]);
@@ -258,6 +262,10 @@ mod tests {
         assert_eq!(p[0].state, "changed");
         std::fs::write(d.join("rd/W/a.bmp"), vec![1u8; 300_000]).unwrap();
         assert_eq!(plan(&[(d.join("pc/a.bmp"), "W".into())], &d.join("rd"))[0].state, "same");
+        // тот же размер, другое содержимое в середине (новая обложка внутри книги) - не «уже есть»
+        let mut big = vec![7u8; 500 * 1024]; std::fs::write(d.join("pc/c.epub"), &big).unwrap(); big[250 * 1024 + 100] = 8;
+        std::fs::write(d.join("rd/W/c.epub"), &big).unwrap();
+        assert_eq!(plan(&[(d.join("pc/c.epub"), "W".into())], &d.join("rd"))[0].state, "changed");
         let m = plan(&[(d.join("pc/нет"), "W".into())], &d.join("rd"));
         assert_eq!((m[0].state.as_str(), m[0].dst.as_str()), ("missing", "W"));
         let _ = std::fs::remove_dir_all(&d);

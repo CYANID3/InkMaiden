@@ -96,14 +96,15 @@ pub async fn books_cover(h: AppHandle, index: usize, height: u32) -> Result<Valu
         let img = if img.height() > height { img.resize(u32::MAX, height, image::imageops::FilterType::Triangle) } else { img };
         let mut out = std::io::Cursor::new(vec![]);
         img.to_rgb8().write_to(&mut out, image::ImageFormat::Jpeg).map_err(|e| e.to_string())?;
-        Ok(json!(format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(out.into_inner()))))
+        Ok(json!(crate::img::url(out.into_inner(), "image/jpeg")))
     }).await.map_err(|e| e.to_string())?
 }
 
 /// Своя картинка-обложка книги (уже под экран читалки, JPEG в base64) - на компьютер, в папку читалки Covers.
 /// Возвращает путь: по нему выбор переживает «Обновить» и перезапуск.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn books_cover_keep(h: AppHandle, device: String, name: String, data: String) -> Result<String, String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let app = h.state::<App>();
     let clean: String = name.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').take(64).collect();
     let dev: String = device.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect();
@@ -129,7 +130,7 @@ pub async fn books_file_info(path: String) -> Result<Value, String> {
             let img = if img.height() > 600 { img.resize(u32::MAX, 600, image::imageops::FilterType::Triangle) } else { img };
             let mut out = std::io::Cursor::new(vec![]);
             img.to_rgb8().write_to(&mut out, image::ImageFormat::Jpeg).ok()?;
-            Some(format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(out.into_inner())))
+            Some(crate::img::url(out.into_inner(), "image/jpeg"))
         });
         Ok(json!({ "title": m.title, "author": m.author, "series": m.series, "number": m.number, "format": fmt.label(),
             "size": data.len(), "cover": cover, "parts": matches!(fmt, pb_books::meta::Format::Fb2 | pb_books::meta::Format::Fb2Zip | pb_books::meta::Format::Epub) }))

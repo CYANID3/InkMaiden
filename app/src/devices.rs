@@ -135,8 +135,9 @@ fn device_json(app: &App, d: &Device, connected: Option<&Seen>) -> Value {
 }
 
 /// Сохранённые читалки и что подключено сейчас
-#[tauri::command]
+#[tauri::command(async)]
 pub fn devices_state(app: tauri::State<App>) -> Value {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let (seen, scanned) = { let u = app.usb.lock().unwrap(); (u.seen.clone(), u.scanned) };
     let devices = app.store().list();
     let list: Vec<Value> = devices.iter().map(|d| device_json(&app, d, seen.iter().find(|s| s.mark.as_deref() == Some(&d.id)))).collect();
@@ -160,16 +161,18 @@ fn walk_files(p: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
     if let Ok(rd) = std::fs::read_dir(p) { for e in rd.flatten() { let q = e.path(); if q.is_dir() { walk_files(&q, out) } else { out.push(q) } } }
 }
 /// Сколько готового подготовлено без читалки (папки Local\Books, Comics, Manga)
-#[tauri::command]
+#[tauri::command(async)]
 pub fn local_ready(app: tauri::State<App>) -> Value {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let local = app.local_device();
     let (mut n, mut bytes) = (0u64, 0u64);
     for k in LOCAL_KINDS { let mut v = vec![]; walk_files(&app.pc_dir(&local, k), &mut v); n += v.len() as u64; bytes += v.iter().filter_map(|p| p.metadata().ok()).map(|m| m.len()).sum::<u64>(); }
     json!({ "files": n, "bytes": bytes, "model": local.code, "modelChosen": app.local_model().is_some() })
 }
 /// Перенести готовое «без читалки» в папки читалки. Ничего не перезаписывается: файл, который у читалки уже есть, остаётся в Local.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn local_adopt(app: tauri::State<App>, id: String) -> Result<Value, String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let dev = app.device(&id)?;
     let local = app.local_device();
     let (mut moved, mut kept) = (0u64, 0u64);
@@ -191,8 +194,9 @@ pub fn local_adopt(app: tauri::State<App>, id: String) -> Result<Value, String> 
 }
 
 /// Правка читалки: название, папки, версия прошивки
-#[tauri::command]
+#[tauri::command(async)]
 pub fn device_update(app: tauri::State<App>, id: String, name: Option<String>, paths: Option<DevicePaths>, firmware: Option<String>) -> Result<(), String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let store = app.store();
     let mut d = app.device(&id)?;
     if let Some(n) = name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty()) { d.name = n.clone(); d.reader.name = n }
@@ -203,8 +207,9 @@ pub fn device_update(app: tauri::State<App>, id: String, name: Option<String>, p
 
 /// Ответ на вопрос «это прежняя читалка?»: id - прежняя (на неё снова пишется метка, папки и работа остаются),
 /// None - другая такая же: сохранить как новую.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn device_claim(app: tauri::State<App>, root: String, id: Option<String>) -> Result<String, String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let st = &*app;
     let mut s = { let u = st.usb.lock().unwrap(); u.seen.iter().find(|x| x.root == root).cloned() }.ok_or("Читалка не подключена.")?;
     let id = match id {
@@ -228,8 +233,9 @@ fn adopt_new(app: &App, s: &mut Seen) -> Option<Device> {
 
 /// Объединить две записи одной читалки (например, PB743K3-2 после сброса → PB743K3): готовые файлы переносятся в папки
 /// прежней (совпадающие имена не трогаются и остаются на месте), метка на читалке переписывается, лишняя запись удаляется.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn device_merge(app: tauri::State<App>, from: String, into: String) -> Result<Value, String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     if from == into { return Err("Это одна и та же читалка.".into()) }
     let st = &*app;
     let a = st.device(&from)?; let b = st.device(&into)?;
@@ -269,13 +275,14 @@ fn count_files(p: &Path, depth: u32) -> u64 {
         Ok(t) if t.is_file() => 1, Ok(t) if t.is_dir() && depth < 8 => count_files(&e.path(), depth + 1), _ => 0 }).sum()).unwrap_or(0)
 }
 
-#[tauri::command]
-pub fn device_orphans(app: tauri::State<App>, id: String) -> Result<Vec<Value>, String> { Ok(orphans(&app, &app.device(&id)?)) }
+#[tauri::command(async)]
+pub fn device_orphans(app: tauri::State<App>, id: String) -> Result<Vec<Value>, String> { let _serial = crate::serial(); Ok(orphans(&app, &app.device(&id)?)) }
 
 /// Вернуть читалке прежнее имя (папку готового без записи): готовое из её нынешней папки переносится туда
 /// (одноимённые файлы не трогаются), запись переименовывается, метка на читалке переписывается.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn device_rename(app: tauri::State<App>, id: String, to: String) -> Result<Value, String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let st = &*app;
     let mut d = st.device(&id)?;
     if !orphans(st, &d).iter().any(|o| o["id"] == to) { return Err(format!("Папки {to} без записи читалки нет.")) }
@@ -309,8 +316,9 @@ fn latest_report(dir: &Path) -> Option<(std::path::PathBuf, Value)> {
 }
 
 /// Загрузить отчёт диагностики из файла (diag.txt с читалки или копия из папки Diagnostics) и показать его у этой читалки
-#[tauri::command]
+#[tauri::command(async)]
 pub fn device_diag_load(app: tauri::State<App>, id: String, path: String) -> Result<Value, String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let t = std::fs::read_to_string(&path).map_err(|e| format!("Не открылся файл: {e}"))?;
     if !t.contains("@@@ ") { return Err("Это не отчёт модуля диагностики InkMaiden.".into()) }
     let g = pb_core::diag::parse(&t);
@@ -333,8 +341,9 @@ pub fn device_diag_load(app: tauri::State<App>, id: String, path: String) -> Res
 }
 
 /// Забыть читалку: удаляется её файл в Readers (готовые файлы остаются). При подключении она сохранится снова.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn device_forget(app: tauri::State<App>, id: String) -> Result<(), String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     app.store().forget(&id).map_err(|e| e.to_string())?;
     rescan(&app);
     Ok(())
@@ -343,8 +352,9 @@ pub fn device_forget(app: tauri::State<App>, id: String) -> Result<(), String> {
 /// Пересмотреть подключённые диски на следующем шаге наблюдателя: подключённая читалка, которую забыли, сохранится снова
 pub fn rescan(app: &App) { app.usb.lock().unwrap().drives.clear() }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn devices_forget_all(app: tauri::State<App>) -> Result<(), String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     app.store().forget_all().map_err(|e| e.to_string())?;
     rescan(&app);
     Ok(())
@@ -405,15 +415,17 @@ pub async fn device_details(h: tauri::AppHandle, id: String) -> Result<Value, St
 }
 
 /// Поставить модуль диагностики на читалку: один файл applications/InkMaiden_Diag.app (shell-скрипт, только чтение системы)
-#[tauri::command]
+#[tauri::command(async)]
 pub fn diag_install(app: tauri::State<App>, id: String) -> Result<(), String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let root = app.connected_root(&id).ok_or("Читалка не подключена.")?;
     pb_core::files::write_checked(&root.join(pb_core::diag::APP), pb_core::diag::SCRIPT.as_bytes())
 }
 
 /// Удалить модуль диагностики с читалки: его файл и папку system/inkmaiden (отчёт уже на компьютере)
-#[tauri::command]
+#[tauri::command(async)]
 pub fn diag_remove(app: tauri::State<App>, id: String) -> Result<(), String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let root = app.connected_root(&id).ok_or("Читалка не подключена.")?;
     // отчёт, который ещё не забрали, сначала копируется на компьютер - чтобы не пропал вместе с модулем
     pb_core::diag::collect(&root, &app.root.join(&id).join("Diagnostics")).map_err(|e| e.to_string())?;

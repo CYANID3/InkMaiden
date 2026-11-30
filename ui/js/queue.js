@@ -32,10 +32,12 @@ export async function add(ctx, items, { quiet = false } = {}) {
   const diag = new Set(items.filter(x => x.kind === 'diag' || x.kind === 'diag-remove').length ? ['diag', 'diag-remove'] : []);
   // рабочий стол: последние изменения или возврат заменяют прежние (в плане - все правки сразу)
   const desk = new Set(items.filter(x => x.kind === 'desktop' || x.kind === 'desktop-restore').length ? ['desktop', 'desktop-restore'] : []);
-  const kept = cur.filter(x => !one.has(x.kind) && !diag.has(x.kind) && !desk.has(x.kind));
+  // тот же файл уже ждёт, а теперь его просят перезаписать нарочно - пометить имеющийся пункт
+  const forced = new Set(items.filter(x => x.force).map(key));
+  const kept = cur.filter(x => !one.has(x.kind) && !diag.has(x.kind) && !desk.has(x.kind)).map(x => forced.has(key(x)) && !x.force ? { ...x, force: true } : x);
   const have = new Set(kept.map(key));
   const fresh = items.filter(x => (x.src || ACTIONS.has(x.kind)) && !have.has(key(x))).map(x => ({ ...x, id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, added: Date.now() / 1000 | 0 }));
-  const changed = fresh.length || kept.length !== cur.length;
+  const changed = fresh.length || kept.length !== cur.length || kept.some((x, i) => x !== cur[i]);
   if (changed) await save(ctx, d.id, [...kept, ...fresh]);
   if (!quiet) toast(fresh.length ? `Добавлено в «На читалку»: ${fresh.length}` : 'Это уже есть в «На читалку»');
   return fresh.length;

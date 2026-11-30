@@ -61,8 +61,9 @@ pub async fn list_images(dir: String) -> Result<Vec<Value>, String> {
 }
 
 /// Скопировать файлы в папку (выбранные обои → своя папка). Имена не перезаписываются: «имя (2).bmp». Возвращает, сколько скопировано.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn copy_files(files: Vec<String>, dir: String) -> Result<usize, String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let d = PathBuf::from(&dir);
     std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
     let mut n = 0;
@@ -78,8 +79,9 @@ pub fn copy_files(files: Vec<String>, dir: String) -> Result<usize, String> {
 }
 
 /// Есть ли в папке готового хоть один файл (для «На читалку»: добавлять нечего, пока ничего не сохранено)
-#[tauri::command]
+#[tauri::command(async)]
 pub fn dir_has_files(path: String) -> bool {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     fn any(p: &std::path::Path, depth: u32) -> bool {
         let Ok(rd) = std::fs::read_dir(p) else { return false };
         for e in rd.flatten() {
@@ -134,8 +136,13 @@ pub async fn ready_list(dir: String, exts: Vec<String>, reader: Option<String>) 
 }
 
 /// Убрать файлы из папки готового - в корзину Windows (их можно вернуть оттуда). Только обычные файлы.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn ready_remove(paths: Vec<String>) -> Result<usize, String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
+    remove_ready(paths)
+}
+/// то же без очереди команд - для вызова из других команд (иначе они ждали бы сами себя)
+pub fn remove_ready(paths: Vec<String>) -> Result<usize, String> {
     let files: Vec<PathBuf> = paths.iter().map(PathBuf::from).filter(|p| p.is_file()).collect();
     if files.is_empty() { return Ok(0) }
     #[cfg(windows)] {
@@ -156,8 +163,9 @@ pub fn ready_remove(paths: Vec<String>) -> Result<usize, String> {
     Ok(files.len())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn read_image(path: String) -> Result<Value, String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let p = PathBuf::from(&path);
     let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
     let mime = match ext.as_str() { "jpg" | "jpeg" => "image/jpeg", "png" => "image/png", "webp" => "image/webp", "bmp" => "image/bmp", "gif" => "image/gif", _ => return Err("Это не картинка - нужен JPG, PNG, WebP, BMP или GIF.".into()) };
@@ -180,9 +188,10 @@ fn work_dir(app: &App, device: &str, kind: &str) -> Result<PathBuf, String> {
 fn meta_dir(dir: &Path, kind: &str, name: &str) -> PathBuf { if kind == "sleep" { dir.join(name) } else { dir.join(format!("{name}.inkmaiden")) } }
 
 /// Сохранить работу в каталог. files - готовые файлы (BMP …), project/source/thumb - чтобы потом открыть и править дальше.
-#[tauri::command]
+#[tauri::command(async)]
 #[allow(clippy::too_many_arguments)]
 pub fn works_save(app: tauri::State<App>, device: String, kind: String, name: String, files: Vec<NamedFile>, project: Value, source: Option<String>, thumb: Option<String>) -> Result<Value, String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let dir = work_dir(&app, &device, &kind)?;
     let name = clean_name(&name);
     if name.is_empty() { return Err("Укажите название работы.".into()) }
@@ -200,8 +209,9 @@ pub fn works_save(app: tauri::State<App>, device: String, kind: String, name: St
 }
 
 /// Работы в каталоге, новые сверху
-#[tauri::command]
+#[tauri::command(async)]
 pub fn works_list(app: tauri::State<App>, device: String, kind: String) -> Result<Vec<Value>, String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let dir = work_dir(&app, &device, &kind)?;
     let Ok(rd) = std::fs::read_dir(&dir) else { return Ok(vec![]) };
     let mut out: Vec<(i64, Value)> = rd.flatten().filter(|e| e.path().is_dir()).filter_map(|e| {
@@ -216,16 +226,18 @@ pub fn works_list(app: tauri::State<App>, device: String, kind: String) -> Resul
 }
 
 /// Открыть работу: настройки редактора и исходная картинка
-#[tauri::command]
+#[tauri::command(async)]
 pub fn works_load(app: tauri::State<App>, device: String, kind: String, name: String) -> Result<Value, String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let md = meta_dir(&work_dir(&app, &device, &kind)?, &kind, &clean_name(&name));
     let v: Value = serde_json::from_str(&std::fs::read_to_string(md.join("project.json")).map_err(|_| "У этой работы нет сохранённого проекта.")?).map_err(|e| e.to_string())?;
     let src = std::fs::read(md.join("source.png")).map_err(|_| "Исходная картинка работы потерялась.")?;
     Ok(json!({ "state": v["state"], "source": enc(&src), "name": v["name"] }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn works_delete(app: tauri::State<App>, device: String, kind: String, name: String) -> Result<(), String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let dir = work_dir(&app, &device, &kind)?;
     let name = clean_name(&name);
     let md = meta_dir(&dir, &kind, &name);
@@ -269,8 +281,9 @@ fn work_files(app: &App, device: &str, name: &str) -> Result<Vec<(String, Vec<u8
 }
 
 /// Поставить иконку сна из каталога - только из «На читалку» и только на подключённую читалку
-#[tauri::command]
+#[tauri::command(async)]
 pub fn sleep_install(app: tauri::State<App>, device: String, name: String) -> Result<Value, String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let store = app.store();
     let mut d = app.device(&device)?;
     work_files(&app, &device, &name)?; // работа существует и читается
@@ -299,8 +312,9 @@ fn sleep_dir_check(root: &Path, td: &Path) -> (String, Vec<String>) {
 }
 
 /// Проверка пути иконки сна для показа в разделе: куда пишется, есть ли там файлы, что исправится при записи
-#[tauri::command]
+#[tauri::command(async)]
 pub fn sleep_path(app: tauri::State<App>, device: String) -> Result<Value, String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let Some(root) = app.connected_root(&device) else { return Ok(json!({ "connected": false })) };
     let td = theme_dir(&app, &device)?;
     let (real, fix) = sleep_dir_check(&root, &td);
@@ -310,8 +324,9 @@ pub fn sleep_path(app: tauri::State<App>, device: String) -> Result<Value, Strin
 }
 
 /// Что запишется на читалку при установке иконки сна (для проверки в «На читалку»): файл, путь от корня читалки, размер, состояние
-#[tauri::command]
+#[tauri::command(async)]
 pub fn sleep_plan(app: tauri::State<App>, device: String, name: String) -> Result<Vec<Value>, String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let root = app.connected_root(&device).ok_or("Читалка не подключена.")?;
     let td = theme_dir(&app, &device)?;
     let md = meta_dir(&work_dir(&app, &device, "sleep")?, "sleep", &clean_name(&name));
@@ -351,8 +366,9 @@ pub fn install_pending(app: &App, device: &str) -> Result<Vec<String>, String> {
 }
 
 /// Резервные копии иконки (на компьютере), новые сверху; копии, ещё лежащие на читалке, сначала переносятся сюда
-#[tauri::command]
+#[tauri::command(async)]
 pub fn sleep_backups(app: tauri::State<App>, device: String) -> Result<Vec<Value>, String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let dir = backup_dir(&app, &device);
     let Ok(rd) = std::fs::read_dir(&dir) else { return Ok(vec![]) };
     let mut v: Vec<Value> = rd.flatten().filter(|e| e.path().is_dir()).map(|e| {
@@ -376,8 +392,9 @@ fn backup_thumb(dir: &Path) -> Option<String> {
 
 /// Вернуть иконку из резервной копии (stamp) или стандартную от PocketBook (stamp = "default": наши файлы убираются).
 /// Текущая иконка перед этим сама уходит в резерв.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn sleep_restore(app: tauri::State<App>, device: String, stamp: String) -> Result<Vec<String>, String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let dir = theme_dir(&app, &device)?;
     let bk = backup_dir(&app, &device);
     let store = app.store();
@@ -422,6 +439,23 @@ pub fn sleep_restore(app: tauri::State<App>, device: String, stamp: String) -> R
 
 #[derive(Deserialize)]
 pub struct QItem { src: PathBuf, dst: String }
+
+/// Сколько весит то, что ждёт в «На читалку» (только на компьютере, читалку не трогает): по пункту - байты и файлы.
+/// Для сводки над списком; папки считаются целиком, системные и скрытые файлы - тоже (их скопирует запись).
+#[tauri::command]
+pub async fn queue_sizes(srcs: Vec<String>) -> Result<Vec<Value>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        fn walk(p: &Path, acc: &mut (u64, u64)) {
+            match std::fs::metadata(p) {
+                Ok(m) if m.is_file() => { acc.0 += m.len(); acc.1 += 1; }
+                Ok(m) if m.is_dir() => { if let Ok(rd) = std::fs::read_dir(p) { for e in rd.flatten() { walk(&e.path(), acc) } } }
+                _ => {}
+            }
+        }
+        srcs.iter().map(|s| { let mut acc = (0, 0); let p = PathBuf::from(s); let ok = p.exists(); walk(&p, &mut acc);
+            json!({ "bytes": acc.0, "files": acc.1, "missing": !ok }) }).collect()
+    }).await.map_err(|e| e.to_string())
+}
 
 /// Проверить список загрузок: каждый файл, папка на читалке, что там уже есть, сколько места нужно и свободно
 #[tauri::command]

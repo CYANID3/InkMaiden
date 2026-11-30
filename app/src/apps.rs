@@ -49,8 +49,9 @@ fn desk_title(t: &str) -> Option<String> {
 }
 
 /// Приложения для читалки: общие (Apps) + только для неё (Apps\PB<код>). Обе папки создаются, чтобы их было видно.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn apps_list(app: tauri::State<App>, code: Option<String>, dir: Option<String>) -> Result<Value, String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     // своя папка приложений этой читалки (из «Путей») - вместо Apps и Apps\PB<код>
     if let Some(own) = dir.filter(|x| !x.trim().is_empty()).map(PathBuf::from) {
         std::fs::create_dir_all(&own).map_err(|e| format!("{}: {e}", own.display()))?;
@@ -72,8 +73,9 @@ pub fn apps_list(app: tauri::State<App>, code: Option<String>, dir: Option<Strin
 
 /// Добавить в папку: файлы *.app, картинки-значки и zip-комплекты
 /// (из zip берутся *.app, значки icons/<имя>.bmp и описания desk/<имя>.desk). Возвращает имена добавленных приложений.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn apps_import(app: tauri::State<App>, paths: Vec<String>, code: Option<String>, dir: Option<String>) -> Result<Vec<String>, String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     // dir - своя папка из «Путей»; code - только для этой читалки (Apps\\PB<код>); без них - для всех
     let d = match (dir.filter(|x| !x.trim().is_empty()), &code) {
         (Some(x), _) => PathBuf::from(x),
@@ -152,8 +154,9 @@ fn from_zip(p: &Path, d: &Path) -> Result<Vec<String>, String> {
 }
 
 /// Убрать приложение из папки (в корзину) - вместе с его значком и описанием. Только внутри Apps.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn apps_forget(app: tauri::State<App>, path: String, dir: Option<String>) -> Result<usize, String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let p = PathBuf::from(&path);
     let base = self::dir(&app);
     let own = dir.filter(|x| !x.trim().is_empty()).map(PathBuf::from);
@@ -163,7 +166,7 @@ pub fn apps_forget(app: tauri::State<App>, path: String, dir: Option<String>) ->
     let s = stem(&f).to_string();
     let mut paths = vec![p.to_string_lossy().to_string()];
     for x in ["png", "jpg", "jpeg", "bmp", "webp", "desk"] { let q = d.join(format!("{s}.{x}")); if q.is_file() { paths.push(q.to_string_lossy().to_string()) } }
-    crate::files::ready_remove(paths)
+    crate::files::remove_ready(paths)
 }
 
 #[cfg(test)]

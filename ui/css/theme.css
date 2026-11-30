@@ -554,3 +554,67 @@ p.up-empty-off .dot { flex: none; transform: translateY(-1px); }
 .tool-head > div:first-child { display: none; }
 .tool-head .sleep-path { font-family: inherit; margin-right: 0; }
 .tool-head .sleep-state { margin-left: auto; }
+
+/* 0.19.18 — верхнее меню: значок ровно по центру строки с надписью, больше воздуха между значком, надписью и пунктами */
+.top nav#nav { gap: 6px; }
+.top .nav-item { gap: 10px; min-height: 38px; padding: 0 18px 0 15px; line-height: 1; }
+.top .nav-item > span:first-child { display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex: 0 0 18px; }
+.top .nav-item svg { display: block; transform: translateY(1px); } /* на глаз: у строчных букв центр ниже середины строки */
+.top .nav-item b { display: inline-flex; align-items: center; line-height: 1; padding-top: 1px; }
+/* та же высота и то же положение надписи у карточки читалки, что у пунктов меню */
+.top .cur { height: 38px; gap: 10px; padding: 0 16px 0 7px; line-height: 1; }
+.top .cur b { display: inline-flex; align-items: center; line-height: 1; padding-top: 1px; }
+.top .cur small { display: inline-flex; align-items: center; line-height: 1; padding-top: 1px; }
+@media (max-width: 1180px) { .top .nav-item { padding: 0 12px; } }
+/* карточка читалки свободнее: фото не у самого края, точка не у правого края, до кнопки настроек — промежуток */
+.top .cur { padding: 0 18px 0 10px; gap: 12px; }
+.top .cur > :first-child { width: 22px; height: 28px; }
+.top .cur > :first-child img { border-radius: 3px; }
+.top .cur small { margin-left: 2px; }
+.top-right { gap: 10px; padding-left: 14px; }
+.top-right .nav-item { width: 38px; }
+/* карточка читалки: фото не прижато к краю, между фото, названием и точкой - ровные промежутки */
+.top .cur { gap: 11px; padding: 0 16px 0 11px; }
+.top .cur > :first-child { width: 22px; height: 28px; flex: 0 0 22px; }
+.top .cur > :first-child img { max-width: 22px; max-height: 28px; border-radius: 3px; display: block; }
+.top .cur small { margin-left: 2px; }
+/* 0.19.20 - длинные списки порциями: невидимая метка в конце, при подходе к ней дорисовывается следующая порция */
+.more-rows { height: 1px; }
+
+/* 0.19.21 - «На читалку»: сводка над списком (что ждёт, объём, место, время, что дальше) */
+.up-sum { display: grid; gap: 14px; padding: 18px 22px; }
+.up-sum .sum-kinds { display: flex; flex-wrap: wrap; gap: 10px; }
+.up-sum .sum-k { display: flex; align-items: center; gap: 10px; padding: 9px 14px 9px 11px; border-radius: 12px; background: var(--paper); border: 1px solid var(--line); min-width: 150px; }
+.up-sum .sum-k > span { display: flex; width: 20px; height: 20px; color: var(--olive-strong); }
+.up-sum .sum-k > span svg { width: 20px; height: 20px; }
+.up-sum .sum-k b { display: block; font-weight: 600; font-size: 14px; }
+.up-sum .sum-k small { color: var(--muted); font-size: 12.5px; }
+.up-sum .sum-facts { display: flex; flex-wrap: wrap; gap: 8px 34px; }
+.up-sum .sum-facts b { display: block; font-size: 22px; font-weight: 600; line-height: 1.2; }
+.up-sum .sum-facts small { color: var(--muted); font-size: 12.5px; }
+.up-sum .sum-facts .bad b, .up-sum .sum-facts .bad small { color: var(--err); }
+.up-sum .sum-bar { height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 9%, transparent); overflow: hidden; }
+.up-sum .sum-bar i { display: block; height: 100%; border-radius: 99px; background: var(--olive); }
+.up-sum .sum-bar.bad i { background: var(--err); width: 100% !important; }
+.up-sum .sum-next { margin: 0; }
+.up-item.forced .chip { margin-right: 6px; }
+.up-item .up-end { display: flex; align-items: center; gap: 8px; justify-self: end; }
+
+/* 1.19.21 - обновление: кнопка в верхней панели, окно «Доступна версия», блок в «Настройках» */
+.top .upd { display: inline-flex; align-items: center; gap: 9px; height: 38px; padding: 0 16px 0 13px; margin-right: 8px; border-radius: 99px; border: 0;
+  background: var(--top-pill); color: var(--top-pill-fg); font: 500 13.5px/1 Onest, sans-serif; cursor: pointer; }
+.top .upd > span { display: flex; width: 18px; height: 18px; } .top .upd svg { width: 18px; height: 18px; }
+.top .upd b { font-weight: 600; padding-top: 1px; white-space: nowrap; }
+.top .upd { white-space: nowrap; flex: 0 0 auto; }
+.top .upd:hover { filter: brightness(1.06); }
+.upd-dlg { width: min(560px, 92vw); }
+.upd-dlg .upd-body { display: grid; gap: 12px; }
+.upd-dlg .upd-body p { margin: 0; }
+.upd-notes { display: grid; gap: 6px; padding: 12px 14px; border-radius: 12px; background: var(--paper); border: 1px solid var(--line); }
+.upd-notes > div { white-space: pre-line; max-height: 240px; overflow: auto; font-size: 13.5px; line-height: 1.5; }
+.upd-bar { height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 9%, transparent); overflow: hidden; }
+.upd-bar i { display: block; height: 100%; width: 0; border-radius: 99px; background: var(--olive); transition: width .15s; }
+.upd-err { color: var(--err); }
+.upd-dlg .dlg-foot { display: flex; align-items: center; gap: 8px; }
+.upd-dlg .dlg-foot .grow { flex: 1; }
+.upd-row { display: flex; align-items: center; gap: 24px; justify-content: space-between; margin-bottom: 6px; }

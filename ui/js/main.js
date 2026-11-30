@@ -17,6 +17,7 @@ import settings from './modules/settings.js';
 import uploads from './modules/uploads.js';
 import * as Q from './queue.js';
 import { welcome } from './welcome.js';
+import * as UPD from './update.js';
 const OFF_BY_DEFAULT = new Set(['openFolderAfterSave']);
 
 // «Моё устройство» открывается карточкой читалки над меню - отдельного пункта в меню нет
@@ -284,6 +285,7 @@ async function start() {
   // (или первая настройка не была закончена: приветствие не пройдено, а папок ещё нет)
   const cfg = ctx.config, unfinished = !cfg.welcomed && !(cfg.books || {}).root && !(cfg.comics || {}).root && !(cfg.comics || {}).ws;
   if (ctx.info.firstRun || unfinished) ctx.welcome();
+  UPD.auto(ctx); // новая версия на GitHub - кнопка «Обновить до …» в верхней панели
 }
 /** приветствие; выбранные папки - сразу в разделы (книги открываются, если папка выбрана) */
 ctx.welcome = () => welcome(ctx, async picked => {
