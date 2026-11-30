@@ -6,23 +6,25 @@ use std::collections::HashMap;
 use std::sync::OnceLock;
 
 fn rx(s: &str) -> Regex { Regex::new(s).unwrap() }
+/// выражение собирается один раз на всю программу (раньше - заново на каждое имя: 2000 имён ≈ 8 с)
+macro_rules! re { ($s:expr) => {{ static R: OnceLock<Regex> = OnceLock::new(); R.get_or_init(|| rx($s)) }} }
 fn vol_rx() -> &'static Regex { static R: OnceLock<Regex> = OnceLock::new(); R.get_or_init(|| rx(r"(?i)(?<!\p{L})(?<kw>Том|Tom|Volume|Vol\.?|Книга|Часть|Part|v(?=\d))\s*(?<num>\d+)(?<let>[A-Za-z](?![A-Za-zА-Яа-яЁё]))?(?<frac>\.\d+(?!\s*$))?")) }
 fn chap_rx() -> &'static Regex { static R: OnceLock<Regex> = OnceLock::new(); R.get_or_init(|| rx(r"(?i)(?<!\p{L})(?<kw>Глава|Гл\.?|Chapter|Ch\.?|Выпуск|Issue|Эпизод|Episode|c(?=\d)|#)\s*(?<num>\d+)(?<let>[A-Za-z](?![A-Za-zА-Яа-яЁё]))?(?<frac>\.\d+(?!\s*$))?")) }
 
 fn g<'a>(c: &'a Captures, n: &str) -> &'a str { c.name(n).map(|m| m.as_str()).unwrap_or("") }
 
 pub fn prepared(s: &str) -> String {
-    let s = rx(r"\[[^\]]*\]|\{[^}]*\}").replace_all(s, " ");
-    let s = rx(r"_+").replace_all(&s, " ");
-    let s = rx(r"\.(?=\s)").replace_all(&s, " ");
-    let s = rx(r"\s+-\s+").replace_all(&s, " - ");
-    let s = rx(r"\s{2,}").replace_all(&s, " ");
+    let s = re!(r"\[[^\]]*\]|\{[^}]*\}").replace_all(s, " ");
+    let s = re!(r"_+").replace_all(&s, " ");
+    let s = re!(r"\.(?=\s)").replace_all(&s, " ");
+    let s = re!(r"\s+-\s+").replace_all(&s, " - ");
+    let s = re!(r"\s{2,}").replace_all(&s, " ");
     s.trim().to_string()
 }
 
 /// содержимое скобок прячется (длина не меняется), чтобы номера в «(Часть 1)» не трогать
 fn masked(s: &str) -> String {
-    rx(r"\([^()]*\)").replace_all(s, |c: &Captures| {
+    re!(r"\([^()]*\)").replace_all(s, |c: &Captures| {
         let m = c.get(0).unwrap().as_str(); let n = m.chars().count();
         format!("({})", "·".repeat(n.saturating_sub(2)))
     }).to_string()
@@ -53,9 +55,9 @@ pub fn clean_names(base: &[String]) -> Vec<String> {
     let prep: Vec<String> = base.iter().map(|s| prepared(s)).collect();
     let vw = max_width(&prep, vol_rx()).max(2); let cw = max_width(&prep, chap_rx()).max(3);
     let has_kw = prep.iter().any(|s| { let m = masked(s); vol_rx().is_match(&m).unwrap_or(false) || chap_rx().is_match(&m).unwrap_or(false) });
-    let last_num = rx(r"\d+(?!.*\d)");
+    let last_num = re!(r"\d+(?!.*\d)");
     let tw = if has_kw { 0 } else { prep.iter().filter_map(|n| last_num.find(&masked(n)).ok().flatten().map(|m| m.as_str().trim_start_matches('0').len())).max().unwrap_or(0).max(2) };
-    let dash = rx(r"(?i)((?:Глава|Гл\.?|Chapter|Ch\.?|Выпуск|Issue|Эпизод|Episode) [0-9]+[A-Z]?(?:\.\d+)?|#[0-9]+[A-Z]?(?:\.\d+)?) (?!- )(?=\S)");
+    let dash = re!(r"(?i)((?:Глава|Гл\.?|Chapter|Ch\.?|Выпуск|Issue|Эпизод|Episode) [0-9]+[A-Z]?(?:\.\d+)?|#[0-9]+[A-Z]?(?:\.\d+)?) (?!- )(?=\S)");
     prep.into_iter().map(|mut s| {
         if has_kw {
             s = replace_outside(&s, vol_rx(), &|c| {
@@ -70,13 +72,13 @@ pub fn clean_names(base: &[String]) -> Vec<String> {
                 let sep = if kw == "#" { "#".to_string() } else if kw.eq_ignore_ascii_case("c") { "c".to_string() } else { format!("{kw} ") };
                 format!("{}{}{}{}", sep, pad(&num, cw), let_, g(c, "frac"))
             });
-            s = replace_outside(&s, &dash, &|c| format!("{} - ", c.get(1).unwrap().as_str()));
+            s = replace_outside(&s, dash, &|c| format!("{} - ", c.get(1).unwrap().as_str()));
         } else if let Ok(Some(m)) = last_num.find(&masked(&s)) {
             let chars: Vec<char> = s.chars().collect(); let mc: Vec<(usize, char)> = masked(&s).char_indices().collect();
             let a = mc.iter().position(|(i, _)| *i == m.start()).unwrap(); let b = mc.iter().position(|(i, _)| *i == m.end()).unwrap_or(mc.len());
             s = format!("{}{}{}", chars[..a].iter().collect::<String>(), pad(m.as_str(), tw), chars[b..].iter().collect::<String>());
         }
-        let s = rx(r"\s{2,}").replace_all(&s, " ");
+        let s = re!(r"\s{2,}").replace_all(&s, " ");
         s.trim().trim_end_matches(['.', ' ']).to_string()
     }).collect()
 }
@@ -100,7 +102,7 @@ pub fn split_parts(s: &str) -> Parts {
         end = end.max(ci(m.end()));
     }
     if vm.is_none() && cm.is_none() {
-        let nums: Vec<(usize, usize, String)> = rx(r"(?<![\p{L}\d.])\d+[A-Z]?(?:\.\d+)?(?![\p{L}\d])").find_iter(&mk).flatten().map(|m| (ci(m.start()), ci(m.end()), m.as_str().to_string())).collect();
+        let nums: Vec<(usize, usize, String)> = re!(r"(?<![\p{L}\d.])\d+[A-Z]?(?:\.\d+)?(?![\p{L}\d])").find_iter(&mk).flatten().map(|m| (ci(m.start()), ci(m.end()), m.as_str().to_string())).collect();
         let dash = mk.find(" - ").map(ci);
         let mut c: Vec<_> = nums.iter().filter(|n| dash.map(|d| n.0 > d).unwrap_or(true)).cloned().collect();
         if c.is_empty() { c = nums }
@@ -112,8 +114,8 @@ pub fn split_parts(s: &str) -> Parts {
         Some(f) => { r.series = chars[..f].iter().collect(); r.title = chars[end.min(chars.len())..].iter().collect() }
         None => r.title = s.to_string(),
     }
-    r.series = rx(r"[\s\-–—_.,:#]+$").replace(&r.series, "").trim().to_string();
-    r.title = rx(r"^[\s\-–—_.,:]+").replace(&r.title, "").trim().to_string();
+    r.series = re!(r"[\s\-–—_.,:#]+$").replace(&r.series, "").trim().to_string();
+    r.title = re!(r"^[\s\-–—_.,:]+").replace(&r.title, "").trim().to_string();
     if r.series.is_empty() && r.vol.is_empty() && r.ch.is_empty() { r.series = std::mem::take(&mut r.title) }
     r
 }
@@ -121,24 +123,24 @@ pub fn split_parts(s: &str) -> Parts {
 /// Собрать название по шаблону: {series} {vol} {ch} {title} {n} {folder} {name} {orig}; {ch:3} - с нулями;
 /// [ … ] - кусок пропадает, если поле внутри пустое.
 pub fn format_template(tpl: &str, v: &HashMap<&str, String>) -> String {
-    let field = rx(r"\{(\w+)(?::(\d+))?\}");
+    let field = re!(r"\{(\w+)(?::(\d+))?\}");
     let get = |c: &Captures| -> String {
         let x = v.get(c.get(1).unwrap().as_str().to_lowercase().as_str()).cloned().unwrap_or_default();
         if let (false, Some(w)) = (x.is_empty(), c.get(2)) {
-            if let Ok(Some(m)) = rx(r"^(\d+)(.*)$").captures(&x) { return format!("{}{}", pad(m.get(1).unwrap().as_str(), w.as_str().parse().unwrap_or(0)), m.get(2).unwrap().as_str()) }
+            if let Ok(Some(m)) = re!(r"^(\d+)(.*)$").captures(&x) { return format!("{}{}", pad(m.get(1).unwrap().as_str(), w.as_str().parse().unwrap_or(0)), m.get(2).unwrap().as_str()) }
         }
         x
     };
-    let s = rx(r"\[([^\[\]]*)\]").replace_all(tpl, |c: &Captures| {
+    let s = re!(r"\[([^\[\]]*)\]").replace_all(tpl, |c: &Captures| {
         let inner = c.get(1).unwrap().as_str();
         if field.captures_iter(inner).flatten().any(|fc| get(&fc).is_empty()) { return String::new() }
         field.replace_all(inner, |fc: &Captures| get(fc)).to_string()
     });
     let s = field.replace_all(&s, |fc: &Captures| get(fc));
-    let s = rx(r"\(\s*\)|\[\s*\]").replace_all(&s, "");
-    let s = rx(r"\s{2,}").replace_all(&s, " ");
-    let s = rx(r"(\s-)+\s*$").replace(&s, "");
-    let s = rx(r"^\s*(-\s)+").replace(&s, "");
+    let s = re!(r"\(\s*\)|\[\s*\]").replace_all(&s, "");
+    let s = re!(r"\s{2,}").replace_all(&s, " ");
+    let s = re!(r"(\s-)+\s*$").replace(&s, "");
+    let s = re!(r"^\s*(-\s)+").replace(&s, "");
     s.trim().trim_matches(['-', '_', '.', ' ']).to_string()
 }
 

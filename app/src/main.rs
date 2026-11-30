@@ -17,6 +17,7 @@ mod files;
 mod usb;
 mod webview;
 
+use pb_core::LockExt;
 use pb_core::devices::{Device, Store, KINDS};
 use pb_core::models::Models;
 use pb_core::{jobs::Jobs, settings::Settings, Reader};
@@ -67,7 +68,7 @@ impl App {
     }
     /// Корень подключённой читалки
     pub fn connected_root(&self, id: &str) -> Option<PathBuf> {
-        self.usb.lock().unwrap().seen.iter().find(|s| s.mark.as_deref() == Some(id)).map(|s| PathBuf::from(&s.root))
+        self.usb.locked().seen.iter().find(|s| s.mark.as_deref() == Some(id)).map(|s| PathBuf::from(&s.root))
     }
     pub fn behavior(&self, key: &str) -> bool { self.config.get("behavior").get(key).and_then(|v| v.as_bool()).unwrap_or(true) }
 }
@@ -117,6 +118,10 @@ fn config_delete_all(app: tauri::State<App>) -> Result<(), String> {
     Ok(())
 }
 
+/// окно создаётся скрытым и показывается, когда интерфейс нарисован: без белого прямоугольника при запуске
+#[tauri::command]
+fn window_ready(w: tauri::WebviewWindow) { let _ = w.show(); let _ = w.set_focus(); }
+
 #[tauri::command]
 fn job_cancel(app: tauri::State<App>, id: String) { app.jobs.cancel(&id) }
 
@@ -153,10 +158,13 @@ fn main() {
                 usb: Mutex::new(devices::UsbState::default()),
             });
             devices::watch(a.handle().clone());
+            // запасной путь: если интерфейс почему-то не сообщил о готовности - окно всё равно появится
+            let hw = a.handle().clone();
+            std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_millis(2500)); if let Some(w) = hw.get_webview_window("main") { if !w.is_visible().unwrap_or(true) { let _ = w.show(); } } });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            app_info, config_set, config_reset, config_delete_all, job_cancel,
+            app_info, config_set, config_reset, config_delete_all, job_cancel, window_ready,
             devices::devices_state, devices::local_ready, devices::local_adopt, devices::device_update, devices::device_forget, devices::device_claim, devices::device_merge, devices::device_orphans, devices::device_rename, devices::device_diag_load, devices::devices_forget_all, devices::device_details, devices::diag_install, devices::diag_remove, devices::device_eject,
             files::read_image, books::books_cover_keep, books::books_file_info, books::books_file_parts, books::books_file_part, apps::apps_list, apps::apps_import, apps::apps_forget,
             files::works_save, files::works_list, files::works_load, files::works_delete,

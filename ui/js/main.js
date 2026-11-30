@@ -280,6 +280,7 @@ async function start() {
   // первый запуск - под приветствием «Книги» (работают и без читалки); без читалки - тоже «Книги», а не экран подключения
   if (ctx.info.firstRun || (!ctx.dev.devices.length && !LOCAL_OK.has(page))) page = 'books';
   show(page);
+  requestAnimationFrame(() => call('window_ready').catch(() => {})); // окно - после первой отрисовки
   // первый запуск - рядом с программой не было Config.json (или он был повреждён): приветствие Мэйди
   if (ctx.info.configBroken) toast(`Файл настроек был повреждён - начинаю с чистого листа. Старый сохранён: ${String(ctx.info.configBroken).split(/[\\/]/).pop()}`, 9000);
   // (или первая настройка не была закончена: приветствие не пройдено, а папок ещё нет)

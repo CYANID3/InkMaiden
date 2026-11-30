@@ -1,6 +1,7 @@
 //! Читалки: следим за дисками, новую сохраняем сами (Readers\PB743K3.json + фото с читалки),
 //! при подключении ставим иконку сна, которая ждала подключения. Сведения для «Моего устройства».
 
+use pb_core::LockExt;
 use crate::usb::{self, Drive};
 use crate::App;
 use base64::Engine;
@@ -80,10 +81,10 @@ pub fn watch(h: AppHandle) {
     std::thread::spawn(move || loop {
         let st = h.state::<App>();
         // извлечённый диск забывается, когда его буква пропала - значит, кабель вынули
-        let skip: std::collections::HashSet<String> = { let mut u = st.usb.lock().unwrap(); let l = usb::letters(); u.ejected.retain(|r, _| l.contains(r)); u.ejected.keys().cloned().collect() };
+        let skip: std::collections::HashSet<String> = { let mut u = st.usb.locked(); let l = usb::letters(); u.ejected.retain(|r, _| l.contains(r)); u.ejected.keys().cloned().collect() };
         let list = usb::list_except(&skip);
         // первый просмотр - всегда: окно ждёт его, чтобы не показать «Подключите читалку» раньше времени
-        let changed = { let u = st.usb.lock().unwrap(); !u.scanned || u.drives != list };
+        let changed = { let u = st.usb.locked(); !u.scanned || u.drives != list };
         if changed {
             let mut seen: Vec<Seen> = list.iter().map(|d| usb::inspect(d, &st.models)).collect();
             let busy: Vec<String> = seen.iter().filter_map(|s| s.mark.clone()).collect();
@@ -93,7 +94,7 @@ pub fn watch(h: AppHandle) {
                 let _ = adopt(&st, s);
             }
             {
-                let mut u = st.usb.lock().unwrap();
+                let mut u = st.usb.locked();
                 // время подключения; у отключившихся - запомнить, когда отключились
                 let ids: Vec<String> = seen.iter().filter_map(|s| s.mark.clone()).collect();
                 let gone: Vec<String> = u.since.keys().filter(|k| !ids.contains(k)).cloned().collect();
@@ -110,7 +111,7 @@ pub fn watch(h: AppHandle) {
 fn photo_of(app: &App, d: &Device) -> Option<String> {
     let p = app.store().photo_path(&d.id);
     let key = p.display().to_string();
-    let mut u = app.usb.lock().unwrap();
+    let mut u = app.usb.locked();
     if let Some(x) = u.photos.get(&key) { return Some(x.clone()) }
     let raw = std::fs::read(&p).ok()?;
     // фото, сохранённые до 0.4, - с полями: срезаем при показе
@@ -126,7 +127,7 @@ fn device_json(app: &App, d: &Device, connected: Option<&Seen>) -> Value {
     let dirs: serde_json::Map<String, Value> = KINDS.iter().map(|(k, _)| (k.to_string(), json!(app.pc_dir(d, k)))).collect();
     let rdirs: serde_json::Map<String, Value> = ["books", "comics", "manga", "wallpapers", "other"].iter().map(|k| (k.to_string(), json!(d.reader_path(k)))).collect();
     let m = app.models.get(&d.code);
-    json!({ "id": d.id, "name": d.name, "code": d.code, "verified": d.verified, "remembered": d.remembered, "lastSeen": d.last_seen, "lastOff": d.last_off, "ejected": app.usb.lock().unwrap().ejected.values().any(|v| v == &d.id), "since": app.usb.lock().unwrap().since.get(&d.id).copied(),
+    json!({ "id": d.id, "name": d.name, "code": d.code, "verified": d.verified, "remembered": d.remembered, "lastSeen": d.last_seen, "lastOff": d.last_off, "ejected": app.usb.locked().ejected.values().any(|v| v == &d.id), "since": app.usb.locked().since.get(&d.id).copied(),
         "seen": connected.map(|s| merge_seen(&d.seen, s)).unwrap_or_else(|| d.seen.clone()), "reader": d.reader, "photo": photo_of(app, d),
         "connected": connected.map(|s| s.root.clone()), "paths": d.paths, "dirs": dirs, "readerDirs": rdirs, "firmware": d.firmware, "sleep": d.sleep,
         "details": d.details,
@@ -138,7 +139,7 @@ fn device_json(app: &App, d: &Device, connected: Option<&Seen>) -> Value {
 #[tauri::command(async)]
 pub fn devices_state(app: tauri::State<App>) -> Value {
     let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
-    let (seen, scanned) = { let u = app.usb.lock().unwrap(); (u.seen.clone(), u.scanned) };
+    let (seen, scanned) = { let u = app.usb.locked(); (u.seen.clone(), u.scanned) };
     let devices = app.store().list();
     let list: Vec<Value> = devices.iter().map(|d| device_json(&app, d, seen.iter().find(|s| s.mark.as_deref() == Some(&d.id)))).collect();
     // подключённые, но не сохранённые: модели нет в справочнике или сохранение выключено
@@ -211,7 +212,7 @@ pub fn device_update(app: tauri::State<App>, id: String, name: Option<String>, p
 pub fn device_claim(app: tauri::State<App>, root: String, id: Option<String>) -> Result<String, String> {
     let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let st = &*app;
-    let mut s = { let u = st.usb.lock().unwrap(); u.seen.iter().find(|x| x.root == root).cloned() }.ok_or("Читалка не подключена.")?;
+    let mut s = { let u = st.usb.locked(); u.seen.iter().find(|x| x.root == root).cloned() }.ok_or("Читалка не подключена.")?;
     let id = match id {
         Some(id) => { let d = st.device(&id)?; write_mark(Path::new(&root), &d).map_err(|e| e.to_string())?; id }
         None => { let d = adopt_new(st, &mut s).ok_or("Не удалось сохранить читалку.")?; d.id }
@@ -299,7 +300,7 @@ pub fn device_rename(app: tauri::State<App>, id: String, to: String) -> Result<V
     store.forget(&id).map_err(|e| e.to_string())?;
     if let Some(mut q) = st.config.get("queue").as_object().cloned() { if let Some(x) = q.remove(&id) { q.insert(to.clone(), x); let _ = st.config.set("queue", Value::Object(q)); } }
     if st.config.get("current").as_str() == Some(id.as_str()) { let _ = st.config.set("current", json!(to)); }
-    { let mut u = st.usb.lock().unwrap(); for s in u.seen.iter_mut() { if s.mark.as_deref() == Some(id.as_str()) { s.mark = Some(to.clone()) } }
+    { let mut u = st.usb.locked(); for s in u.seen.iter_mut() { if s.mark.as_deref() == Some(id.as_str()) { s.mark = Some(to.clone()) } }
       if let Some(t) = u.since.remove(&id) { u.since.insert(to.clone(), t); } }
     if let Some(root) = st.connected_root(&to) { let _ = write_mark(&root, &d); }
     rescan(st);
@@ -350,7 +351,7 @@ pub fn device_forget(app: tauri::State<App>, id: String) -> Result<(), String> {
 }
 
 /// Пересмотреть подключённые диски на следующем шаге наблюдателя: подключённая читалка, которую забыли, сохранится снова
-pub fn rescan(app: &App) { app.usb.lock().unwrap().drives.clear() }
+pub fn rescan(app: &App) { app.usb.locked().drives.clear() }
 
 #[tauri::command(async)]
 pub fn devices_forget_all(app: tauri::State<App>) -> Result<(), String> {
@@ -447,7 +448,7 @@ pub async fn device_eject(h: tauri::AppHandle, id: String) -> Result<(), String>
     {
         let app = h.state::<App>();
         let r = root.display().to_string();
-        let mut u = app.usb.lock().unwrap();
+        let mut u = app.usb.locked();
         u.ejected.insert(r.clone(), id.clone());
         u.seen.retain(|s| s.root != r);
         u.drives.retain(|d| d.root.display().to_string() != r);

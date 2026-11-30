@@ -1,6 +1,7 @@
 //! Файлы: каталог работ (обои, иконки сна), установка иконки сна с резервной копией и откатом,
 //! загрузка готовых книг и комиксов на читалку, картинка, перетащенная в окно.
 
+use pb_core::LockExt;
 use crate::App;
 use base64::Engine;
 use pb_core::devices::now;
@@ -268,7 +269,7 @@ pub fn move_reader_backups(app: &App, device: &str) -> Vec<String> {
 fn theme_dir(app: &App, device: &str) -> Result<PathBuf, String> {
     let d = app.device(device)?;
     let root = app.connected_root(device).ok_or("Читалка не подключена.")?;
-    let theme = app.usb.lock().unwrap().seen.iter().find(|s| s.mark.as_deref() == Some(device)).and_then(|s| s.theme.clone()).or(d.seen.theme.clone()).unwrap_or_else(|| "Line".into());
+    let theme = app.usb.locked().seen.iter().find(|s| s.mark.as_deref() == Some(device)).and_then(|s| s.theme.clone()).or(d.seen.theme.clone()).unwrap_or_else(|| "Line".into());
     // папка стандартной темы - ровно «Line» (так её ищет прошивка), даже если в настройках записано иначе
     let theme = if theme.trim().eq_ignore_ascii_case("line") || theme.trim().is_empty() { "Line".to_string() } else { theme };
     Ok(root.join("system").join("resources").join(clean_name(&theme)))

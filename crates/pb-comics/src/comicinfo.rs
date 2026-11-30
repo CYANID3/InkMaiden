@@ -10,7 +10,8 @@ pub fn build(existing: Option<&[u8]>, m: &Meta, pages: usize) -> Vec<u8> {
     if let Some(b) = existing {
         let t = String::from_utf8_lossy(b);
         if let Some(body) = t.split_once("<ComicInfo").and_then(|(_, r)| r.split_once('>')).map(|(_, r)| r) {
-            let re = fancy_regex::Regex::new(r"(?s)<(\w+)>(.*?)</\1>").unwrap();
+            static RE: std::sync::OnceLock<fancy_regex::Regex> = std::sync::OnceLock::new();
+            let re = RE.get_or_init(|| fancy_regex::Regex::new(r"(?s)<(\w+)>(.*?)</\1>").unwrap());
             for c in re.captures_iter(body).flatten() { fields.push((c[1].to_string(), c[2].to_string())) }
         }
     }

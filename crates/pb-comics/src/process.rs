@@ -10,6 +10,9 @@ use serde::Serialize;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+/// готовая страница: байты, расширение файла, серая ли
+type Page = (Vec<u8>, &'static str, bool);
+
 /// ч/б это том или цветной: по 8 страницам из разных мест
 pub fn comic_kind(pages: &[&[u8]]) -> String {
     let n = pages.len(); if n == 0 { return "color".into() }
@@ -29,7 +32,7 @@ pub fn build_cbz(src: &Path, dst: &Path, opt: Option<&PageOpt>, meta: &Meta, can
     let content = archive::read(src, None)?;
     if content.pages.is_empty() { return Err("внутри нет картинок".into()) }
     let kind = match opt { Some(o) if o.gray == "auto" && o.keep_color_pages => comic_kind(&content.pages.iter().map(|(_, b)| b.as_slice()).collect::<Vec<_>>()), _ => String::new() };
-    let results: Vec<Result<(Vec<u8>, &'static str, bool), String>> = content.pages.par_iter().map(|(name, bytes)| {
+    let results: Vec<Result<Page, String>> = content.pages.par_iter().map(|(name, bytes)| {
         if cancel.is_cancelled() { return Err("остановлено".into()) }
         let orig_ext: &'static str = match pb_image::sniff(bytes) { "jpg" => "jpg", "png" => "png", "gif" => "gif", "bmp" => "bmp", "tiff" => "tif", _ => "" };
         match opt {
@@ -57,7 +60,7 @@ pub fn build_cbz(src: &Path, dst: &Path, opt: Option<&PageOpt>, meta: &Meta, can
         }
         z.start_file("ComicInfo.xml", o).map_err(|e| e.to_string())?;
         z.write_all(&comicinfo::build(content.comic_info.as_deref(), meta, built.pages)).map_err(|e| e.to_string())?;
-        z.finish().map_err(|e| e.to_string())?; Ok(())
+        z.finish().map_err(|e| e.to_string())?.flush().map_err(|e| e.to_string())?; Ok(()) // ошибка записи не теряется при закрытии
     })();
     if let Err(e) = wr { let _ = std::fs::remove_file(&tmp); return Err(e) }
     std::fs::rename(&tmp, dst).map_err(|e| e.to_string())?;
@@ -164,10 +167,10 @@ fn set_zip_comicinfo(path: &Path, plan: &Plan) -> Result<(), String> {
     let mut old_ci = None; let mut pages = 0;
     for i in 0..z.len() { let e = z.by_index(i).map_err(|e| e.to_string())?; let n = e.name().to_lowercase(); if n.ends_with("comicinfo.xml") { let mut b = vec![]; let mut e = e; std::io::Read::read_to_end(&mut e, &mut b).ok(); old_ci = Some(b) } else if archive::is_page(&n) { pages += 1 } }
     let tmp = path.with_extension("ci.tmp");
-    let mut w = zip::ZipWriter::new(std::fs::File::create(&tmp).map_err(|e| e.to_string())?);
+    let mut w = zip::ZipWriter::new(std::io::BufWriter::new(std::fs::File::create(&tmp).map_err(|e| e.to_string())?));
     for i in 0..z.len() { let e = z.by_index_raw(i).map_err(|e| e.to_string())?; if e.name().to_lowercase().ends_with("comicinfo.xml") { continue } w.raw_copy_file(e).map_err(|e| e.to_string())? }
     w.start_file("ComicInfo.xml", zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored)).map_err(|e| e.to_string())?;
     w.write_all(&comicinfo::build(old_ci.as_deref(), &meta_of(it), pages)).map_err(|e| e.to_string())?;
-    w.finish().map_err(|e| e.to_string())?; drop(z);
+    w.finish().map_err(|e| e.to_string())?.flush().map_err(|e| e.to_string())?; drop(z);
     std::fs::rename(&tmp, path).map_err(|e| e.to_string())
 }

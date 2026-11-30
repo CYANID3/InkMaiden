@@ -156,7 +156,6 @@ details.fine[open] summary::before { transform: rotate(45deg); }
 .saving { display: flex; align-items: flex-end; gap: 18px; flex-wrap: wrap; }
 .saving .big { font-size: var(--fs-hero); font-weight: 600; letter-spacing: -.03em; line-height: 1; }
 .saving .big.pending { color: var(--muted); }
-.vols td.stale { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 50%, transparent); }
 .shelf.stale .big { opacity: .6; }
 .saving .cap { color: var(--muted); padding-bottom: 6px; }
 .bars { display: grid; gap: 8px; }
@@ -169,19 +168,6 @@ details.fine[open] summary::before { transform: rotate(45deg); }
 .shelf-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .progress { height: 4px; border-radius: 99px; background: var(--paper); overflow: hidden; }
 .progress i { display: block; height: 100%; width: 0; background: var(--olive); transition: width var(--t-slow); }
-
-/* ---------- список томов */
-.vols { width: 100%; border-collapse: collapse; font-size: var(--fs-s); }
-.vols th { text-align: left; font-weight: 500; color: var(--muted); padding: 10px 12px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--card); }
-.vols td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
-.vols tr { cursor: pointer; }
-.vols tbody tr:hover td { background: var(--surface); }
-.vols tr[aria-selected="true"] td { background: var(--olive-wash); }
-.vols .name b { display: block; font-weight: 500; }
-.vols .name small { color: var(--muted); }
-.vols .num { text-align: right; white-space: nowrap; }
-.vols .st-ok { color: var(--ok); } .vols .st-err { color: var(--err); } .vols .st-run { color: var(--olive-strong); }
-.vols tr:last-child td { border-bottom: 0; }
 .kind { font-size: 11.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
 
 /* ---------- нижняя панель действий */
@@ -237,7 +223,6 @@ dialog::backdrop { background: rgba(20,20,18,.4); }
 .chip.ok { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
 .chip.warn { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
 .chip.mute { background: var(--paper); color: var(--muted); }
-.vols small.st-err { color: var(--err); }
 .actions .where .btn { flex: none; }
 @media (max-width: 1180px) { .actions .where > b { display: none; } }
 .unk { color: var(--muted); font-style: italic; }
@@ -313,10 +298,6 @@ dialog::backdrop { background: rgba(20,20,18,.4); }
 .gate .box { text-align: center; max-width: 480px; display: grid; gap: 12px; justify-items: center; }
 .gate h2 { font-size: 26px; font-weight: 600; margin: 0; }
 .gate p { margin: 0; color: var(--muted); }
-.plug-art { width: 240px; color: var(--olive); }
-.plug-art svg { width: 100%; height: auto; display: block; }
-.plug-art .flow { animation: flow 1.2s linear infinite; }
-@keyframes flow { to { stroke-dashoffset: -32; } }
 .choices { display: grid; gap: 10px; }
 .choices button { display: grid; grid-template-columns: 40px 1fr auto; gap: 2px 14px; align-items: center; padding: 14px; border-radius: var(--r-m); border: 1px solid var(--line); background: var(--card); cursor: pointer; text-align: left; }
 .choices button:hover { border-color: var(--olive); }
@@ -803,8 +784,6 @@ td.name b .chip { margin-left: 8px; vertical-align: 1px; }
 .dk-vis:has(input:checked) { color: var(--ink); }
 .dk-lock { display: inline-flex; align-items: center; justify-content: center; height: 26px; padding: 0 10px; border-radius: 13px;
   border: 1px solid var(--line); color: var(--muted); white-space: nowrap; min-width: 0; }
-.dk-ph { display: flex; align-items: center; gap: 8px; }
-.dk-ph h2 { margin: 0; }
 .dk-pl { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 4px; }
 .dk-pl li { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 10px; border-radius: var(--r-s); background: var(--paper); }
 .dk-pl .n { font-size: var(--fs-xs); color: var(--muted); width: 14px; }
@@ -889,7 +868,7 @@ td.name b .chip { margin-left: 8px; vertical-align: 1px; }
 .diag-more[open] > .src-toggle { margin: 10px 0 12px; }
 
 /* двойной щелчок по строке списка не выделяет текст */
-.blist .item, .vols tbody tr, .dk-row { user-select: none; -webkit-user-select: none; }
+.blist .item, .dk-row { user-select: none; -webkit-user-select: none; }
 
 /* готовое: строка, которая сейчас открыта справа */
 .ready-row.picked { background: var(--olive-wash); }
@@ -957,7 +936,7 @@ td.name b .chip { margin-left: 8px; vertical-align: 1px; }
 .split > * { min-height: 0; }
 .list-panel { display: flex; flex-direction: column; min-height: 0; }
 .list-panel > * { flex-shrink: 0; }
-.list-panel > .blist, .list-panel > .vols-wrap, .list-panel > .up-scroll { flex: 1 1 0; min-height: 0; max-height: none; overflow-y: auto; overflow-x: hidden; }
+.list-panel > .blist { flex: 1 1 0; min-height: 0; max-height: none; overflow-y: auto; overflow-x: hidden; }
 .split > .inspector { position: static; max-height: none; height: 100%; overflow-y: auto; overflow-x: hidden; }
 .split > .side { overflow-y: auto; overflow-x: hidden; align-content: start; height: 100%; padding-right: 2px; }
 .blist, .ready-list { overflow-x: hidden; }
@@ -1054,7 +1033,7 @@ dialog > .hist-menu { z-index: 60; top: auto; max-height: 420px; }
 .parts .part-row .part-pick { justify-items: start; }
 /* интерфейс не выделяется при щелчках и двойных щелчках; выделять можно только то, что вводится и правится */
 body { user-select: none; -webkit-user-select: none; }
-input, textarea, select, [contenteditable], .selectable, .src-edit, .help-dl dd, dialog p { user-select: text; -webkit-user-select: text; }
+input, textarea, select, [contenteditable], .selectable, .src-edit, dialog p { user-select: text; -webkit-user-select: text; }
 
 /* ================= плотность (ТЗ «с нуля», этап 1): больше места под содержимое - меньше полей, а не мельче текст =================
    Текст и зоны нажатия не уменьшаются (кнопки ≥ 36 px), сжимаются поля вокруг. */
