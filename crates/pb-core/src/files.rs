@@ -127,13 +127,16 @@ pub fn same_content(a: &Path, b: &Path, size: u64) -> bool {
     // книги - сравниваем целиком: правка внутри файла того же размера (новая обложка, исправленный текст)
     // иначе могла бы остаться «уже есть». Тома комиксов и прочее - выборочно (читать гигабайты с читалки долго)
     let book = a.extension().and_then(|e| e.to_str()).map(|e| matches!(e.to_ascii_lowercase().as_str(), "epub" | "fb2" | "fb3" | "zip" | "txt" | "rtf" | "mobi" | "azw3" | "doc" | "docx" | "html" | "htm")).unwrap_or(false);
-    let marks: Vec<u64> = if book && size <= 64 * 1024 * 1024 { (0..size.div_ceil(CH)).map(|i| i * CH).collect() }
+    // маленький файл (до трёх кусков) - тоже целиком: иначе «середина» и «конец» уходили за начало файла,
+    // и такие файлы (значки рабочего стола) всегда считались разными
+    let marks: Vec<u64> = if (book && size <= 64 * 1024 * 1024) || size <= 3 * CH { (0..size.div_ceil(CH)).map(|i| i * CH).collect() }
         else { vec![0, size / 2 - CH / 2, size - CH] };
+    let (mut x, mut y) = (vec![0u8; CH as usize], vec![0u8; CH as usize]); // одни буферы на все куски
     for at in marks {
         let n = CH.min(size - at) as usize;
-        let (mut x, mut y) = (vec![0u8; n], vec![0u8; n]);
+        let (x, y) = (&mut x[..n], &mut y[..n]);
         if fa.seek(SeekFrom::Start(at)).is_err() || fb.seek(SeekFrom::Start(at)).is_err() { return false }
-        if fa.read_exact(&mut x).is_err() || fb.read_exact(&mut y).is_err() || x != y { return false }
+        if fa.read_exact(x).is_err() || fb.read_exact(y).is_err() || x != y { return false }
     }
     true
 }
@@ -266,6 +269,11 @@ mod tests {
         let mut big = vec![7u8; 500 * 1024]; std::fs::write(d.join("pc/c.epub"), &big).unwrap(); big[250 * 1024 + 100] = 8;
         std::fs::write(d.join("rd/W/c.epub"), &big).unwrap();
         assert_eq!(plan(&[(d.join("pc/c.epub"), "W".into())], &d.join("rd"))[0].state, "changed");
+        // маленький файл (значок 64×64) - такой же считается «уже есть», другой - нет
+        std::fs::write(d.join("pc/i.bmp"), vec![3u8; 5_000]).unwrap(); std::fs::write(d.join("rd/W/i.bmp"), vec![3u8; 5_000]).unwrap();
+        assert_eq!(plan(&[(d.join("pc/i.bmp"), "W".into())], &d.join("rd"))[0].state, "same");
+        let mut ic = vec![3u8; 5_000]; ic[4_999] = 4; std::fs::write(d.join("rd/W/i.bmp"), &ic).unwrap();
+        assert_eq!(plan(&[(d.join("pc/i.bmp"), "W".into())], &d.join("rd"))[0].state, "changed");
         let m = plan(&[(d.join("pc/нет"), "W".into())], &d.join("rd"));
         assert_eq!((m[0].state.as_str(), m[0].dst.as_str()), ("missing", "W"));
         let _ = std::fs::remove_dir_all(&d);

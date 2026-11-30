@@ -4,17 +4,20 @@
 use crate::meta::Meta;
 use crate::text::{esc, today};
 use fancy_regex::Regex;
+/// выражение собирается один раз на всю программу
+macro_rules! re { ($s:expr) => {{ static R: std::sync::OnceLock<Regex> = std::sync::OnceLock::new(); R.get_or_init(|| Regex::new($s).unwrap()) }} }
+
 
 pub fn to_fb2(text: &str, meta: &Meta) -> Vec<u8> {
     let text = text.replace("\r\n", "\n").replace('\r', "\n");
     let lines: Vec<&str> = text.split('\n').collect();
     let blank = lines.iter().filter(|l| l.trim().is_empty()).count();
-    let head = Regex::new(r"(?i)^(глава|часть|книга|пролог|эпилог|послесловие|предисловие|интерлюдия|chapter|part|prologue|epilogue)\b|^[IVXLC]{1,6}\.?$|^\d{1,3}\.?$").unwrap();
+    let head = re!(r"(?i)^(глава|часть|книга|пролог|эпилог|послесловие|предисловие|интерлюдия|chapter|part|prologue|epilogue)\b|^[IVXLC]{1,6}\.?$|^\d{1,3}\.?$");
     let is_head = |p: &str| p.chars().count() <= 80 && head.is_match(p).unwrap_or(false);
     let mut paras: Vec<String> = vec![];
     if blank > lines.len() / 8 {
         // абзацы разделены пустыми строками, внутри - перенос по ширине; заголовок в первой строке - отдельно
-        for blk in Regex::new(r"\n\s*\n").unwrap().split(&text).flatten() {
+        for blk in re!(r"\n\s*\n").split(&text).flatten() {
             let mut ls: Vec<&str> = blk.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
             if ls.len() > 1 && is_head(ls[0]) { paras.push(ls.remove(0).to_string()) }
             let p = ls.join(" ").split_whitespace().collect::<Vec<_>>().join(" ");
@@ -23,7 +26,7 @@ pub fn to_fb2(text: &str, meta: &Meta) -> Vec<u8> {
     } else {
         for l in &lines { let p = l.split_whitespace().collect::<Vec<_>>().join(" "); if !p.is_empty() { paras.push(p) } }
     }
-    let brk = Regex::new(r"^[*\s]{3,}$|^[-–—\s]{3,}$").unwrap();
+    let brk = re!(r"^[*\s]{3,}$|^[-–—\s]{3,}$");
     let mut body = String::new();
     let mut open = false;
     for p in &paras {

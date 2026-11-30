@@ -1,6 +1,7 @@
 //! «Книги»: найти книги в папке, обработать книгу (обложка, ссылки → текст, правки, TXT → FB2).
 //! Обложки рисует окно (canvas) - сюда приходит готовый JPEG.
 
+use pb_core::LockExt;
 use crate::App;
 use base64::Engine;
 use pb_books::{Book, Job, Scan};
@@ -33,7 +34,7 @@ pub async fn books_scan(h: AppHandle, args: ScanArgs) -> Result<Value, String> {
     let total: u64 = s.books.iter().map(|b| b.size).sum();
     let out = json!({ "root": s.root, "items": items, "skipped": s.skipped, "total": total });
     let st = h.state::<App>();
-    let mut bs = st.books.lock().unwrap();
+    let mut bs = st.books.locked();
     bs.scan = Some(s);
     Ok(out)
 }
@@ -83,7 +84,7 @@ pub async fn books_process(h: AppHandle, args: ProcessArgs) -> Result<Value, Str
 }
 
 fn book(app: &App, index: usize) -> Result<Book, String> {
-    app.books.lock().unwrap().scan.as_ref().and_then(|s| s.books.get(index)).cloned().ok_or_else(|| "Нет такой книги.".into())
+    app.books.locked().scan.as_ref().and_then(|s| s.books.get(index)).cloned().ok_or_else(|| "Нет такой книги.".into())
 }
 
 /// Своя обложка книги - уменьшенная картинка (data URL) или null
@@ -199,7 +200,7 @@ pub async fn books_check_part(h: AppHandle, index: usize, id: String, source: St
 /// Какие книги уже сохранены в папку готового (копия есть и не старше оригинала) - индексы
 #[tauri::command]
 pub async fn books_done(h: AppHandle, out: String, names: Option<Vec<Option<String>>>) -> Result<Vec<usize>, String> {
-    let books = h.state::<App>().books.lock().unwrap().scan.as_ref().map(|s| s.books.clone()).unwrap_or_default();
+    let books = h.state::<App>().books.locked().scan.as_ref().map(|s| s.books.clone()).unwrap_or_default();
     // names - имена готовых файлов по номерам книг (как их назовёт «Сохранить в папку»)
     let names = names.unwrap_or_default();
     tauri::async_runtime::spawn_blocking(move || {

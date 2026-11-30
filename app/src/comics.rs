@@ -1,5 +1,6 @@
 //! Команды раздела «Комиксы» для окна. Тяжёлое - в отдельных потоках, прогресс - событиями.
 
+use pb_core::LockExt;
 use crate::App;
 use pb_comics::archive;
 use pb_comics::process::{self, RunMode};
@@ -14,6 +15,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager};
 
+/// страницы открытого тома (байты картинок), общие для предпросмотра и сравнения
+pub type Pages = Arc<Vec<Vec<u8>>>;
+
 #[derive(Default)]
 pub struct ComicsState {
     /// план выбранного вида (манга или комиксы); план другого вида ждёт в `parked`
@@ -22,7 +26,7 @@ pub struct ComicsState {
     pub kind: String,
     pub parked: std::collections::HashMap<String, Plan>,
     /// открытый в предпросмотре том: (номер, страницы, ч/б или цветной)
-    pub open: Option<(usize, Arc<Vec<Vec<u8>>>, String)>,
+    pub open: Option<(usize, Pages, String)>,
     /// оценки сжатия: «размер|время изменения|настройки» → доля. Переживает переименование и повторный выбор папки.
     pub est: std::collections::HashMap<String, f64>,
 }
@@ -33,7 +37,7 @@ pub fn comics_use(h: AppHandle, kind: String) -> Result<Value, String> {
     let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     if !["manga", "comics"].contains(&kind.as_str()) { return Err("Неизвестный вид.".into()) }
     app(&h).jobs.cancel("estimate");
-    let st = app(&h); let mut s = st.comics.lock().unwrap();
+    let st = app(&h); let mut s = st.comics.locked();
     if s.kind == kind { return Ok(s.plan.as_ref().map(items_json).unwrap_or(Value::Null)) }
     let old = std::mem::replace(&mut s.kind, kind.clone());
     if let Some(p) = s.plan.take() { s.parked.insert(old, p); }
@@ -59,7 +63,7 @@ fn save_due() -> bool {
 }
 fn save_cache(h: &AppHandle) {
     let a = app(h);
-    let mut m = a.comics.lock().unwrap().est.clone();
+    let mut m = a.comics.locked().est.clone();
     // не больше 50 000 оценок: лишние отбрасываются (HashSet - без квадратичного перебора)
     if m.len() > 50_000 { let keep: std::collections::HashSet<String> = m.keys().take(50_000).cloned().collect(); m.retain(|k, _| keep.contains(k)); }
     let p = cache_path(&a.root);
@@ -110,14 +114,14 @@ pub async fn comics_scan(h: AppHandle, args: ScanArgs) -> Result<Value, String> 
         p.set_names_by(&args.template, &args.by_dir, args.rename, true); p
     }).await.map_err(|e| e.to_string())?;
     let v = items_json(&plan);
-    let st = app(&h); let mut s = st.comics.lock().unwrap(); s.plan = Some(plan); s.open = None;
+    let st = app(&h); let mut s = st.comics.locked(); s.plan = Some(plan); s.open = None;
     Ok(v)
 }
 
 #[tauri::command(async)]
 pub fn comics_names(h: AppHandle, template: String, rename: bool, by_dir: Option<std::collections::HashMap<String, String>>) -> Result<Value, String> {
     let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
-    let st = app(&h); let mut s = st.comics.lock().unwrap();
+    let st = app(&h); let mut s = st.comics.locked();
     let p = s.plan.as_mut().ok_or("Сначала выберите папку.")?;
     p.set_names_by(&template, &by_dir.unwrap_or_default(), rename, true);
     Ok(items_json(p))
@@ -127,7 +131,7 @@ pub fn comics_names(h: AppHandle, template: String, rename: bool, by_dir: Option
 #[tauri::command(async)]
 pub fn comics_name_samples(h: AppHandle, templates: Vec<String>, dir: Option<String>) -> Result<Value, String> {
     let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
-    let st = app(&h); let s = st.comics.lock().unwrap();
+    let st = app(&h); let s = st.comics.locked();
     Ok(match s.plan.as_ref().and_then(|p| p.name_samples_in(&templates, dir.as_deref().unwrap_or(""))) { Some((orig, names)) => json!({ "orig": orig, "names": names }), None => Value::Null })
 }
 
@@ -138,10 +142,10 @@ fn data_url(p: &Pix, max_h: u32) -> String {
 }
 
 /// страницы тома: из кэша или чтением архива
-fn volume(h: &AppHandle, index: usize) -> Result<(Arc<Vec<Vec<u8>>>, String), String> {
+fn volume(h: &AppHandle, index: usize) -> Result<(Pages, String), String> {
     let st = app(h);
     let path = {
-        let s = st.comics.lock().unwrap();
+        let s = st.comics.locked();
         if let Some((i, pages, kind)) = &s.open { if *i == index { return Ok((pages.clone(), kind.clone())) } }
         s.plan.as_ref().and_then(|p| p.items.get(index)).map(|i| i.path.clone()).ok_or("Том не найден.")?
     };
@@ -149,7 +153,7 @@ fn volume(h: &AppHandle, index: usize) -> Result<(Arc<Vec<Vec<u8>>>, String), St
     let pages: Vec<Vec<u8>> = c.pages.into_iter().map(|(_, b)| b).collect();
     let kind = process::comic_kind(&pages.iter().map(|b| b.as_slice()).collect::<Vec<_>>());
     let pages = Arc::new(pages);
-    st.comics.lock().unwrap().open = Some((index, pages.clone(), kind.clone()));
+    st.comics.locked().open = Some((index, pages.clone(), kind.clone()));
     Ok((pages, kind))
 }
 
@@ -206,15 +210,15 @@ pub async fn comics_mode_estimates(h: AppHandle, args: ModeEstArgs) -> Result<Va
     tauri::async_runtime::spawn_blocking(move || {
         let (pages, kind) = volume(&h, args.index)?;
         let rd = app(&h).reader(&args.reader).ok_or("Нет такой читалки.")?;
-        let (size, path) = app(&h).comics.lock().unwrap().plan.as_ref().and_then(|p| p.items.get(args.index)).map(|i| (i.size, i.path.clone())).unwrap_or_default();
+        let (size, path) = app(&h).comics.locked().plan.as_ref().and_then(|p| p.items.get(args.index)).map(|i| (i.size, i.path.clone())).unwrap_or_default();
         let mut out = serde_json::Map::new();
         for m in ["safe", "balanced", "max"] {
             let opt = pb_image::page::mode_opt(&rd, m);
             let key = est_key(&path, size, "vol5", &opt);
-            let cached = app(&h).comics.lock().unwrap().est.get(&key).copied();
+            let cached = app(&h).comics.locked().est.get(&key).copied();
             let r = match cached { Some(r) => r, None => {
                 let r = ratio_on_pages(&pages, &kind, &opt, 5, &cancel).ok_or("отменено")?;
-                app(&h).comics.lock().unwrap().est.insert(key, r); r
+                app(&h).comics.locked().est.insert(key, r); r
             } };
             out.insert(m.into(), json!({ "ratio": r, "bytes": (size as f64 * r) as u64 }));
         }
@@ -231,7 +235,7 @@ pub async fn comics_volume_estimate(h: AppHandle, args: VolEstArgs) -> Result<Va
     tauri::async_runtime::spawn_blocking(move || {
         let (pages, kind) = volume(&h, args.index)?;
         let r = ratio_on_pages(&pages, &kind, &args.opt, 6, &cancel).ok_or("отменено")?;
-        let (size, total, count) = { let a = app(&h); let s = a.comics.lock().unwrap(); let p = s.plan.as_ref().unwrap();
+        let (size, total, count) = { let a = app(&h); let s = a.comics.locked(); let p = s.plan.as_ref().unwrap();
             (p.items.get(args.index).map(|i| i.size).unwrap_or(0), p.total_size(), p.items.len()) };
         Ok(json!({ "ratio": r, "size": size, "bytes": (size as f64 * r) as u64, "folderTotal": total, "folderGuess": (total as f64 * r) as u64, "count": count }))
     }).await.map_err(|e| e.to_string())?
@@ -244,7 +248,7 @@ pub async fn comics_estimate_all(h: AppHandle, opt: PageOpt) -> Result<Value, St
     use rayon::prelude::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
     let cancel = app(&h).jobs.start("estimate");
-    let items: Vec<(usize, PathBuf, u64)> = { let a = app(&h); let s = a.comics.lock().unwrap(); s.plan.as_ref().ok_or("Сначала выберите папку.")?.items.iter().enumerate().map(|(i, x)| (i, x.path.clone(), x.size)).collect() };
+    let items: Vec<(usize, PathBuf, u64)> = { let a = app(&h); let s = a.comics.locked(); s.plan.as_ref().ok_or("Сначала выберите папку.")?.items.iter().enumerate().map(|(i, x)| (i, x.path.clone(), x.size)).collect() };
     tauri::async_runtime::spawn_blocking(move || {
         let k = process::samples_for(items.len());
         let all: u64 = items.iter().map(|x| x.2).sum();
@@ -254,11 +258,11 @@ pub async fn comics_estimate_all(h: AppHandle, opt: PageOpt) -> Result<Value, St
         // сначала то, что уже считали, - эти тома не трогаем
         let (known, todo): (Vec<_>, Vec<_>) = items.iter().map(|(i, p, size)| {
             let key = est_key(p, *size, &tag, &opt);
-            let r = app(&h).comics.lock().unwrap().est.get(&key).copied();
+            let r = app(&h).comics.locked().est.get(&key).copied();
             (*i, p.clone(), *size, key, r)
         }).partition(|x| x.4.is_some());
         let report = |i: usize, size: u64, r: f64| {
-            let (was, now) = { let mut a = acc.lock().unwrap(); a.0 += size as f64; a.1 += size as f64 * r; *a };
+            let (was, now) = { let mut a = acc.locked(); a.0 += size as f64; a.1 += size as f64 * r; *a };
             let n = done.fetch_add(1, Ordering::SeqCst) + 1;
             let guess = now + (all as f64 - was) * if was > 0.0 { now / was } else { 1.0 };
             let _ = h.emit("comics://estimate", json!({ "index": i, "bytes": (size as f64 * r) as u64, "done": n, "total": items.len(), "all": all, "guess": guess as u64 }));
@@ -267,7 +271,7 @@ pub async fn comics_estimate_all(h: AppHandle, opt: PageOpt) -> Result<Value, St
         todo.par_iter().for_each(|(i, p, size, key, _)| {
             if cancel.is_cancelled() { return }
             let r = process::estimate_ratio(p, &opt, k).unwrap_or(1.0);
-            app(&h).comics.lock().unwrap().est.insert(key.clone(), r);
+            app(&h).comics.locked().est.insert(key.clone(), r);
             report(*i, *size, r);
             // сохранять по ходу: прерванная оценка или закрытие программы не теряют уже посчитанное
             // не чаще раза в 5 секунд: файл оценок бывает большим, а тома считаются параллельно
@@ -275,7 +279,7 @@ pub async fn comics_estimate_all(h: AppHandle, opt: PageOpt) -> Result<Value, St
         });
         if !todo.is_empty() { save_cache(&h) }
         app(&h).jobs.finish("estimate");
-        let (was, now) = *acc.lock().unwrap();
+        let (was, now) = *acc.locked();
         let guess = now + (all as f64 - was) * if was > 0.0 { now / was } else { 1.0 };
         Ok(json!({ "all": all, "guess": guess as u64, "samples": k, "cancelled": cancel.is_cancelled(),
             "text": format!("{} → ≈ {}", format_size(all as f64), format_size(guess)) }))
@@ -326,7 +330,7 @@ pub struct RunArgs { mode: RunMode, opt: Option<PageOpt>, folders: Folders,
 #[tauri::command]
 pub async fn comics_run(h: AppHandle, args: RunArgs) -> Result<Value, String> {
     let cancel = app(&h).jobs.start("run");
-    let plan = app(&h).comics.lock().unwrap().plan.clone().ok_or("Сначала выберите папку.")?;
+    let plan = app(&h).comics.locked().plan.clone().ok_or("Сначала выберите папку.")?;
     tauri::async_runtime::spawn_blocking(move || {
         let stamp = pb_core::util::stamp();
         let out = args.folders.out(&plan.root);
@@ -343,7 +347,7 @@ pub async fn comics_run(h: AppHandle, args: RunArgs) -> Result<Value, String> {
 /// Какие тома уже сохранены в папку готового (копия есть и не старше исходника) - индексы
 #[tauri::command]
 pub async fn comics_done(h: AppHandle, out: String) -> Result<Vec<usize>, String> {
-    let items: Vec<(PathBuf, String, String)> = app(&h).comics.lock().unwrap().plan.as_ref()
+    let items: Vec<(PathBuf, String, String)> = app(&h).comics.locked().plan.as_ref()
         .map(|p| p.items.iter().map(|i| (i.path.clone(), i.rel.clone(), i.new_name.clone())).collect()).unwrap_or_default();
     tauri::async_runtime::spawn_blocking(move || {
         let out = PathBuf::from(out);

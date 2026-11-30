@@ -1,5 +1,6 @@
 //! Фоновые задачи: прогресс и отмена. Окно получает события, кнопка «Стоп» ставит флаг.
 
+use crate::LockExt;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -17,11 +18,11 @@ pub struct Jobs { map: Mutex<HashMap<String, Cancel>> }
 impl Jobs {
     pub fn start(&self, id: &str) -> Cancel {
         let c = Cancel::new();
-        if let Some(old) = self.map.lock().unwrap().insert(id.to_string(), c.clone()) { old.cancel() }
+        if let Some(old) = self.map.locked().insert(id.to_string(), c.clone()) { old.cancel() }
         c
     }
-    pub fn cancel(&self, id: &str) { if let Some(c) = self.map.lock().unwrap().get(id) { c.cancel() } }
-    pub fn finish(&self, id: &str) { self.map.lock().unwrap().remove(id); }
+    pub fn cancel(&self, id: &str) { if let Some(c) = self.map.locked().get(id) { c.cancel() } }
+    pub fn finish(&self, id: &str) { self.map.locked().remove(id); }
     /// что сейчас идёт (для «Безопасного извлечения»)
-    pub fn active(&self) -> Vec<String> { self.map.lock().unwrap().keys().cloned().collect() }
+    pub fn active(&self) -> Vec<String> { self.map.locked().keys().cloned().collect() }
 }

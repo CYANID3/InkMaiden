@@ -15,3 +15,10 @@ pub mod settings;
 pub mod util;
 
 pub use readers::{Reader, Readers};
+
+/// Замок без «отравления»: если в другом потоке случилась паника, данные всё равно доступны,
+/// а не роняют каждую следующую команду (раньше - `lock().unwrap()` по всей программе)
+pub trait LockExt<T> { fn locked(&self) -> std::sync::MutexGuard<'_, T>; }
+impl<T> LockExt<T> for std::sync::Mutex<T> {
+    fn locked(&self) -> std::sync::MutexGuard<'_, T> { self.lock().unwrap_or_else(|e| e.into_inner()) }
+}

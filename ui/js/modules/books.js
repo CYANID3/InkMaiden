@@ -235,7 +235,7 @@ function coverView(it, w) {
   if (!url) { url = CV.draw(b, look.style, look.color, w, Math.round(w * H / W), gray).toDataURL(); S.thumbs.set(key, url); }
   return { url, look };
 }
-const coverEl = (it, w, cls) => { const v = coverView(it, w); return v.url ? h('span', { class: cls + ' has' }, h('img', { src: v.url, alt: '' })) : h('span', { class: cls, 'data-ci': v.note === '…' ? it.index : null }, v.note); };
+const coverEl = (it, w, cls) => { const v = coverView(it, w); return v.url ? h('span', { class: cls + ' has' }, h('img', { src: v.url, alt: '', decoding: 'async', loading: 'lazy' })) : h('span', { class: cls, 'data-ci': v.note === '…' ? it.index : null }, v.note); };
 /** своя обложка пришла - вставить её в уже нарисованные места, не перерисовывая весь список
  * (иначе при первом открытии папки список перерисовывается сотни раз: прокрутка сбивается, строка под мышью мигает) */
 function patchCover(i) {
@@ -244,7 +244,7 @@ function patchCover(i) {
   const it = S.items[i];
   for (const el of els) { const v = it ? coverView(it, 120) : { note: '-' };
     el.removeAttribute('data-ci'); el.textContent = '';
-    if (v.url) { el.classList.add('has'); el.append(h('img', { src: v.url, alt: '' })); } else el.textContent = v.note; }
+    if (v.url) { el.classList.add('has'); el.append(h('img', { src: v.url, alt: '', decoding: 'async' })); } else el.textContent = v.note; }
   return true;
 }
 

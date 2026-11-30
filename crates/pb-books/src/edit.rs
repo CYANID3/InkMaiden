@@ -9,6 +9,9 @@ use crate::xml::{attr, child, children, inner_range, is, parse, path, prefix_of,
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+/// выражение собирается один раз на всю программу
+macro_rules! re { ($s:expr) => {{ static R: std::sync::OnceLock<fancy_regex::Regex> = std::sync::OnceLock::new(); R.get_or_init(|| fancy_regex::Regex::new($s).unwrap()) }} }
+
 
 /// Новые данные книги: что задано - то и меняется
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -191,9 +194,9 @@ pub fn render(bytes: &[u8], fmt: Format, id: &str, source: &str) -> Result<Strin
 /// тело XHTML без скриптов; картинки из книги - прямо в тексте
 fn epub_html(z: &ZipBook, name: &str, src: &str) -> String {
     let body = parse(src).ok().and_then(|d| d.descendants().find(|n| is(n, "body")).map(|b| src[inner_range(src, &b)].to_string())).unwrap_or_else(|| src.to_string());
-    let script = fancy_regex::Regex::new(r#"(?is)<script\b.*?</script>|<script\b[^>]*/>|\son\w+\s*=\s*("[^"]*"|'[^']*')"#).unwrap();
+    let script = re!(r#"(?is)<script\b.*?</script>|<script\b[^>]*/>|\son\w+\s*=\s*("[^"]*"|'[^']*')"#);
     let body = script.replace_all(&body, "").into_owned();
-    let img = fancy_regex::Regex::new(r#"(?i)(<img\b[^>]*?\ssrc\s*=\s*|<image\b[^>]*?\shref\s*=\s*|<image\b[^>]*?xlink:href\s*=\s*)(["'])([^"']+)\2"#).unwrap();
+    let img = re!(r#"(?i)(<img\b[^>]*?\ssrc\s*=\s*|<image\b[^>]*?\shref\s*=\s*|<image\b[^>]*?xlink:href\s*=\s*)(["'])([^"']+)\2"#);
     let dir = dir_of(name);
     img.replace_all(&body, |c: &fancy_regex::Captures| {
         let p = resolve(&dir, &crate::text::url_decode(&c[3]));

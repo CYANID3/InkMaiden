@@ -1,5 +1,6 @@
 //! Настройки: один JSON-файл (Config.json рядом с программой), у каждого раздела свой ключ ("comics", "books", "paths", …).
 
+use crate::LockExt;
 use serde_json::{Map, Value};
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -37,10 +38,10 @@ impl Settings {
         };
         Settings { data: Mutex::new(data), path, first_run, broken }
     }
-    pub fn get(&self, key: &str) -> Value { self.data.lock().unwrap().get(key).cloned().unwrap_or(Value::Null) }
-    pub fn all(&self) -> Value { Value::Object(self.data.lock().unwrap().clone()) }
+    pub fn get(&self, key: &str) -> Value { self.data.locked().get(key).cloned().unwrap_or(Value::Null) }
+    pub fn all(&self) -> Value { Value::Object(self.data.locked().clone()) }
     pub fn set(&self, key: &str, v: Value) -> std::io::Result<()> {
-        let mut d = self.data.lock().unwrap();
+        let mut d = self.data.locked();
         d.insert(key.to_string(), v);
         self.write(&d)
     }
@@ -54,7 +55,7 @@ impl Settings {
     pub fn path(&self) -> PathBuf { self.path.clone() }
     /// Сбросить всё: файл удаляется, программа работает с настройками по умолчанию.
     pub fn reset(&self) -> std::io::Result<()> {
-        self.data.lock().unwrap().clear();
+        self.data.locked().clear();
         let p = self.path();
         if p.exists() { std::fs::remove_file(p)?; }
         Ok(())

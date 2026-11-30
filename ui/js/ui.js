@@ -36,8 +36,9 @@ export const fill = (el, ...kids) => {
 export const inch = x => `${String(Math.round(x * 10) / 10).replace('.', ',')}″`;
 
 export function size(b) {
-  b = Math.max(0, b || 0); if (!b) return '0 Б'; const K = 1024, M = K * K, G = M * K;
-  const s = b >= G ? (b / G).toFixed(1) + ' ГБ' : b >= 10 * M ? Math.round(b / M) + ' МБ' : b >= M ? (b / M).toFixed(1) + ' МБ' : Math.max(1, Math.round(b / K)) + ' КБ';
+  // число и единица - через неразрывный пробел: «5 МБ» не разрывается переносом строки
+  b = Math.max(0, b || 0); if (!b) return '0\u00a0Б'; const K = 1024, M = K * K, G = M * K;
+  const s = b >= G ? (b / G).toFixed(1) + '\u00a0ГБ' : b >= 10 * M ? Math.round(b / M) + '\u00a0МБ' : b >= M ? (b / M).toFixed(1) + '\u00a0МБ' : Math.max(1, Math.round(b / K)) + '\u00a0КБ';
   return s.replace('.', ',');
 }
 export const plural = (n, a, b, c) => { const m = n % 10, d = n % 100; return m === 1 && d !== 11 ? a : m >= 2 && m <= 4 && (d < 12 || d > 14) ? b : c; };
@@ -187,7 +188,7 @@ export function menuButton(label, items, opts = {}) {
     // с клавиатуры - фокус на первый пункт; мышью - без рамки
     const f = menu.querySelector('button[aria-checked="true"]') || menu.querySelector('button'); if (f && kb) f.focus({ preventScroll: true });
     const cur = menu.querySelector('button[aria-checked="true"]'); if (cur) cur.scrollIntoView({ block: 'nearest' });
-    setTimeout(() => { addEventListener('click', close, { once: true }); addEventListener('scroll', onScroll, true); addEventListener('resize', close); });
+    setTimeout(() => { addEventListener('click', close, { once: true }); addEventListener('scroll', onScroll, { capture: true, passive: true }); addEventListener('resize', close); });
   };
   menu.addEventListener('keydown', e => { if (e.key === 'Escape') { close(); btn.focus(); } });
   const wrap = h('div', { class: 'hist' }, btn, menu);
