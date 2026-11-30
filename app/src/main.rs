@@ -161,7 +161,7 @@ fn main() {
             files::read_image, books::books_cover_keep, books::books_file_info, books::books_file_parts, books::books_file_part, apps::apps_list, apps::apps_import, apps::apps_forget,
             files::works_save, files::works_list, files::works_load, files::works_delete,
             files::sleep_install, files::sleep_unpend, files::sleep_plan, files::sleep_path, files::sleep_backups, files::sleep_restore,
-            files::queue_check, files::queue_sizes, update::update_check, update::update_install, files::queue_run, files::dir_has_files, files::ready_list, files::ready_remove, backups::backups_list, backups::backups_restore_book, backups::backups_forget_book, files::copy_files, files::open_folder, files::list_images,
+            files::queue_check, files::queue_sizes, update::update_check, update::update_install, update::update_done, files::queue_run, files::dir_has_files, files::ready_list, files::ready_remove, backups::backups_list, backups::backups_restore_book, backups::backups_forget_book, files::copy_files, files::open_folder, files::list_images,
             books::books_scan, books::books_process, books::books_done,
             desktop::desktop_read, desktop::desktop_apply, desktop::desktop_backups, desktop::desktop_restore, desktop::desktop_icon_save,
             books::books_cover, books::books_parts, books::books_part, books::books_render_part, books::books_check_part,

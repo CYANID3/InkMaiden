@@ -285,6 +285,8 @@ async function start() {
   // (или первая настройка не была закончена: приветствие не пройдено, а папок ещё нет)
   const cfg = ctx.config, unfinished = !cfg.welcomed && !(cfg.books || {}).root && !(cfg.comics || {}).root && !(cfg.comics || {}).ws;
   if (ctx.info.firstRun || unfinished) ctx.welcome();
+  if (!ctx.info.firstRun && !unfinished) UPD.greet(ctx).catch(() => {}); // только что обновились - карточка в углу
+  else ctx.set('lastVersion', ctx.info.version).catch(() => {});
   UPD.auto(ctx); // новая версия на GitHub - кнопка «Обновить до …» в верхней панели
 }
 /** приветствие; выбранные папки - сразу в разделы (книги открываются, если папка выбрана) */

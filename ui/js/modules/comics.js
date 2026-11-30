@@ -3,7 +3,7 @@
 // или по отметке; готовое ложится в папку читалки Manga или Comics (PB743K3\Manga), оттуда - на читалку в Manga/Comics.
 import { call, on, pickFolder, openPath } from '../api.js';
 import { $, $$, h, fill, inch, size, plural, pct, toast, dialog, icon, busy, lock, menuButton, selectMenu, progress, loading, mzEmpty } from '../ui.js';
-import { moreRows, listLimit, LIST_STEP, flowBar, modelReady, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, stateChip, treeTwisty, buildTree, treeRows } from '../upload.js';
+import { trail as trailView, moreRows, listLimit, LIST_STEP, flowBar, modelReady, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, stateChip, treeTwisty, buildTree, treeRows } from '../upload.js';
 import { whereDrawer } from '../where.js';
 import { optRow, ctlRow } from '../help.js';
 import * as Queue from '../queue.js';
@@ -284,12 +284,12 @@ function shelfPanel() {
   const all = S.total, guess = e ? e.guess : null;
   // настройки изменились: прежняя цифра приглушена, одна главная кнопка - «Пересчитать»
   if (S.stale) return h('section', { class: 'panel shelf stale', 'aria-live': 'polite' },
-    h('div', { class: 'saving' }, h('div', { class: 'big pending' }, guess != null && all - guess > 0 ? `−${size(all - guess)}` : '?'),
-      h('div', { class: 'cap' }, guess != null ? 'было при прежних настройках' : 'ещё не посчитано')),
+    guess != null && all - guess > 0
+      ? h('div', { class: 'saving' }, h('div', { class: 'big pending' }, `−${size(all - guess)}`), h('div', { class: 'cap' }, 'было при прежних настройках'))
+      : h('div', { class: 'stale-head' }, h('b', {}, 'Сколько освободится места'), h('span', {}, 'Посчитаю для выбранного режима - это займёт пару минут.')),
     h('div', { class: 'shelf-actions' },
-      h('button', { class: 'btn primary', onclick: recalc, title: 'Оценить все тома с новыми настройками' }, h('span', { html: icon('refresh') }), 'Пересчитать'),
-      h('button', { class: 'btn quiet', onclick: () => openPreview() }, 'Посмотреть на читалке'),
-      h('span', { class: 'empty-note', style: { fontSize: 'var(--fs-s)' } }, 'Сам пересчёт не запускается - он долгий.')));
+      h('button', { class: 'btn primary', onclick: recalc, title: 'Оценить все тома с выбранными настройками' }, h('span', { html: icon('refresh') }), guess != null ? 'Пересчитать' : 'Посчитать'),
+      h('button', { class: 'btn quiet', onclick: () => openPreview() }, 'Посмотреть на читалке')));
   const done = e && e.done >= e.total;
   const free = guess != null ? Math.max(0, all - guess) : null;
   return h('section', { class: 'panel shelf', 'aria-live': 'polite' },
@@ -481,14 +481,21 @@ function listPanel() {
         : mzEmpty('ask', 'Под этот отбор серий нет', null, [h('button', { class: 'btn', onclick: () => { S.kfilter = 'all'; render(); } }, 'Показать все')]),
       !dirs && shown.length > lim ? moreRows(() => { RL.n += LIST_STEP * 2; render(); }) : null));
 }
+/** где лежат тома: «Скачанное → Готовое → На читалке», сколько из скольких */
+function places(n, ss, src, ready, reader) {
+  const d = C.work(), part = (k) => k === n ? 'все' : `${k} из ${n}`;
+  return trailView([
+    { label: 'Скачанное', state: `${n} ${plural(n, 'том', 'тома', 'томов')}`, done: true, path: src },
+    { label: 'Готовое', state: ss.saved ? part(ss.saved) : 'ещё нет', done: ss.saved === n, path: ss.saved ? ready : null },
+    { label: 'На читалке', state: !d.connected ? 'не подключена' : ss.onR ? part(ss.onR) : 'ещё нет', done: d.connected && ss.onR === n, off: !d.connected,
+      path: d.connected && ss.onR ? reader.replace(/\//g, '\\') : null }]);
+}
 /** справа сверху: выбранная серия - манга или комикс, куда ляжет, быстрые действия */
 function serCard() {
   if (S.selDir && S.groupBy !== 'series' && S.view === 'src' && S.selDirNode) return dirCard(S.selDirNode);
   const it = S.items[S.sel]; if (!it) return null;
   const g = seriesList().find(x => x.key === serKey(it)); if (!g) return null;
   const d = C.work(), n = g.idx.length, ss = serState(g), k = g.kind;
-  const tail = (p, m = 3) => { const a = String(p).replace(/\//g, '\\').split('\\').filter(Boolean); return (a.length > m ? '…\\' : '') + a.slice(-m).join('\\'); };
-  const line = (label, state, path) => h('div', {}, h('span', {}, label, state ? h('em', {}, state) : null), h('code', { title: path }, tail(path)));
   const rel = g.rel ? '\\' + g.rel.replace(/\//g, '\\') : '';
   const todo = g.idx.filter(i => !isSaved(i));
   return h('section', { class: 'panel ser-card' },
@@ -496,10 +503,7 @@ function serCard() {
     h('p', { class: 'sub' }, `${n} ${plural(n, 'том', 'тома', 'томов')} · ${size(g.size)}`),
     h('div', { class: 'krow' }, h('span', {}, 'Это'), lock(h('div', { class: 'seg', role: 'group', 'aria-label': 'Манга или комикс' }, KINDS.map(x =>
       h('button', { 'aria-pressed': k === x, title: `Готовое - в папку ${d.readerDirs[x]} на читалке`, onclick: () => { if (k !== x) setKind(g, x); } }, x === 'manga' ? 'Манга' : 'Комикс'))), !!S.busy)),
-    h('div', { class: 'trail' },
-      line('Скачанное', null, `${g.root}${rel}`),
-      line('Готовое', `${ss.saved} из ${n}`, `${d.dirs[k]}${rel}`),
-      line('На читалке', d.connected ? `${ss.onR} из ${n}` : 'не подключена', `${d.readerDirs[k]}${rel}`.replace(/\//g, '\\'))),
+    places(n, ss, `${g.root}${rel}`, `${d.dirs[k]}${rel}`, `${d.readerDirs[k]}${rel}`),
     h('div', { class: 'ser-btns' },
       h('button', { class: 'btn grow', disabled: !!S.busy, style: { flex: 1 }, title: todo.length ? 'Сохранить несохранённые тома серии' : 'Сохранить серию заново', onclick: () => run('copies', { list: todo.length ? todo : g.idx }) },
         todo.length ? `Сохранить ${todo.length} ${plural(todo.length, 'том', 'тома', 'томов')}` : 'Сохранить заново'),
@@ -509,8 +513,6 @@ function serCard() {
 function dirCard(k) {
   const d = C.work(), idx = k.all, n = idx.length, ss = serState({ idx });
   const ks = new Set(idx.map(i => kindOf(S.items[i]))), kind = ks.size === 1 ? [...ks][0] : null, nd = k.kids.size;
-  const tail = (p, m = 3) => { const a = String(p).replace(/\//g, '\\').split('\\').filter(Boolean); return (a.length > m ? '…\\' : '') + a.slice(-m).join('\\'); };
-  const line = (label, state, path) => h('div', {}, h('span', {}, label, state ? h('em', {}, state) : null), h('code', { title: path }, tail(path)));
   const rel = k.rel ? '\\' + k.rel.replace(/\//g, '\\') : '';
   const todo = idx.filter(i => !isSaved(i)), bytes = idx.reduce((a, i) => a + (S.items[i].size || 0), 0);
   return h('section', { class: 'panel ser-card' },
@@ -518,11 +520,7 @@ function dirCard(k) {
     h('p', { class: 'sub' }, [nd ? `${nd} ${plural(nd, 'папка', 'папки', 'папок')}` : null, `${n} ${plural(n, 'файл', 'файла', 'файлов')}`, size(bytes)].filter(Boolean).join(' · ')),
     h('div', { class: 'krow' }, h('span', {}, kind ? 'Это' : 'Внутри и то и другое. Сделать всё'), lock(h('div', { class: 'seg', role: 'group', 'aria-label': 'Манга или комикс' }, KINDS.map(x =>
       h('button', { 'aria-pressed': kind === x, title: `Вся папка - готовое в ${d.readerDirs[x]} на читалке`, onclick: () => { if (kind !== x) setKinds(seriesOf(idx), x, `Папка «${k.name}»`); } }, x === 'manga' ? 'Манга' : 'Комиксы'))), !!S.busy)),
-    h('div', { class: 'trail' },
-      line('Скачанное', null, `${k.root}${rel}`),
-      kind ? line('Готовое', `${ss.saved} из ${n}`, `${d.dirs[kind]}${rel}`) : line('Готовое', `${ss.saved} из ${n}`, KINDS.map(x => d.dirs[x]).join(' + ')),
-      kind ? line('На читалке', d.connected ? `${ss.onR} из ${n}` : 'не подключена', `${d.readerDirs[kind]}${rel}`.replace(/\//g, '\\'))
-        : line('На читалке', d.connected ? `${ss.onR} из ${n}` : 'не подключена', KINDS.map(x => d.readerDirs[x]).join(' + '))),
+    places(n, ss, `${k.root}${rel}`, kind ? `${d.dirs[kind]}${rel}` : KINDS.map(x => d.dirs[x]).join(' + '), kind ? `${d.readerDirs[kind]}${rel}` : KINDS.map(x => d.readerDirs[x]).join(' + ')),
     h('div', { class: 'ser-btns' },
       h('button', { class: 'btn grow', disabled: !!S.busy, style: { flex: 1 }, title: todo.length ? 'Сохранить несохранённые тома папки' : 'Сохранить папку заново', onclick: () => run('copies', { list: todo.length ? todo : idx }) },
         todo.length ? `Сохранить ${todo.length} ${plural(todo.length, 'том', 'тома', 'томов')}` : 'Сохранить заново'),

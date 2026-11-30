@@ -8,7 +8,7 @@
 import { call, on, pickFolder, openPath } from '../api.js';
 import { $, h, fill, icon, size, plural, toast, dialog, busy, lock, progress as opProgress, loading, menuButton, selectMenu, mzEmpty } from '../ui.js';
 import * as CV from '../covers.js';
-import { moreRows, listLimit, LIST_STEP, flowBar, modelReady, outLine, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, stateChip, shortDate, buildTree, treeRows, treeTwisty } from '../upload.js';
+import { trail as trailView, moreRows, listLimit, LIST_STEP, flowBar, modelReady, outLine, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, stateChip, shortDate, buildTree, treeRows, treeTwisty } from '../upload.js';
 import { whereDrawer } from '../where.js';
 import { optRow, ctlRow } from '../help.js';
 import { epubFromPage, fb2FromPage, makeEditable, editCmd, editState } from '../textedit.js';
@@ -449,16 +449,15 @@ function coverPicker(it) {
 }
 
 /** путь книги: скачанное → готовое → на читалке, у каждого места - состояние */
-const tail = (p, n = 3) => { const a = String(p).replace(/\//g, '\\').split('\\').filter(Boolean); return (a.length > n ? '…\\' : '') + a.slice(-n).join('\\'); };
 function trail(it) {
   const d = C.work(), r = readyOf(it), rel = String(it.rel).replace(/\//g, '\\'), out = outRel(it).replace(/\//g, '\\');
-  const readyState = pending(it.index) ? 'есть правки' : r ? 'сохранено' : 'ещё нет';
-  const readerState = !d.connected ? 'не подключена' : !r ? null : r.onReader === 'same' ? 'такая же' : r.onReader === 'diff' ? 'другая' : 'ещё нет';
-  const line = (label, state, path) => h('div', {}, h('span', {}, label, state ? h('em', {}, state) : null), h('code', { title: path }, tail(path)));
-  return h('div', { class: 'trail' },
-    line('Скачанное', null, `${S.root}\\${rel}`),
-    line('Готовое', readyState, `${outDir()}\\${out}`),
-    line('На читалке', readerState, `${d.readerDirs.books}\\${out}`.replace(/\//g, '\\')));
+  const edits = pending(it.index);
+  const onR = !d.connected ? null : !r ? 'no' : r.onReader;
+  return trailView([
+    { label: 'Скачанное', state: 'есть', done: true, path: `${S.root}\\${rel}` },
+    { label: 'Готовое', state: edits && r ? 'есть правки' : r ? 'сохранено' : 'ещё нет', done: !!r && !edits, path: r ? `${outDir()}\\${out}` : null },
+    { label: 'На читалке', state: !d.connected ? 'не подключена' : onR === 'same' ? 'есть' : onR === 'diff' ? 'старая версия' : 'ещё нет',
+      done: onR === 'same', off: !d.connected, path: onR === 'same' || onR === 'diff' ? `${d.readerDirs.books}\\${out}`.replace(/\//g, '\\') : null }]);
 }
 function inspector() {
   const it = S.items[S.sel];
