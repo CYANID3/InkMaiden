@@ -395,6 +395,11 @@ export function treeRows(node, { isOpen, folderRow, leafRow, limit = 3000 }) {
 /* ---------------------------------------------------------------- длинные списки - порциями */
 /** Строки рисуются порциями: сначала столько, сколько видно (с запасом), следующие - когда до конца списка
  *  остаётся меньше экрана. Так список из сотен книг или томов открывается и переключается сразу. */
+/** где лежит: три шага с точкой и состоянием справа; путь - во всплывающей подсказке (и только если место есть) */
+export function trail(rows) {
+  return h('ol', { class: 'trail' }, rows.map(r => h('li', { class: r.done ? 'ok' : r.off ? 'off' : '', title: r.path || null },
+    h('i', { 'aria-hidden': 'true' }), h('span', {}, r.label), h('em', {}, r.state))));
+}
 export const LIST_STEP = 150;
 export function moreRows(onMore) {
   const el = h('div', { class: 'more-rows', 'aria-hidden': 'true' });

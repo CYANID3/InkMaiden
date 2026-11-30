@@ -154,7 +154,16 @@ pub fn swap(fresh: &Path, exe: &Path) -> Result<(), String> {
 }
 
 /// при запуске: убрать файл прежней версии, оставшийся после обновления (он мог быть ещё занят - несколько попыток)
+/// Программу только что обновили (рядом лежал файл прежней версии) - один раз сказать об этом
+static JUST_UPDATED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[tauri::command]
+pub fn update_done() -> bool { JUST_UPDATED.swap(false, std::sync::atomic::Ordering::SeqCst) }
+
 pub fn cleanup() {
+    if let Ok(exe) = std::env::current_exe() {
+        if exe.with_extension("exe.old").exists() { JUST_UPDATED.store(true, std::sync::atomic::Ordering::SeqCst); }
+    }
     std::thread::spawn(|| {
         let Ok(exe) = std::env::current_exe() else { return };
         let old = exe.with_extension("exe.old");
