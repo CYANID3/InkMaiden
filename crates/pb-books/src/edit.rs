@@ -300,10 +300,10 @@ fn epub_drop(z: &mut ZipBook, name: &str) -> Result<(), String> {
     let (new_opf, tocs) = {
         let doc = parse(&src)?;
         let pkg = doc.root_element();
-        let man = child(pkg, "manifest").ok_or("OPF без manifest")?;
+        let man = child(pkg, "manifest").ok_or("EPUB повреждён: внутри нет списка файлов")?;
         let item = children(man, "item").find(|i| same(i.attribute("href").unwrap_or(""), &base)).ok_or("глава не найдена в книге")?;
         let id = item.attribute("id").unwrap_or("");
-        let spine = child(pkg, "spine").ok_or("OPF без spine")?;
+        let spine = child(pkg, "spine").ok_or("EPUB повреждён: внутри нет порядка глав")?;
         let refs: Vec<_> = children(spine, "itemref").collect();
         if refs.len() <= 1 { return Err("Нельзя убрать единственную главу книги".into()) }
         let mut ed = Edits::default();
@@ -401,7 +401,7 @@ fn fb2_meta(src: &str, m: &MetaEdit) -> Result<String, String> {
 fn epub_meta(src: &str, m: &MetaEdit) -> Result<String, String> {
     let doc = parse(src)?;
     let pkg = doc.root_element();
-    let md = child(pkg, "metadata").ok_or("OPF без metadata")?;
+    let md = child(pkg, "metadata").ok_or("EPUB повреждён: внутри нет описания книги")?;
     let mut ed = Edits::default();
     let end = inner_range(src, &md).end;
     // префикс как у найденного элемента; для нового - dc:

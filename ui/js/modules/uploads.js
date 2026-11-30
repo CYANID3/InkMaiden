@@ -43,6 +43,8 @@ function render() {
         groupKeys(items).every(k => shut.has(k)) ? 'Развернуть все' : 'Свернуть все') : null,
       lock(menuButton('Добавить', [{ label: 'Файлы…', onClick: addFiles }, { label: 'Папку…', onClick: addFolder }], { icon: 'folder' }), !!R),
       d.connected ? h('button', { class: 'btn quiet', disabled: !!R, title: 'Отключить читалку от компьютера безопасно', onclick: () => eject(C) }, 'Безопасно извлечь') : null),
+    // что ждёт - сводкой: по видам, объём, хватит ли места, сколько займёт, что дальше (пока не идёт проверка или запись)
+    items.length && !R && !P ? summary(d, items) : null,
     // читалка не подключена, а в списке что-то есть - узкая полоса «как подключить» над списком
     !d.connected && !R && items.length ? connectPanel(d, false) : null,
     items.length ? listView(acts, files) : emptyView(d),
@@ -56,6 +58,46 @@ function render() {
             h('button', { class: 'btn apply', disabled: !d.connected || !todo().length || P.short, onclick: run }, h('span', { html: icon('apply') }), `Записать: ${todo().length}`)]
           : !items.length ? null : h('button', { class: 'btn apply', disabled: !items.length || !d.connected || P === 'checking', title: d.connected ? 'Проверить, что и куда запишется' : `${d.name} не подключена`, onclick: check }, h('span', { html: icon('apply') }), 'Проверить и записать')));
   if (R) drawRun();
+}
+
+/* ---------------------------------------------------------------- сводка над списком */
+// размеры пунктов на компьютере (без читалки): считаются один раз на путь, в фоне
+const SZ = new Map(); let szBusy = false;
+function sizesFor(items) {
+  const need = [...new Set(items.filter(x => x.src && !Q.ACTIONS.has(x.kind) && !SZ.has(x.src)).map(x => x.src))];
+  if (!need.length || szBusy) return;
+  szBusy = true;
+  call('queue_sizes', { srcs: need }).then(r => { need.forEach((s, i) => SZ.set(s, r[i] || { bytes: 0, files: 0 })); })
+    .catch(() => need.forEach(s => SZ.set(s, { bytes: 0, files: 0 }))).finally(() => { szBusy = false; if (root.isConnected && !R && !P) render(); });
+}
+const SUMK = [
+  ['books', 'books', 'Книги', ['книга', 'книги', 'книг']], ['manga', 'comics', 'Манга', ['том', 'тома', 'томов']], ['comics', 'comics', 'Комиксы', ['том', 'тома', 'томов']],
+  ['wallpapers', 'wallpaper', 'Обои', ['картинка', 'картинки', 'картинок']], ['other', 'folder', 'Другое', ['файл', 'файла', 'файлов']]];
+const ACTK = { sleep: 'Иконка сна', 'sleep-restore': 'Иконка сна: вернуть', desktop: 'Рабочий стол', 'desktop-restore': 'Рабочий стол: вернуть', diag: 'Проверка читалки', 'diag-remove': 'Убрать проверку' };
+function summary(d, items) {
+  sizesFor(items);
+  const files = items.filter(x => !Q.ACTIONS.has(x.kind)), acts = items.filter(x => Q.ACTIONS.has(x.kind));
+  const known = files.every(x => SZ.has(x.src));
+  const sz = x => SZ.get(x.src) || { bytes: 0, files: 0 };
+  const bytes = files.reduce((a, x) => a + sz(x).bytes, 0), forced = files.filter(x => x.force).length;
+  const kinds = SUMK.map(([k, ic, title, forms]) => { const l = files.filter(x => (SUMK.some(s => s[0] === x.kind) ? x.kind : 'other') === k); if (!l.length) return null;
+    const n = l.reduce((a, x) => a + (sz(x).files || 1), 0), b = l.reduce((a, x) => a + sz(x).bytes, 0);
+    return h('div', { class: 'sum-k' }, h('span', { html: icon(ic) }), h('div', {}, h('b', {}, title), h('small', {}, known ? `${n} ${plural(n, ...forms)} · ${size(b)}` : `${l.length} ${plural(l.length, 'пункт', 'пункта', 'пунктов')}`))); }).filter(Boolean);
+  const actEls = acts.map(x => h('div', { class: 'sum-k' }, h('span', { html: icon(KIND[x.kind] || 'readers') }), h('div', {}, h('b', {}, ACTK[x.kind] || x.label), h('small', {}, 'изменение на читалке'))));
+  const free = d.connected && d.seen && d.seen.free != null ? d.seen.free : null;
+  const short = free != null && known && bytes > free;
+  const eta = bytes / Q.speed(C);
+  return h('section', { class: 'panel up-sum' },
+    h('div', { class: 'sum-kinds' }, ...kinds, ...actEls),
+    h('div', { class: 'sum-facts' },
+      h('div', {}, h('b', {}, known ? size(bytes) : '…'), h('small', {}, 'всего, не больше')),
+      free != null ? h('div', { class: short ? 'bad' : '' }, h('b', {}, size(free)), h('small', {}, short ? `не хватит ${size(bytes - free)}` : 'свободно на читалке - поместится')) : null,
+      known && bytes ? h('div', {}, h('b', {}, `≈ ${time(eta)}`), h('small', {}, C.config.uploadSpeed ? `при ${size(Q.speed(C))}/с, как в прошлый раз` : 'по обычной скорости USB')) : null,
+      forced ? h('div', {}, h('b', {}, forced), h('small', {}, 'перезапишу, даже если уже есть')) : null),
+    free != null && known && bytes ? h('div', { class: 'sum-bar' + (short ? ' bad' : ''), title: `Нужно до ${size(bytes)} из ${size(free)} свободных` }, h('i', { style: { width: `${Math.min(100, Math.max(1, bytes / free * 100)).toFixed(1)}%` } })) : null,
+    h('p', { class: 'hint sum-next' }, d.connected
+      ? 'Дальше - «Проверить и записать»: покажу, что новое, что уже есть на читалке и что заменится. То, что уже есть, повторно не копируется, поэтому места и времени обычно нужно меньше.'
+      : `Подключите «${d.name}» кабелем и выберите на ней «Связь с ПК» - тогда можно будет записать всё сразу. Список сохранится.`));
 }
 
 /** пусто: Мэйди спит на стопке книг, во всю свободную высоту */
@@ -108,10 +150,12 @@ function note(it) {
     h('div', {}, 'Удалит ', h('code', {}, 'applications/InkMaiden_Diag.app'), ' и папку ', h('code', {}, 'system/inkmaiden'), '. Ещё не забранный отчёт сначала скопируется на компьютер.'));
   return null;
 }
-const row = (it, menu) => h('div', { class: 'up-item' },
+const row = (it, menu) => h('div', { class: 'up-item' + (it.force ? ' forced' : '') },
   h('span', { class: 'up-ic', html: icon(KIND[it.kind] || 'folder') }),
   h('div', { class: 'up-name' }, h('b', { title: it.src || it.label }, it.label || base(it.src)), it.src && !Q.ACTIONS.has(it.kind) ? h('small', { title: it.src }, `с компьютера: …\\${String(it.src).split(/[\\/]/).filter(Boolean).slice(-3, -1).join('\\')}`) : null, note(it)),
-  lock(menuButton('', menu, { cls: 'quiet icon-only', icon: 'more', title: 'Действия' }), !!R));
+  h('div', { class: 'up-end' },
+    it.force ? h('span', { class: 'chip st warn', title: 'Запишется, даже если на читалке такой же файл; обложка и название книги в библиотеке читалки обновятся' }, 'перезапишу') : null,
+    lock(menuButton('', menu, { cls: 'quiet icon-only', icon: 'more', title: 'Действия' }), !!R)));
 
 // ключи групп: '*' - изменения на читалке, иначе папка на читалке
 const ACTS = '*';
@@ -131,6 +175,10 @@ function group(key, ic, title, list, menu, rows) {
       menu ? lock(menuButton('', menu, { cls: 'quiet icon-only', icon: 'more', title: 'Вся группа' }), !!R) : null),
     closed ? null : rows);
 }
+// «Перезаписать на читалке»: записать, даже если там такой же файл (и обновить обложку книги в библиотеке читалки)
+const forceItem = list => { const on = list.every(x => x.force);
+  return { label: on ? 'Не перезаписывать' : 'Перезаписать на читалке', hint: on ? 'если там такой же - пропустить' : 'даже если там такой же',
+    onClick: async () => { await Q.updateMany(C, list.map(x => x.id), { force: !on }); P = null; render(); } }; };
 function listView(acts, files) {
   const groups = {};
   for (const it of files) (groups[it.dst] = groups[it.dst] || []).push(it);
@@ -141,8 +189,8 @@ function listView(acts, files) {
     Object.entries(groups).map(([dst, list]) => {
       const all = open.has(dst) || list.length <= SHOW + 1, shown = all ? list : list.slice(0, SHOW);
       return group(dst, 'folder', dst || 'корень читалки', list,
-        [...moveMenu(list.map(x => x.id), dst), { sep: '' }, { label: 'Убрать всю группу', onClick: () => Q.remove(C, list.map(x => x.id)) }],
-        [...shown.map(it => row(it, [...moveMenu([it.id], it.dst), { sep: '' }, { label: 'Убрать из списка', onClick: () => Q.remove(C, [it.id]) }])),
+        [...moveMenu(list.map(x => x.id), dst), { sep: '' }, forceItem(list), { label: 'Убрать всю группу', onClick: () => Q.remove(C, list.map(x => x.id)) }],
+        [...shown.map(it => row(it, [...moveMenu([it.id], it.dst), { sep: '' }, forceItem([it]), { label: 'Убрать из списка', onClick: () => Q.remove(C, [it.id]) }])),
           all ? null : h('button', { class: 'btn quiet up-more', onclick: () => { open.add(dst); render(); } }, `Показать ещё ${list.length - SHOW}`)]);
     }));
   return R ? busy(body, 'Идёт запись на читалку…') : P === 'checking' ? busy(body, 'Проверяю…') : body;
@@ -156,7 +204,7 @@ async function check() {
     const items = Q.list(C), d = C.cur(), dev = d.id, th = (d.seen || {}).theme || 'Line';
     // файлы - копирование; действия - что изменится на читалке (иконка сна - от sleep_plan)
     const plain = items.map((x, i) => [x, i]).filter(([x]) => !Q.ACTIONS.has(x.kind));
-    const r = await call('queue_check', { device: dev, items: plain.map(([x]) => ({ src: x.src, dst: x.dst })) });
+    const r = await call('queue_check', { device: dev, items: plain.map(([x]) => ({ src: x.src, dst: x.dst, force: !!x.force })) });
     r.files.forEach(f => { f.item = plain[f.item][1]; });
     for (const [x, i] of items.map((x, i) => [x, i]).filter(([x]) => Q.ACTIONS.has(x.kind))) {
       const act = { item: i, act: x.kind, work: x.work, stamp: x.stamp, src: x.label };
@@ -170,7 +218,8 @@ async function check() {
     }
     // другие версии (книгу пересохранили - новая обложка, правки) заменяются сразу: их отправили на читалку нарочно.
     // Снять отметку можно в списке проверки; прогресс чтения на читалке от замены не теряется (путь тот же)
-    P = { ...r, items, replace: new Set(r.files.filter(f => f.state === 'changed').map(f => f.dst)), open: false };
+    // «Перезаписать на читалке» (force): переписать, даже если на читалке такой же файл - и обновить обложку в библиотеке
+    P = { ...r, items, replace: new Set(r.files.filter(f => f.state === 'changed' || (f.state === 'same' && !f.act && (items[f.item] || {}).force)).map(f => f.dst)), open: false };
   } catch (e) { P = null; toast(String(e)); }
   render();
 }

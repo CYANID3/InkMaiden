@@ -35,8 +35,9 @@ fn walk(root: &Path, at: &Path, out: &mut Vec<Value>) {
 }
 
 /// Что лежит в «Бэкапах»: прежние версии книг (по пути в готовом) и сколько копий иконки сна
-#[tauri::command]
+#[tauri::command(async)]
 pub fn backups_list(app: State<App>, device: String) -> Result<Value, String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let d = dir(&app, &device);
     let mut books = vec![];
     let b = d.join(BOOKS);
@@ -46,8 +47,9 @@ pub fn backups_list(app: State<App>, device: String) -> Result<Value, String> {
 }
 
 /// Вернуть прежнюю версию готовой книги. Текущая при этом становится копией - шаг можно отменить тем же действием.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn backups_restore_book(app: State<App>, device: String, out: String, rel: String) -> Result<(), String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let rel = PathBuf::from(rel.replace('\\', "/"));
     if rel.components().any(|c| !matches!(c, std::path::Component::Normal(_))) { return Err("Неверный путь".into()) }
     let bak = dir(&app, &device).join(BOOKS).join(&rel);
@@ -67,11 +69,12 @@ pub fn backups_restore_book(app: State<App>, device: String, out: String, rel: S
 }
 
 /// Удалить прежнюю версию книги из «Бэкапов» (в корзину Windows)
-#[tauri::command]
+#[tauri::command(async)]
 pub fn backups_forget_book(app: State<App>, device: String, rel: String) -> Result<(), String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let rel = PathBuf::from(rel.replace('\\', "/"));
     if rel.components().any(|c| !matches!(c, std::path::Component::Normal(_))) { return Err("Неверный путь".into()) }
     let p = dir(&app, &device).join(BOOKS).join(rel);
     if !p.exists() { return Ok(()) }
-    crate::files::ready_remove(vec![p.to_string_lossy().into_owned()]).map(|_| ())
+    crate::files::remove_ready(vec![p.to_string_lossy().into_owned()]).map(|_| ())
 }

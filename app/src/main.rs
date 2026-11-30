@@ -5,6 +5,8 @@
 //!   Config.json - общие настройки; Readers\PB743K3.json (+ .png) - читалки; PB743K3\Books|Comics|Manga|Wallpapers|Sleep_icons.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod img;
+mod update;
 mod books;
 mod backups;
 mod comics;
@@ -21,6 +23,11 @@ use pb_core::{jobs::Jobs, settings::Settings, Reader};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+
+/// Команды, которые раньше шли в главном потоке, теперь идут в фоне (окно не подвисает), но по одной -
+/// как и раньше: две записи в данные читалки не перемешаются
+static SERIAL: Mutex<()> = Mutex::new(());
+pub fn serial() -> std::sync::MutexGuard<'static, ()> { SERIAL.lock().unwrap_or_else(|e| e.into_inner()) }
 use tauri::Manager;
 
 pub struct App {
@@ -116,9 +123,12 @@ fn job_cancel(app: tauri::State<App>, id: String) { app.jobs.cancel(&id) }
 fn main() {
     webview::prepare();
     tauri::Builder::default()
+        // картинки для окна (обложки, страницы комиксов) - байтами по ссылке, без base64
+        .register_uri_scheme_protocol("inkimg", |_ctx, req| img::respond(req.uri().path()))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|a| {
+            update::cleanup(); // файл прежней версии после обновления
             let beside = exe_dir();
             let root = if writable(&beside) { beside } else {
                 a.path().data_dir().map(|d| d.join("InkMaiden")).unwrap_or_else(|_| beside.join("InkMaiden-data"))
@@ -151,7 +161,7 @@ fn main() {
             files::read_image, books::books_cover_keep, books::books_file_info, books::books_file_parts, books::books_file_part, apps::apps_list, apps::apps_import, apps::apps_forget,
             files::works_save, files::works_list, files::works_load, files::works_delete,
             files::sleep_install, files::sleep_unpend, files::sleep_plan, files::sleep_path, files::sleep_backups, files::sleep_restore,
-            files::queue_check, files::queue_run, files::dir_has_files, files::ready_list, files::ready_remove, backups::backups_list, backups::backups_restore_book, backups::backups_forget_book, files::copy_files, files::open_folder, files::list_images,
+            files::queue_check, files::queue_sizes, update::update_check, update::update_install, files::queue_run, files::dir_has_files, files::ready_list, files::ready_remove, backups::backups_list, backups::backups_restore_book, backups::backups_forget_book, files::copy_files, files::open_folder, files::list_images,
             books::books_scan, books::books_process, books::books_done,
             desktop::desktop_read, desktop::desktop_apply, desktop::desktop_backups, desktop::desktop_restore, desktop::desktop_icon_save,
             books::books_cover, books::books_parts, books::books_part, books::books_render_part, books::books_check_part,

@@ -1,7 +1,6 @@
 //! Команды раздела «Комиксы» для окна. Тяжёлое - в отдельных потоках, прогресс - событиями.
 
 use crate::App;
-use base64::Engine;
 use pb_comics::archive;
 use pb_comics::process::{self, RunMode};
 use pb_comics::Plan;
@@ -29,8 +28,9 @@ pub struct ComicsState {
 }
 
 /// Переключить вид: манга ↔ комиксы. Возвращает отложенный план вида (если папку уже выбирали) - без повторного сканирования.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn comics_use(h: AppHandle, kind: String) -> Result<Value, String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     if !["manga", "comics"].contains(&kind.as_str()) { return Err("Неизвестный вид.".into()) }
     app(&h).jobs.cancel("estimate");
     let st = app(&h); let mut s = st.comics.lock().unwrap();
@@ -114,8 +114,9 @@ pub async fn comics_scan(h: AppHandle, args: ScanArgs) -> Result<Value, String> 
     Ok(v)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn comics_names(h: AppHandle, template: String, rename: bool, by_dir: Option<std::collections::HashMap<String, String>>) -> Result<Value, String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let st = app(&h); let mut s = st.comics.lock().unwrap();
     let p = s.plan.as_mut().ok_or("Сначала выберите папку.")?;
     p.set_names_by(&template, &by_dir.unwrap_or_default(), rename, true);
@@ -123,8 +124,9 @@ pub fn comics_names(h: AppHandle, template: String, rename: bool, by_dir: Option
 }
 
 /// Пример названий для окна шаблонов (на своём файле), состояние не меняется
-#[tauri::command]
+#[tauri::command(async)]
 pub fn comics_name_samples(h: AppHandle, templates: Vec<String>, dir: Option<String>) -> Result<Value, String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let st = app(&h); let s = st.comics.lock().unwrap();
     Ok(match s.plan.as_ref().and_then(|p| p.name_samples_in(&templates, dir.as_deref().unwrap_or(""))) { Some((orig, names)) => json!({ "orig": orig, "names": names }), None => Value::Null })
 }
@@ -132,7 +134,7 @@ pub fn comics_name_samples(h: AppHandle, templates: Vec<String>, dir: Option<Str
 fn data_url(p: &Pix, max_h: u32) -> String {
     let p = if p.h > max_h { ops::resize(p, ((p.w as u64 * max_h as u64 / p.h as u64) as u32).max(1), max_h) } else { p.clone() };
     let j = encode::jpeg(&p, 90).unwrap_or_default();
-    format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(j))
+    crate::img::url(j, "image/jpeg")
 }
 
 /// страницы тома: из кэша или чтением архива

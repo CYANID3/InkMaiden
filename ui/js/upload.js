@@ -198,6 +198,7 @@ export function freshBar(n, word, { onShow, onSave, busy }) {
  * opts: { ctx, kind, dir (папка готового), scope, icon, thumb(f) → элемент обложки или null, rerender }
  */
 export function readyView(S, opts) {
+  const RL = listLimit(S, 'ready' + (opts.kind || ''), [S.readyFilter, S.readyQ, opts.scope, opts.tree ? 't' : opts.group ? 'g' : 'f'].join('|'));
   const { ctx, kind, dir, scope } = opts, d = ctx.work();
   const nrm = x => String(x || '').replace(/\\/g, '/');
   const all = S.ready.filter(f => !scope || inScope(nrm(f.rel).split('/').slice(0, -1).join('/'), scope));
@@ -292,7 +293,7 @@ export function readyView(S, opts) {
     const top = t.kids.size;
     const isOpen = (k, depth) => !!QQ || opened.has(k.key) || (depth === 0 && top <= 2 && !shut.has(k.key));
     const flip = (k, depth) => { if (isOpen(k, depth)) { opened.delete(k.key); shut.add(k.key); } else { opened.add(k.key); shut.delete(k.key); } opts.rerender(); };
-    return treeRows(t, { isOpen,
+    const rows = treeRows(t, { isOpen, limit: RL.n,
       leafRow: x => fileRow(x[0], x[1]),
       folderRow: (k, depth, open) => { const fs = k.all.map(x => x[0]), on = k.all.filter(x => x[1] === 'on').length, wait = k.all.filter(x => x[1] === 'wait').length;
         const allSel = fs.every(f => sel.has(f.path)), bytes = fs.reduce((a, f) => a + (f.size || 0), 0), dirs = k.kids.size;
@@ -305,6 +306,7 @@ export function readyView(S, opts) {
             { label: 'Убрать из готового…', hint: `${fs.length} в корзину Windows`, onClick: () => remove(fs) }].filter(Boolean),
           onToggle: () => { if (allSel) fs.forEach(f => sel.delete(f.path)); else fs.forEach(f => sel.add(f.path)); opts.rerender(); },
           onClick: () => flip(k, depth), onOpen: () => flip(k, depth) }); } });
+    return rows.cut ? [...rows, moreRows(() => { RL.n += LIST_STEP * 2; opts.rerender(); })] : rows;
   };
   return h('div', { class: 'ready', title: `Папка ${short}: сюда «Сохранить в папку» кладёт обработанное, отсюда оно уходит на читалку.` },
     // строка над списком - та же, что в «Ваших файлах»: фильтр, поиск, «Выбрать несколько»
@@ -321,7 +323,8 @@ export function readyView(S, opts) {
     picked.length ? selBar({ count: picked.length, bytes: picked.reduce((a, f) => a + (f.size || 0), 0), onClear: () => { sel.clear(); opts.rerender(); },
       actions: [h('button', { class: 'btn quiet', onclick: () => remove(picked) }, 'Убрать из готового…'),
         h('button', { class: 'btn apply', onclick: () => send(picked) }, h('span', { html: icon('apply') }), `На читалку: ${picked.length}`)] }) : null,
-    h('div', { class: 'ready-list' }, found.length ? (opts.tree ? treedRows() : opts.group ? groupedRows() : found.slice(0, 2000).map(([f, w]) => fileRow(f, w)))
+    h('div', { class: 'ready-list' }, found.length ? (opts.tree ? treedRows() : opts.group ? groupedRows() : [...found.slice(0, RL.n).map(([f, w]) => fileRow(f, w)),
+        found.length > RL.n ? moreRows(() => { RL.n += LIST_STEP * 2; opts.rerender(); }) : null])
       : QQ ? mzEmpty('ask', `По «${S.readyQ.trim()}» ничего нет`, 'Поиск идёт по имени файла, названию и автору.', [h('button', { class: 'btn', onclick: () => { S.readyQ = ''; opts.rerender(); } }, 'Очистить поиск')])
       : h('p', { class: 'empty-note', style: { padding: '20px' } }, F === 'off' ? 'Всё готовое уже на читалке.' : 'Здесь пусто.')));
 }
@@ -385,7 +388,29 @@ export function treeRows(node, { isOpen, folderRow, leafRow, limit = 3000 }) {
     for (const lf of nd.leaves) { if (n++ > limit) return; out.push(ind(leafRow(lf, depth), depth)); }
   };
   walk(node, 0);
+  out.cut = n > limit; // показана часть: дальше - следующей порцией при прокрутке
   return out;
+}
+
+/* ---------------------------------------------------------------- длинные списки - порциями */
+/** Строки рисуются порциями: сначала столько, сколько видно (с запасом), следующие - когда до конца списка
+ *  остаётся меньше экрана. Так список из сотен книг или томов открывается и переключается сразу. */
+export const LIST_STEP = 150;
+export function moreRows(onMore) {
+  const el = h('div', { class: 'more-rows', 'aria-hidden': 'true' });
+  requestAnimationFrame(() => {
+    const root = el.closest('.blist') || null; if (!el.isConnected) return;
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); onMore(); } }, { root, rootMargin: '0px 0px 900px 0px' });
+    io.observe(el);
+  });
+  return el;
+}
+/** сколько строк рисовать: своё число для каждого вида списка - при смене вида, отбора или поиска снова с начала */
+export function listLimit(S, slot, key) {
+  S._lim = S._lim || {};
+  const st = S._lim[slot];
+  if (!st || st.key !== key) S._lim[slot] = { key, n: LIST_STEP };
+  return S._lim[slot];
 }
 /** метка серии в «Готовом»: сколько на читалке */
 function groupChip(n, on, wait, conn) {

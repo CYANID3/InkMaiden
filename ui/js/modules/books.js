@@ -8,7 +8,7 @@
 import { call, on, pickFolder, openPath } from '../api.js';
 import { $, h, fill, icon, size, plural, toast, dialog, busy, lock, progress as opProgress, loading, menuButton, selectMenu, mzEmpty } from '../ui.js';
 import * as CV from '../covers.js';
-import { flowBar, modelReady, outLine, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, stateChip, shortDate, buildTree, treeRows, treeTwisty } from '../upload.js';
+import { moreRows, listLimit, LIST_STEP, flowBar, modelReady, outLine, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, stateChip, shortDate, buildTree, treeRows, treeTwisty } from '../upload.js';
 import { whereDrawer } from '../where.js';
 import { optRow, ctlRow } from '../help.js';
 import { epubFromPage, fb2FromPage, makeEditable, editCmd, editState } from '../textedit.js';
@@ -312,7 +312,7 @@ function tags(it) {
 
 // список: шапка (название, сколько, отбор, поиск) и книги под ней - как «Тома» у комиксов
 function listPanel() {
-  const rows = visible(), lim = S.limit || 300;
+  const rows = visible(), RL = listLimit(S, 'src', [S.filter, S.q, S.scope, dirsOn() ? 't' : 'f'].join('|')), lim = RL.n;
   const n = f => scoped().filter(f).length;
   const F = [['all', S.scope ? 'В подпапке' : 'Все', () => true], ['cover', 'Без обложки', i => !i.error && !hasCover(i)],
     ['edit', 'Есть правки', i => pending(i.index)], ['err', 'Не читаются', i => !!i.error]].filter(([id, , f]) => id === 'all' || id === S.filter || n(f));
@@ -339,12 +339,12 @@ function listPanel() {
       actions: [h('button', { class: 'btn quiet', disabled: !!S.busy, title: 'Сохранить в папку только выбранные (даже если они уже готовы)', onclick: () => run({ list: picked }) }, 'Сохранить выбранные'),
         h('button', { class: 'btn apply', disabled: !!S.busy, title: 'Сохранить выбранные и добавить их в «На читалку»', onclick: () => sendSrc(picked) }, h('span', { html: icon('apply') }), `На читалку: ${picked.length}`)] }) : null,
     h('div', { class: 'blist ready-list', role: 'listbox', 'aria-label': 'Книги' },
-      rows.length && dirsOn() ? bookTree(rows, bookRow, sel, multi)
+      rows.length && dirsOn() ? bookTree(rows, bookRow, sel, multi, RL)
       : rows.length ? rows.slice(0, lim).map(bookRow)
         : S.q.trim() ? mzEmpty('ask', `По «${S.q.trim()}» ничего нет`, `Поиск идёт по названию, автору и серии${S.scope ? ` в подпапке «${S.scope.split('/').pop()}»` : ''}. Попробуйте другое слово${S.scope ? ' или покажите всю папку' : ''}.`,
             [S.scope ? h('button', { class: 'btn', onclick: () => setScope('') }, 'Искать во всей папке') : null, h('button', { class: 'btn quiet', onclick: () => { S.q = ''; render(); } }, 'Очистить поиск')])
           : mzEmpty('ask', 'Под этот отбор книг нет', 'Покажите все книги - или выберите другой отбор над списком.', [h('button', { class: 'btn', onclick: () => { S.filter = 'all'; render(); } }, 'Показать все')]),
-      !dirsOn() && rows.length > lim ? h('button', { class: 'btn quiet', style: { margin: '8px auto', display: 'flex' }, onclick: () => { S.limit = lim + 300; render(); } }, `Показать ещё ${Math.min(300, rows.length - lim)}`) : null));
+      !dirsOn() && rows.length > lim ? moreRows(() => { RL.n += LIST_STEP * 2; render(); }) : null));
   function bookRow(it) { const b = book(it);
         return rowEl({ multi, checked: sel.has(it.index), picked: it.index === S.sel, tip: it.rel,
           cover: coverEl(it, 120, 'cov'), title: b.title,
@@ -363,12 +363,12 @@ const dirsOn = () => S.groupBy !== 'list' && hasDirs();
 const groupSeg = () => hasDirs() ? h('div', { class: 'seg group-by', role: 'group', 'aria-label': 'Как показывать' },
   [['dirs', 'По папкам'], ['list', 'Списком']].map(([id, label]) => h('button', { 'aria-pressed': (S.groupBy === 'list' ? 'list' : 'dirs') === id,
     onclick: () => { if ((S.groupBy === 'list' ? 'list' : 'dirs') !== id) { S.groupBy = id; save(); render(); } } }, label))) : null;
-function bookTree(rows, bookRow, sel, multi) {
+function bookTree(rows, bookRow, sel, multi, RL) {
   const top = buildTree(rows.map(it => ({ data: it, path: String(it.rel).replace(/\\/g, '/').split('/').filter(Boolean).slice(0, -1) })));
   const shut = S.shut = S.shut || new Set(), open = S.open = S.open || new Set(), q = !!(S.q || '').trim();
   const isOpen = (k, depth) => q || open.has(k.key) || (depth === 0 && top.kids.size <= 2 && !shut.has(k.key));
   const flip = (k, depth) => { if (isOpen(k, depth)) { open.delete(k.key); shut.add(k.key); } else { open.add(k.key); shut.delete(k.key); } render(); };
-  return treeRows(top, { isOpen, leafRow: bookRow, limit: 5000,
+  const out = treeRows(top, { isOpen, leafRow: bookRow, limit: RL.n,
     folderRow: (k, depth, isO) => { const its = k.all.filter(i => !i.error), allSel = its.length > 0 && its.every(i => sel.has(i.index)), nd = k.kids.size;
       const saved = k.all.filter(i => S.done.has(i.index)).length, edits = k.all.filter(i => pending(i.index)).length, bytes = k.all.reduce((a, i) => a + (i.size || 0), 0);
       const n = k.all.length, conn = !!C.work().connected, onR = k.all.filter(i => (readyOf(i) || {}).onReader === 'same').length;
@@ -383,6 +383,7 @@ function bookTree(rows, bookRow, sel, multi) {
           { label: 'Показать в папке', onClick: () => openPath(`${S.root}/${k.parts.join('/')}`.replace(/\//g, '\\')).catch(e => toast(String(e))) }],
         onToggle: () => { if (allSel) its.forEach(i => sel.delete(i.index)); else its.forEach(i => sel.add(i.index)); render(); },
         onClick: () => flip(k, depth), onOpen: () => flip(k, depth) }); } });
+  return out.cut ? [...out, moreRows(() => { RL.n += LIST_STEP * 2; render(); })] : out;
 }
 /** из «Готово для читалки» - к исходной книге в окне правки */
 function editFromReady(f) {
@@ -629,7 +630,10 @@ function versionsTab(it) {
       h('span', { class: 'vp-line' + (onR === 'same' ? ' on' : '') }),
       step('apply', 'На читалке', onR === 'same' ? 'done' : onR === 'diff' ? 'todo' : 'off',
         !d.connected ? 'читалка не подключена' : onR === 'same' ? 'та же версия, что в готовом' : onR === 'diff' ? 'там другая версия' : out ? 'ещё не отправлена' : '-',
-        out && d.connected && onR !== 'same' ? h('button', { class: 'btn apply', onclick: () => { const r = String(out.rel).replace(/\\/g, '/'); Q.addAndGo(C, [{ src: out.path, dst: [d.readerDirs.books, r.split('/').slice(0, -1).join('/')].filter(Boolean).join('/'), kind: 'books', label: r.split('/').pop() }]); } }, 'На читалку') : null))),
+        // на читалке такая же - можно перезаписать нарочно (обложка и название в библиотеке читалки тоже обновятся)
+        out && d.connected ? h('button', { class: onR === 'same' ? 'btn' : 'btn apply', title: onR === 'same' ? 'Записать книгу на читалку ещё раз и обновить её обложку и название в библиотеке читалки' : null,
+          onclick: () => { const r = String(out.rel).replace(/\\/g, '/'); Q.addAndGo(C, [{ src: out.path, dst: [d.readerDirs.books, r.split('/').slice(0, -1).join('/')].filter(Boolean).join('/'), kind: 'books', label: r.split('/').pop(), force: onR === 'same' || undefined }]); } },
+          onR === 'same' ? 'Перезаписать на читалке' : 'На читалку') : null))),
     h('section', { class: 'vcard' }, h('h3', { class: 'vh-title' }, 'История'),
     h('ol', { class: 'vh' },
       dirty ? ev('now', 'сейчас', 'Ваши правки', 'ещё не в готовой книге - нажмите «Сохранить»', []) : null,
@@ -762,7 +766,7 @@ async function scan(path, quiet) {
   // правки книг (название, автор, текст) переживают «Обновить» той же папки - переносятся по пути книги
   const keep = path === S.root ? new Map((S.items || []).filter(i => S.ed[i.index]).map(i => [i.rel, S.ed[i.index]])) : new Map();
   const selRel = path === S.root && S.items && S.items[S.sel] ? S.items[S.sel].rel : null;
-  Object.assign(S, { root: path, busy: 'scan', gen: (S.gen || 0) + 1, scanP: null, ed: {}, status: {}, sel: -1, own: {}, ownQ: [], limit: 300 });
+  Object.assign(S, { root: path, busy: 'scan', gen: (S.gen || 0) + 1, scanP: null, ed: {}, status: {}, sel: -1, own: {}, ownQ: [], _lim: {} });
   S.thumbs.clear(); render();
   try {
     const r = await call('books_scan', { args: { path, txt: S.txt } });
@@ -808,9 +812,15 @@ const fresh = () => scoped().filter(i => !i.error && !S.done.has(i.index));
 function select(i) { if (S.sel === i) return; S.sel = i; render(); }
 
 /** своя картинка → JPEG ровно того размера, в каком загружена (без обрезки и уменьшения); JPEG без изменений - как есть */
+const b64Of = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode(...u8.subarray(i, i + 32768)); return btoa(s); };
 async function imageJpeg(url, W, H, gray) {
   if (!gray && /^data:image\/jpe?g;base64,/i.test(url)) return url.split(',')[1];
-  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+  // обложка от программы приходит ссылкой (inkimg): JPEG берём как есть, без пережатия
+  if (!gray && /^(http:\/\/inkimg\.localhost|inkimg:)/.test(url)) {
+    try { const r = await fetch(url); if (/jpe?g/i.test(r.headers.get('Content-Type') || '')) return b64Of(new Uint8Array(await r.arrayBuffer())); } catch { /* ниже - через картинку */ }
+  }
+  // crossOrigin: картинку по ссылке программы можно перерисовать на холсте (иначе холст «закрыт» для чтения)
+  const img = await new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = rej; i.src = url; });
   const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
   const g = c.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); // прозрачное (PNG) - на белом

@@ -39,7 +39,7 @@ pub fn read(path: &Path, want: Option<&[usize]>) -> Result<Content, String> {
     match kind {
         Kind::Zip => {
             let f = std::fs::File::open(path).map_err(|e| e.to_string())?;
-            let mut z = zip::ZipArchive::new(f).map_err(|e| format!("ZIP повреждён: {e}"))?;
+            let mut z = zip::ZipArchive::new(f).map_err(|_| "Архив повреждён и не открывается".to_string())?;
             let mut names: Vec<(usize, String)> = (0..z.len()).filter_map(|i| z.by_index_raw(i).ok().map(|e| (i, e.name().to_string()))).collect();
             if let Some((i, _)) = names.iter().find(|(_, n)| n.to_lowercase().ends_with("comicinfo.xml")) {
                 let mut b = vec![]; if let Ok(mut e) = z.by_index(*i) { let _ = e.read_to_end(&mut b); ci = Some(b) }
@@ -48,7 +48,7 @@ pub fn read(path: &Path, want: Option<&[usize]>) -> Result<Content, String> {
             names.sort_by_key(|(_, n)| sort_key(n));
             for (k, (i, n)) in names.iter().enumerate() {
                 let need = want.map(|w| w.contains(&k)).unwrap_or(true);
-                let data = if need { let mut e = z.by_index(*i).map_err(|e| e.to_string())?; let mut b = Vec::with_capacity(e.size() as usize); e.read_to_end(&mut b).map_err(|e| format!("ZIP повреждён: {e}"))?; Some(b) } else { None };
+                let data = if need { let mut e = z.by_index(*i).map_err(|e| e.to_string())?; let mut b = Vec::with_capacity(e.size() as usize); e.read_to_end(&mut b).map_err(|_| "Архив повреждён: страница не читается".to_string())?; Some(b) } else { None };
                 all.push((n.clone(), data));
             }
             return Ok(finish(all, ci));
@@ -66,11 +66,11 @@ pub fn read(path: &Path, want: Option<&[usize]>) -> Result<Content, String> {
             for (n, b) in got { if n.to_lowercase().ends_with("comicinfo.xml") { ci = Some(b) } else { all.push((n, Some(b))) } }
         }
         Kind::Rar => {
-            let mut a = unrar::Archive::new(path).open_for_processing().map_err(|e| format!("RAR не открылся: {e}"))?;
-            while let Some(h) = a.read_header().map_err(|e| format!("RAR повреждён: {e}"))? {
+            let mut a = unrar::Archive::new(path).open_for_processing().map_err(|_| "Архив RAR не открывается: возможно, он повреждён или защищён паролем".to_string())?;
+            while let Some(h) = a.read_header().map_err(|_| "Архив RAR повреждён".to_string())? {
                 let n = h.entry().filename.to_string_lossy().to_string();
                 a = if h.entry().is_file() && (is_page(&n) || n.to_lowercase().ends_with("comicinfo.xml")) {
-                    let (b, rest) = h.read().map_err(|e| format!("RAR повреждён: {e}"))?;
+                    let (b, rest) = h.read().map_err(|_| "Архив RAR повреждён".to_string())?;
                     if n.to_lowercase().ends_with("comicinfo.xml") { ci = Some(b) } else { all.push((n, Some(b))) }
                     rest
                 } else { h.skip().map_err(|e| e.to_string())? };

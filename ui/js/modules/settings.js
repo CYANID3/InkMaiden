@@ -1,5 +1,6 @@
 // «Настройки»: общие, папки и история, данные и сброс, и по разделу на каждую сохранённую читалку
 // (название, папки на компьютере и на читалке, профиль, «Сделать текущей», «Забыть»).
+import * as UPD from '../update.js';
 import { HELP, GROUPS } from '../help.js';
 import { call, openPath, pickFolder } from '../api.js';
 import { h, fill, toast, size, inch, date, icon, dialog, menuButton, plural, maidy } from '../ui.js';
@@ -54,6 +55,10 @@ function general() {
       toggle('backup', 'Сохранять прежнюю иконку сна', 'Перед заменой старая иконка копируется на компьютер - её можно вернуть.'),
       toggle('openFolderAfterSave', 'Открывать папку с готовым', 'После сохранения книг и комиксов открывать её в проводнике. Обычно не нужно - готовое и так видно в разделе: «Готовое» в строке сверху.'),
       toggle('diagAutoRemove', 'Убирать проверку с читалки после отчёта', 'Когда отчёт о читалке получен, программа сама уберёт с неё свою проверку.')),
+    h('section', { class: 'panel' }, h('h2', {}, 'Обновления'),
+      h('div', { class: 'upd-row' }, h('b', {}, `Версия ${C.info.version}`),
+        h('button', { class: 'btn', onclick: async e => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Проверяю…'; await UPD.check(C); b.disabled = false; b.textContent = 'Проверить обновления'; } }, 'Проверить обновления')),
+      toggle('updateCheck', 'Проверять при запуске', 'Если выйдет новая версия, вверху появится кнопка «Обновить».')),
     h('section', { class: 'panel' }, h('div', { class: 'mz-about' }, h('div', {},
       h('div', { class: 'brandline' }, h('img', { src: 'img/icon.png', alt: '' }), h('b', {}, 'InkMaiden')),
       h('p', { class: 'hint', style: { margin: '8px 0 0' } }, `Версия ${C.info.version} · знает ${C.info.models.length} ${plural(C.info.models.length, 'модель', 'модели', 'моделей')} PocketBook`),
@@ -271,7 +276,7 @@ function device(d) {
         h('div', { class: 'spec' }, h('small', {}, 'Проверка'), h('b', {}, d.verified ? 'подключалась к этому компьютеру' : 'не подключалась'))),
       h('div', { class: 'field' }, h('span', {}, 'Версия прошивки'),
         h('input', { class: 'input', value: d.firmware || '', placeholder: 'по USB не видно - например, U743K3.6.10.2433', onchange: e => save({ firmware: e.target.value }) }),
-        h('small', {}, 'На читалке: Настройки → О устройстве → Программное обеспечение.'))),
+        h('small', {}, 'На читалке: Настройки → Об устройстве → Программное обеспечение.'))),
     // одна и та же читалка записана дважды или её прежняя папка осталась без записи (после сброса / «Забыть»)
     sameReader(d),
     h('section', { class: 'panel' }, h('h2', {}, 'Забыть читалку'),

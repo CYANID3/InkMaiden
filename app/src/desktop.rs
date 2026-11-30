@@ -150,8 +150,9 @@ fn backup(app: &App, device: &str, root: &Path) -> Result<String, String> {
 }
 
 /// Записать план на читалку (вызывается только из «На читалку»)
-#[tauri::command]
+#[tauri::command(async)]
 pub fn desktop_apply(app: tauri::State<App>, device: String, plan: Plan) -> Result<Vec<String>, String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let root = app.connected_root(&device).ok_or("Читалка не подключена.")?;
     let stamp = backup(&app, &device, &root)?;
     let mut log = vec![format!("прежние файлы - копия на компьютере ({stamp})")];
@@ -188,8 +189,9 @@ pub fn desktop_apply(app: tauri::State<App>, device: String, plan: Plan) -> Resu
 }
 
 /// Резервные копии на компьютере: [{ stamp, files: [..], factory }]
-#[tauri::command]
+#[tauri::command(async)]
 pub fn desktop_backups(app: tauri::State<App>, device: String) -> Vec<Value> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let mut out = vec![];
     if let Ok(rd) = std::fs::read_dir(backups(&app, &device)) {
         for e in rd.flatten() {
@@ -203,8 +205,9 @@ pub fn desktop_backups(app: tauri::State<App>, device: String) -> Vec<Value> {
 }
 
 /// Вернуть из копии (stamp) или к заводскому ("factory": своя копия view.json удаляется) - только из «На читалку»
-#[tauri::command]
+#[tauri::command(async)]
 pub fn desktop_restore(app: tauri::State<App>, device: String, stamp: String) -> Result<Vec<String>, String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let root = app.connected_root(&device).ok_or("Читалка не подключена.")?;
     let now = backup(&app, &device, &root)?;
     let mut log = vec![format!("текущие файлы - копия на компьютере ({now})")];
@@ -234,8 +237,9 @@ pub fn desktop_restore(app: tauri::State<App>, device: String, stamp: String) ->
 }
 
 /// Значок для своего приложения: BMP (уже готовые байты из окна) → в папку программы, для переноса в applications/icons
-#[tauri::command]
+#[tauri::command(async)]
 pub fn desktop_icon_save(app: tauri::State<App>, device: String, name: String, icon: String, focused: String) -> Result<Vec<String>, String> {
+    let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let name: String = name.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-').collect();
     if name.is_empty() { return Err("Пустое имя значка.".into()) }
     let dir = pc_dir(&app, &device).join("icons");

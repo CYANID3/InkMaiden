@@ -17,7 +17,7 @@ export async function thumbOf(src, w = 300) {
   let img = src;
   if (typeof src.getContext !== 'function' && 'size' in src) { // Blob (в т. ч. из окна редактора - instanceof там не работает)
     const url = URL.createObjectURL(src);
-    img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; }).finally(() => setTimeout(() => URL.revokeObjectURL(url), 1000));
+    img = await new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = rej; i.src = url; }).finally(() => setTimeout(() => URL.revokeObjectURL(url), 1000));
   }
   const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, k = Math.min(1, w / iw);
   const c = document.createElement('canvas'); c.width = Math.round(iw * k); c.height = Math.round(ih * k);

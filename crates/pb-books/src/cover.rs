@@ -47,7 +47,7 @@ pub fn epub(z: &mut ZipBook, jpeg: &[u8]) -> Result<(), String> {
     let pkg = doc.root_element();
     let dir = dir_of(&opf);
     let (md, mf, sp) = (child(pkg, "metadata"), child(pkg, "manifest"), child(pkg, "spine"));
-    let (Some(md), Some(mf), Some(sp)) = (md, mf, sp) else { return Err("OPF без metadata/manifest/spine".into()) };
+    let (Some(md), Some(mf), Some(sp)) = (md, mf, sp) else { return Err("EPUB повреждён: внутри нет описания книги".into()) };
     // новые элементы - с тем же префиксом, что у соседей (<opf:item>): простые разборщики ищут теги по имени
     let (pm, pf, ps) = (prefix_of(&src, &md), prefix_of(&src, &mf), prefix_of(&src, &sp));
     let mut ed = Edits::default();

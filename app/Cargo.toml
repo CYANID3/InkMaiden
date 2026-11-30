@@ -20,6 +20,9 @@ pb-books = { path = "../crates/pb-books" }
 base64 = "0.22"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 rayon = "1"
+# обновление из релизов GitHub: HTTPS без системных библиотек, проверка контрольной суммы
+ureq = { version = "2", default-features = false, features = ["tls", "json"] }
+sha2 = "0.10"
 image = { version = "0.25", default-features = false, features = ["png", "ico", "bmp", "jpeg", "gif", "webp"] }
 
 [target.'cfg(windows)'.dependencies]

@@ -3,7 +3,7 @@
 // или по отметке; готовое ложится в папку читалки Manga или Comics (PB743K3\Manga), оттуда - на читалку в Manga/Comics.
 import { call, on, pickFolder, openPath } from '../api.js';
 import { $, $$, h, fill, inch, size, plural, pct, toast, dialog, icon, busy, lock, menuButton, selectMenu, progress, loading, mzEmpty } from '../ui.js';
-import { flowBar, modelReady, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, stateChip, treeTwisty, buildTree, treeRows } from '../upload.js';
+import { moreRows, listLimit, LIST_STEP, flowBar, modelReady, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, stateChip, treeTwisty, buildTree, treeRows } from '../upload.js';
 import { whereDrawer } from '../where.js';
 import { optRow, ctlRow } from '../help.js';
 import * as Queue from '../queue.js';
@@ -19,6 +19,8 @@ function save() {
   C.set('comics', v).catch(() => {});
 }
 // профиль читалки: текущая или другая сохранённая (для сравнения в предпросмотре)
+const localModel = () => { const d = (C.work && C.work()) || C.device('Local'), m = d && (C.info.models || []).find(x => x.code === d.code); return m ? m.name : ''; };
+const rdName = rd => S.reader === 'Local' ? (localModel() || 'читалки') : rd.name;
 const reader = id => { const d = C.device(id || S.reader); return d && d.reader; };
 // шаблон названий для выбранной подпапки: свой (из tplByDir, у ближайшей папки) или общий
 const nrm = d => String(d || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
@@ -251,7 +253,7 @@ function fine() {
     h('summary', {}, 'Тонкая настройка'),
     h('div', { class: 'fine-grid' },
       h('div', { class: 'field' }, h('span', {}, 'Высота страницы, px'), h('input', { class: 'input', type: 'number', min: 0, max: 8000, step: 100, value: o.max_height, onchange: e => set('max_height', +e.target.value || 0) }),
-        h('small', {}, `Экран «${rd.name}» - ${rd.screen.height} px. 0 - как в исходнике.`)),
+        h('small', {}, `Экран «${rdName(rd)}» - ${rd.screen.height} px. 0 - как в исходнике.`)),
       h('div', { class: 'field' }, h('span', {}, 'Качество JPEG'), range('quality', 30, 100), h('small', {}, '80–85 на e-ink неотличимо от оригинала.')),
       h('div', { class: 'field' }, h('span', {}, 'Чёрно-белые страницы'), seg('gray', [['off', 'Как есть'], ['auto', 'Серым'], ['all', 'Всё серым']])),
       h('div', { class: 'field' }, h('span', {}, 'Сохранять ч/б как'), seg('bw_format', [['auto', 'Что легче'], ['auto4', 'Ещё легче'], ['png16', 'PNG 16'], ['jpeg', 'JPEG']]),
@@ -416,7 +418,7 @@ function listPanel() {
         onClick: () => { open ? S.open.delete(k) : S.open.add(k); render(); }, onOpen: () => { open ? S.open.delete(k) : S.open.add(k); render(); } }),
         ...(open ? idx.map(i => volRow(i, true)) : [])]; });
   };
-  const lim = S.limit || 200;
+  const RL = listLimit(S, 'src', [S.groupBy, S.kfilter, S.q, S.scope].join('|')), lim = RL.n;
   // по папкам: папки и подпапки как на диске, внутри - тома (манга и комиксы вместе)
   const dirs = S.groupBy !== 'series';
   const vis = dirs ? [...inSc].filter(i => { const it = S.items[i], k = kindOf(it);
@@ -451,8 +453,9 @@ function listPanel() {
         { label: 'Показать в папке', onClick: () => openPath(`${p.root}/${p.rel}`.replace(/\//g, '\\')).catch(e => toast(String(e))) }].filter(Boolean),
       onToggle: () => { if (allSel) idx.forEach(i => sel.delete(i)); else idx.forEach(i => sel.add(i)); render(); },
       onClick: () => { S.selDir = k.key; render(); }, onOpen: () => flipDir(k, depth) }); };
-  const treeList = () => vis.length ? [...treeRows(top, { isOpen: dirOpen, folderRow: dirRow, leafRow: i => volRow(i, 'tree'), limit: lim * 10 }),
-      vis.length > lim * 10 && !q ? h('small', { class: 'hint', style: { margin: '8px 12px' } }, 'Показана часть: сверните папки или найдите том поиском.') : null]
+  const treeList = () => { if (!vis.length) return null; const rows = treeRows(top, { isOpen: dirOpen, folderRow: dirRow, leafRow: i => volRow(i, 'tree'), limit: lim });
+    return [...rows, rows.cut ? moreRows(() => { RL.n += LIST_STEP * 2; render(); }) : null]; };
+  const treeEmpty = () => vis.length ? null
     : q ? mzEmpty('ask', `По «${(S.q || '').trim()}» ничего нет`, 'Поиск идёт по названиям томов и папок.', [h('button', { class: 'btn quiet', onclick: () => { S.q = ''; render(); } }, 'Очистить поиск')])
       : mzEmpty('ask', 'Под этот отбор томов нет', null, [h('button', { class: 'btn', onclick: () => { S.kfilter = 'all'; render(); } }, 'Показать все')]);
   const groupSeg = h('div', { class: 'seg group-by', role: 'group', 'aria-label': 'Как показывать' },
@@ -472,11 +475,11 @@ function listPanel() {
     picked.length ? selBar({ count: picked.length, bytes: picked.reduce((a, i) => a + (S.items[i].size || 0), 0), onClear: () => { sel.clear(); render(); },
       actions: [h('button', { class: 'btn quiet', disabled: !!S.busy, title: 'Сохранить в папку только выбранные (даже если уже готовы)', onclick: () => run('copies', { list: picked }) }, 'Сохранить выбранные'),
         h('button', { class: 'btn apply', disabled: !!S.busy, onclick: () => sendSel(picked) }, h('span', { html: icon('apply') }), `На читалку: ${picked.length}`)] }) : null,
-    h('div', { class: 'blist ready-list', role: 'listbox', 'aria-label': dirs ? 'Папки и тома' : 'Серии' }, dirs ? treeList() : shown.length
+    h('div', { class: 'blist ready-list', role: 'listbox', 'aria-label': dirs ? 'Папки и тома' : 'Серии' }, dirs ? (treeList() || treeEmpty()) : shown.length
       ? shown.slice(0, lim).flatMap(g => [serRow(g), ...(S.open.has(g.key) || g.hit ? subRows(g) : [])])
       : q ? mzEmpty('ask', `По «${(S.q || '').trim()}» ничего нет`, 'Поиск идёт по названию серии, папке и именам томов.', [h('button', { class: 'btn quiet', onclick: () => { S.q = ''; render(); } }, 'Очистить поиск')])
         : mzEmpty('ask', 'Под этот отбор серий нет', null, [h('button', { class: 'btn', onclick: () => { S.kfilter = 'all'; render(); } }, 'Показать все')]),
-      !dirs && shown.length > lim ? h('button', { class: 'btn quiet', style: { margin: '8px auto', display: 'flex' }, onclick: () => { S.limit = lim + 200; render(); } }, `Показать ещё ${Math.min(200, shown.length - lim)}`) : null));
+      !dirs && shown.length > lim ? moreRows(() => { RL.n += LIST_STEP * 2; render(); }) : null));
 }
 /** справа сверху: выбранная серия - манга или комикс, куда ляжет, быстрые действия */
 function serCard() {
@@ -758,7 +761,8 @@ function drawSheet() {
   const others = C.dev.devices.filter(d => d.id !== S.reader);
   fill(P.sheet, 
     h('header', { class: 'sheet-head' },
-      h('h2', {}, `Как будет на «${rd.name}»`),
+      // без читалки - название выбранной модели, а не «Без читалки»
+      h('h2', {}, S.reader === 'Local' ? `Как будет на ${localModel() || 'читалке'}` : `Как будет на «${rd.name}»`),
       others.length ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: P.others, onchange: e => { P.others = e.target.checked; loadPage() } }), 'И на других читалках') : null,
       selectMenu({ value: P.index, label: 'Том', options: volOptions(), width: 420, cls: 'vol-pick', onChange: v => { P.index = +v; P.page = 2; drawSheet(); loadPage(); } }),
       h('div', { class: 'pager' },
@@ -831,7 +835,7 @@ function drawFoot(d) {
   const heavier = r.bytes > d.orig.bytes;
   const notes = [];
   if (r.why) notes.push(r.why.charAt(0).toUpperCase() + r.why.slice(1) + '.');
-  if (rd.screen.height > S.opt.max_height && S.opt.max_height > 0) notes.push(`Страница меньше экрана «${rd.name}» - на читалке она растянется и станет чуть мягче.`);
+  if (rd.screen.height > S.opt.max_height && S.opt.max_height > 0) notes.push(`Страница меньше экрана «${rdName(rd)}» - на читалке она растянется и станет чуть мягче.`);
   if (r.levels === 4) notes.push('Мало оттенков серого - проверьте серые заливки. Щелчок по читалке - увидеть в настоящую величину.');
   if (S.opt.color_fix && d.kind === 'bw' && rd.screen.color) notes.push('«Сочнее цвета» меняет только цветные страницы.');
   const v = P.vol;

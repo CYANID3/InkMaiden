@@ -735,3 +735,54 @@ main.js держит по контейнеру `.page-host` на раздел и
 - «—» → «-» во всех исходниках, текстах и документах. Оставлено: имя файла книги `${a} — ${t}` (books.js) и его описание
   в help.js (иначе готовые книги получат новые имена и задвоятся), классы символов в регулярках разбора названий
   (pb-comics names.rs, pb-books txt.rs) и HTML-сущность &mdash; (text.rs). dev/mock.js: пути без имени пользователя.
+
+## 0.19.18 - верхнее меню
+- theme.css: .nav-item > span (значок) - flex 18×18, svg block + translateY(1px) (оптический центр строчных букв);
+  gap 10px, padding 0 18px 0 15px, высота 38px, между пунктами 6px. .cur - высота 38px, padding 0 18px 0 10px, gap 12px;
+  .top-right gap 10px. Замер: центры значка и надписи совпадают с центром кнопки (0 px).
+
+## 0.19.18 - верхнее меню
+- theme.css: .nav-item > span (значок) - flex 18×18 вместо inline (из-за базовой линии значок стоял выше надписи),
+  svg translateY(1px) - оптическая середина строчных букв; gap 10px, высота 38px, отступы 15/18px, между пунктами 6px.
+  .cur - высота 38px, отступы 11/16px, gap 11px, фото 22×28 со скруглением. Узкое окно (≤1180px) - отступы 12px.
+
+## 0.19.19
+- welcome.js .wl-lead: «Книги с обложками, манга без лишнего веса, свои обои и иконка сна - всё для вашей PocketBook в одном месте.»
+
+## 0.19.20 - принудительная перезапись книги
+- pb_core::files::same_content: файлы до 64 МБ сравниваются целиком (раньше - 3 куска по 64 КБ, правка в середине
+  файла того же размера давала «same»). Тест в plan_same.
+- books.js versionsTab: на читалке такая же - кнопка «Перезаписать на читалке», пункт очереди с force: true.
+  queue.js add: повторный пункт с force помечает уже ждущий. uploads.js check: same + force → сразу в P.replace;
+  дальше queue_run пишет файл и refresh_books обновляет cover_chache и books_impl (как при замене).
+- В планах: вынести тексты интерфейса в файлы перевода (Fluent / Intl.PluralRules) для других языков.
+- Окно без подвисаний: 40 синхронных команд → #[tauri::command(async)] (идут в пуле потоков, не в главном);
+  crate::serial() - общий замок, команды по-прежнему по одной (без гонок в Readers/*). ready_remove → remove_ready
+  для вызова изнутри других команд (иначе замок ждал бы сам себя). open_folder, comics_mode_opt, sleep_unpend - как были.
+- app/src/img.rs: протокол inkimg (http://inkimg.localhost/<n> в WebView2) - JPEG обложек (books_cover, books_file_info)
+  и страниц предпросмотра комиксов байтами вместо data:base64; хранилище до 120 МБ, Cache-Control immutable,
+  ACAO *. books.js imageJpeg: JPEG по ссылке берётся fetch без пережатия; Image.crossOrigin для холстов.
+- Списки порциями: upload.js moreRows (IntersectionObserver, запас 900px) + listLimit(S, slot, key) - 150 строк,
+  +300 при подходе к концу, сброс при смене вида/отбора/поиска; treeRows → out.cut. Книги, комиксы, «Готовое».
+- api.js call → human(): системные ошибки Windows (os error 2/3/5/21/32/112/123/145 и их тексты) - понятным текстом,
+  своё начало сообщения сохраняется, исходный текст - в консоль. pb-books/pb-comics: «OPF без …», «ZIP/RAR повреждён: …»
+  → простые фразы без английских подробностей. «Моё устройство» → «Читалка»; «О устройстве» → «Об устройстве».
+- Cargo.toml release: lto = "fat", codegen-units = 1.
+
+## 1.19.21 - обновление, сводка «На читалку», перезапись
+- Версия 1.19.21 (как теги выпусков GitHub: 1.18.0, 1.19.17); сравнение - числами по частям (update::newer).
+- app/src/update.rs: update_check (GET api.github.com/repos/CYANID3/InkMaiden/releases/latest, ureq + rustls) →
+  { current, latest, newer, notes, page, asset{name,size,url,digest} }; pick_asset: InkMaiden.exe → *.exe → *win*.zip.
+  update_install: скачивание в <папка программы>/InkMaiden.update.part с событиями update://progress, проверка размера,
+  sha256 из asset.digest, «MZ»; zip - извлекается InkMaiden.exe; swap: exe → exe.old, новый → exe (при ошибке откат),
+  запуск новой копии, app.exit(0). cleanup() при запуске убирает .old и остатки. Нет прав на папку - понятное сообщение.
+  Тесты versions / picks_exe / swap_and_back (проверены отдельной сборкой этих функций на Linux).
+- ui/js/update.js: auto (behavior.updateCheck, не чаще 12 ч, config.updateLast, updateSkip), кнопка #upd в .top-right,
+  окно «Доступна версия» (заметки выпуска простым текстом), прогресс, ошибки; «Настройки» → «Обновления». api.js openUrl.
+- uploads.js: summary() над списком (queue_sizes - размеры на компьютере, без читалки; виды, объём, место, время,
+  перезапись); forceItem у строки и группы (Q.updateMany force), пометка «перезапишу».
+- pb_core::files::same_content: целиком - только книги (epub, fb2, fb3, zip, txt, rtf, mobi, azw3, doc(x), htm(l)) до 64 МБ.
+- comics.js: без читалки - название модели (localModel / rdName) вместо «Без читалки».
+
+## 1.19.22
+- Тексты обновления короче: в «Настройках» - «Версия …», «Проверить обновления», «Проверять при запуске»; в окне - без размера и путей.
