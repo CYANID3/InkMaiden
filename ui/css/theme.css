@@ -644,10 +644,6 @@ dialog:has(.upd-dlg) { width: min(540px, 92vw); }
    Все варианты на одной сетке: четыре одинаковые плитки в одних и тех же местах, файл движется по прямой
    через центры плиток; у «с читалки» готовая возвращается по дуге сверху. */
 .pathanim { position: relative; margin: 0; display: grid; gap: 4px; --pa-t: 12s; padding: 14px 0 10px; border-radius: 16px; background: var(--fill); }
-.pa-ctl { position: absolute; top: 10px; right: 10px; z-index: 4; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 9px; border-radius: 99px; border: 1px solid var(--line-strong); background: var(--card); color: var(--ink-2); font: 500 12.5px/1 inherit; cursor: pointer; transition: background .15s, border-color .15s; }
-.pa-ctl:hover { border-color: var(--ink-2); } .pa-ctl:focus-visible { outline: 2px solid var(--olive); outline-offset: 2px; }
-.pa-ctl span { display: inline-flex; } .pa-ctl svg { width: 14px; height: 14px; }
-.pathanim.paused .pa-step.s5 { opacity: 1; }
 .pa-switch { display: grid; gap: 10px; } .pa-seg { justify-self: start; }
 .pa-n { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 6px; border-radius: 99px; background: var(--olive); color: #fff; font: 700 11px/1 inherit; font-style: normal; vertical-align: 1px; }
 /* связь с таблицей под картинкой: столбец под курсором или в фокусе подсвечивает свою плитку */
@@ -681,7 +677,7 @@ dialog:has(.upd-dlg) { width: min(540px, 92vw); }
 .pa-cap b { font-weight: 600; } .pa-cap small { color: var(--ink-2); font-size: 12.5px; line-height: 1.35; overflow-wrap: anywhere; }
 .pa-cap.st1 { left: var(--x1); } .pa-cap.st2 { left: var(--x2); } .pa-cap.st3 { left: var(--x3); } .pa-cap.st4 { left: var(--x4); }
 /* файл: книга или том; у готового - обложка. Всегда в центре плитки */
-.pa-item { position: absolute; top: calc(var(--cy) - 30px); left: var(--x1); width: 42px; height: 56px; margin-left: -21px; box-sizing: border-box; border-radius: 5px; border: 1px solid var(--line-strong); background: #fff; display: grid; place-items: end center; padding-bottom: 4px; overflow: hidden; color: #777; font-size: 10px; font-weight: 700; z-index: 2; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+.pa-item { position: absolute; top: calc(var(--cy) - 28px); left: var(--x1); width: 42px; height: 56px; margin-left: -21px; box-sizing: border-box; border-radius: 5px; border: 1px solid var(--line-strong); background: #fff; display: grid; place-items: end center; padding-bottom: 4px; overflow: hidden; color: #777; font-size: 10px; font-weight: 700; z-index: 2; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
 .pa-cv { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 2px; padding: 3px; background: #3a6fb0; color: #fff; text-align: center; font-style: normal; }
 .pa-cv b { font-size: 8.5px; line-height: 1.1; } .pa-cv small { font-size: 7px; opacity: .85; line-height: 1.1; }
 .pa-item.manga .pa-cv { background: #3d3d3a; }
@@ -698,7 +694,7 @@ dialog:has(.upd-dlg) { width: min(540px, 92vw); }
 @keyframes pa-bm { 0%, 58% { left: var(--x3); opacity: 0; transform: scale(.72) } 61% { left: var(--x3); opacity: 1; transform: translate(10px, -6px) scale(.72) } 75%, 93% { left: var(--x4); opacity: 1; transform: scale(.66) } 100% { left: var(--x4); opacity: 0; transform: scale(.66) } }
 /* с читалки: готовая по дуге встаёт на место исходной; исходная - в «Бэкапы» */
 .pa-inplace .pa-item.b { animation-name: pa-bi; }
-@keyframes pa-bi { 0%, 58% { left: var(--x3); top: calc(var(--cy) - 30px); opacity: 0 } 61% { left: var(--x3); top: calc(var(--cy) - 30px); opacity: 1 } 65% { left: var(--x3); top: -24px } 72% { left: var(--x1); top: -24px } 77%, 93% { left: var(--x1); top: calc(var(--cy) - 30px); opacity: 1 } 100% { left: var(--x1); top: calc(var(--cy) - 30px); opacity: 0 } }
+@keyframes pa-bi { 0%, 58% { left: var(--x3); top: calc(var(--cy) - 28px); opacity: 0 } 61% { left: var(--x3); top: calc(var(--cy) - 28px); opacity: 1 } 65% { left: var(--x3); top: -70px } 72% { left: var(--x1); top: -70px } 77%, 93% { left: var(--x1); top: calc(var(--cy) - 28px); opacity: 1 } 100% { left: var(--x1); top: calc(var(--cy) - 28px); opacity: 0 } }
 .pa-inplace .pa-item.orig { animation: pa-oi var(--pa-t) ease-in-out infinite; }
 @keyframes pa-oi { 0%, 62% { left: var(--x1); opacity: 1; transform: none } 66% { left: var(--x1); opacity: 0; transform: scale(.7) } 67% { left: var(--x4); opacity: 0; transform: scale(.7) } 71%, 93% { left: var(--x4); opacity: 1; transform: none } 96% { left: var(--x4); opacity: 0 } 97% { left: var(--x1); opacity: 0 } 100% { left: var(--x1); opacity: 1 } }
 /* что изменилось в обработке - над плиткой */
@@ -722,11 +718,15 @@ dialog:has(.upd-dlg) { width: min(540px, 92vw); }
 .gd-close { margin-left: auto; gap: 6px; }
 .gd-close > span { font-size: 20px; line-height: 1; }
 .gd-wrap { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 0; }
-.gd-nav { display: flex; flex-direction: column; gap: 2px; padding: 16px 12px; border-right: 1px solid var(--line); overflow: auto; }
-.gd-nav button { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 0; border-radius: 12px; background: transparent; color: var(--ink-2); font: inherit; font-size: 14.5px; text-align: left; cursor: pointer; }
-.gd-nav button:hover { background: var(--olive-wash); color: var(--ink); }
-.gd-nav button[aria-current] { background: var(--sheet); color: var(--ink); font-weight: 600; box-shadow: var(--elev-1); }
-.gd-nav button i { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 99px; background: var(--fill); color: var(--muted); font: 700 12px/1 inherit; font-style: normal; }
+.gd-nav { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 16px 12px; border-right: 1px solid var(--line); overflow: auto; }
+.gd-nav button { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 0; border-radius: 12px; background: transparent; color: var(--ink-2); font: inherit; font-size: 14.5px; text-align: left; cursor: pointer; }
+.gd-nav button:hover { background: color-mix(in srgb, var(--olive-wash) 70%, transparent); color: var(--ink); }
+.gd-nav button[aria-current], .gd-nav button[aria-current]:hover { background: transparent; color: var(--ink); font-weight: 600; }
+/* подсветка текущей главы - одна плашка, плавно переезжает к выбранной */
+.gd-pill { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 12px; background: var(--sheet); box-shadow: var(--elev-1); pointer-events: none;
+  transition: transform .38s cubic-bezier(.22,1,.36,1), width .38s cubic-bezier(.22,1,.36,1), height .38s cubic-bezier(.22,1,.36,1); }
+.gd-pill.still { transition: none; }
+.gd-nav button i { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 99px; background: var(--fill); color: var(--muted); font: 700 12px/1 inherit; font-style: normal; font-variant-numeric: tabular-nums; transition: background-color .3s, color .3s; }
 .gd-nav button[aria-current] i { background: var(--olive); color: #fff; }
 .gd-body { overflow: auto; padding: 26px 36px 30px; }
 .gd-inner { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; min-height: 100%; }
@@ -744,7 +744,9 @@ dialog:has(.upd-dlg) { width: min(540px, 92vw); }
 .gd-lightbox span { color: rgba(255,255,255,.75); font-size: 13px; }
 .gd-steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
 .gd-steps li { counter-increment: gd; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: start; line-height: 1.5; font-size: 15px; }
-.gd-steps li::before { content: counter(gd); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 99px; background: var(--olive); color: #fff; font-size: 13px; font-weight: 700; }
+/* номера шагов - того же цвета, что метки на снимках (оранжевые: не сливаются с оливковыми кнопками) */
+.gd-steps li::before { content: counter(gd); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 99px; background: #C25B1B; color: #fff; font-size: 13px; font-weight: 700; }
+:root[data-theme="dark"] .gd-steps li::before { background: #E08A4E; color: #2A1606; }
 .gd-tip { display: flex; gap: 10px; align-items: flex-start; padding: 12px 16px; border-radius: 12px; background: var(--olive-wash); color: var(--ink-2); font-size: 14px; }
 .gd-tip > span:first-child svg { width: 18px; height: 18px; display: block; color: var(--olive-strong); margin-top: 1px; }
 .gd-faq { margin: 0; display: grid; gap: 4px; }
@@ -773,7 +775,7 @@ dialog:has(.upd-dlg) { width: min(540px, 92vw); }
 .ft-more .panel { box-shadow: none; border: 1px solid var(--line); }
 
 /* подсказка «Как это работает» в «Книгах» и «Комиксах» */
-dialog:has(.gd-hint) { width: min(820px, 94vw); }
+dialog:has(.gd-hint) { width: min(920px, 94vw); }
 .gd-hint { display: grid; gap: 14px; }
 .gd-hint .gd-steps li { font-size: 14px; }
 
@@ -789,7 +791,8 @@ dialog:has(.gd-hint) { width: min(820px, 94vw); }
   .top .nav-item:not([aria-current]):not(.nav-apply) b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 /* отклик на нажатие и мягкие переходы */
-.btn, .chip, .nav-item, .seg button, .gd-nav button { transition: background-color var(--t), color var(--t), border-color var(--t), box-shadow var(--t), transform var(--t-fast); }
+.gd-nav button { transition: background-color .12s, color .2s, transform var(--t-fast); }
+.btn, .chip, .nav-item, .seg button { transition: background-color var(--t), color var(--t), border-color var(--t), box-shadow var(--t), transform var(--t-fast); }
 .btn:active:not(:disabled), .nav-item:active, .gd-nav button:active { transform: scale(.97); }
 /* смена раздела - короткое появление; диалоги - всплывают, фон затемняется плавно */
 .page-host:not([hidden]) > .page { animation: im-page .22s var(--ease); }
@@ -808,7 +811,7 @@ dialog[open]::backdrop { animation: im-fade .22s ease; }
 .gd-shot img { transition: transform .3s var(--ease); } .gd-shot:hover img { transform: scale(1.012); }
 .gd-lightbox { animation: im-fade .2s ease; } .gd-lightbox img { animation: im-zoom .26s var(--ease); }
 @keyframes im-zoom { from { opacity: 0; transform: scale(.94); } }
-.gd-nav button[aria-current] i { animation: im-pop .3s var(--ease); }
+.gd-nav button[aria-current] i { animation: im-pop .3s var(--ease) .12s backwards; }
 @keyframes im-pop { 50% { transform: scale(1.18); } }
 /* «На читалку»: при входе сводка и группы появляются по очереди, полоса места заполняется */
 .fresh .up-sum, .fresh .up-group, .fresh .up-dev { animation: im-page .34s var(--ease) both; }
@@ -817,7 +820,7 @@ dialog[open]::backdrop { animation: im-fade .22s ease; }
 @keyframes im-grow { from { transform: scaleX(0); } }
 .up-item { transition: background-color var(--t); } .up-item:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
 @media (prefers-reduced-motion: reduce) {
-  .page-host:not([hidden]) > .page, dialog[open], dialog[open]::backdrop, .guide-page, .gd-inner > *, .gd-lightbox, .gd-lightbox img, .fresh *, .gd-nav button[aria-current] i { animation: none !important; }
+  .page-host:not([hidden]) > .page, dialog[open], dialog[open]::backdrop, .guide-page, .gd-inner > *, .gd-lightbox, .gd-lightbox img, .fresh *, .gd-nav button[aria-current] i { animation: none !important; } .gd-pill { transition: none; }
   .btn:active, .nav-item:active, .gd-nav button:active { transform: none; }
 }
 
@@ -827,7 +830,10 @@ dialog[open]::backdrop { animation: im-fade .22s ease; }
 :root[data-theme="dark"] .btn.danger-solid { color: #2B1210; }
 
 /* 1.19.28: «Как пользоваться» в списке настроек - ссылка на руководство (вместо «Справки») */
-.snav .snav-guide svg { width: 18px; height: 18px; color: var(--muted); flex: none; }
+.snav .snav-guide { justify-content: space-between; }
+.snav .snav-guide .go { display: inline-flex; color: var(--muted); transition: transform .2s var(--ease), color .2s; }
+.snav .snav-guide .go svg { width: 15px; height: 15px; }
+.snav .snav-guide:hover .go { transform: translateX(3px); color: var(--ink); }
 
 /* одна главная кнопка внизу: пока есть что сохранять, «На читалку» - контурная */
 .btn.apply.soft { background: var(--card); color: var(--ink); border-color: var(--line-strong); }
@@ -849,3 +855,181 @@ dialog[open]::backdrop { animation: im-fade .22s ease; }
 /* тёмная тема: поля и плитки чуть заметнее на фоне */
 :root[data-theme="dark"] .input, :root[data-theme="dark"] select { border-color: color-mix(in srgb, var(--ink) 10%, transparent); }
 :root[data-theme="dark"] .pa-tile:not(.bench):not(.bak):not(.reader) { border-color: color-mix(in srgb, var(--ink) 12%, transparent); }
+
+/* ---------- 1.19.28: путь файла - ровнее и плавнее.
+   Значок места - маленький в углу плитки, файл - точно в центре плитки (раньше значок снизу сдвигал всё вверх). */
+.pa-tile { place-items: center; padding: 0; }
+.pa-tile > svg { position: absolute; top: 9px; right: 9px; width: 15px; height: 15px; opacity: .75; }
+.pa-tile.reader > svg { display: none; }
+.pa-tile.reader::after { content: ""; position: absolute; bottom: 7px; left: 50%; width: 18px; height: 3px; margin-left: -9px; border-radius: 2px; background: var(--line-strong); }
+.pa-cap b { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.pa-n { margin: 0; vertical-align: 0; }
+/* «с читалки»: дуга обратного пути выше плашки «+ обложка», книга едет по дуге */
+.pa-inplace .pa-stage { margin-top: 84px; }
+.pa-back { top: -42px; height: 52px; border-radius: 18px 18px 0 0; }
+.pa-inplace .pa-tag { top: calc(var(--cy) - 84px); }
+
+/* кнопка «Пауза / Продолжить / Ещё раз»: кольцо - ход круга, значки сменяются плавно */
+.pa-ctl { position: absolute; top: 10px; right: 10px; z-index: 4; display: inline-flex; align-items: center; gap: 8px; height: 34px; min-width: 132px; padding: 0 14px 0 6px;
+  border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: var(--ink-2); font: 500 13px/1 inherit; cursor: pointer; box-shadow: var(--elev-1);
+  transition: border-color .2s, box-shadow .2s, transform .15s, background-color .2s; }
+.pa-ctl:hover { border-color: var(--line-strong); box-shadow: var(--elev-2); transform: translateY(-1px); }
+.pa-ctl:active { transform: scale(.97); }
+.pa-ctl:focus-visible { outline: 2px solid var(--olive); outline-offset: 2px; }
+.pa-ic { position: relative; width: 24px; height: 24px; flex: none; display: grid; place-items: center; }
+.pa-ring, .pa-ring svg { position: absolute; inset: 0; width: 24px; height: 24px; }
+.pa-ring svg { transform: rotate(-90deg); fill: none; stroke-width: 2; }
+.pa-ring .trk { stroke: var(--fill-2); }
+.pa-ring .prg { stroke: var(--olive); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; animation: pa-ring var(--pa-t) linear infinite; }
+@keyframes pa-ring { from { stroke-dashoffset: 100 } to { stroke-dashoffset: 0 } }
+.pa-i { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink); opacity: 0; transform: scale(.4) rotate(-60deg);
+  transition: opacity .25s, transform .35s cubic-bezier(.34,1.56,.64,1); }
+.pa-i svg { width: 11px; height: 11px; }
+.pa-i.i-play svg { margin-left: 2px; fill: currentColor; } .pa-i.i-replay svg { width: 13px; height: 13px; }
+.pathanim[data-st="play"] .i-pause, .pathanim[data-st="paused"] .i-play, .pathanim[data-st="done"] .i-replay { opacity: 1; transform: none; }
+.pathanim[data-st="done"] .pa-ring .prg { stroke-dashoffset: 0; opacity: .35; transition: opacity .4s; }
+.pa-lbl { display: inline-block; flex: 1; text-align: center; }
+/* «Ещё раз»: картинка коротко гаснет и начинается сначала */
+.pa-steps, .pa-stage { transition: opacity .24s ease, filter .24s ease; }
+.pathanim.rewind .pa-steps, .pathanim.rewind .pa-stage { opacity: 0; filter: blur(2px); }
+
+/* ---------- «Отправка»: разделы → «Отправка» → читалка. Круг 14 с. */
+.pa-send { --pa-t: 14s; }
+.pa-send .pa-stage { height: 250px; margin-top: 26px; --sx: 15%; --hx: 52%; --rx: 85%; --hy: 100px; }
+.ps-road { position: absolute; top: var(--hy); left: var(--hx); right: calc(100% - var(--rx)); border-top: 2px dashed var(--line-strong); }
+.ps-src { position: absolute; left: var(--sx); width: 150px; height: 38px; margin: -19px 0 0 -75px; display: flex; align-items: center; gap: 9px; padding: 0 14px;
+  box-sizing: border-box; border-radius: 12px; background: var(--card); box-shadow: var(--elev-1); font-size: 13.5px; font-weight: 500; color: var(--ink); }
+.ps-src span { display: inline-flex; color: var(--muted); } .ps-src svg { width: 17px; height: 17px; }
+.ps-src.r1 { top: 22px; } .ps-src.r2 { top: 74px; } .ps-src.r3 { top: 126px; } .ps-src.r4 { top: 178px; }
+.ps-hub { left: var(--hx); top: calc(var(--hy) - 52px); animation: ps-hub var(--pa-t) infinite; }
+.pa-tile.ps-hub { position: absolute; width: 104px; height: 104px; margin-left: -52px; }
+@keyframes ps-hub { 0%, 3% { border-color: transparent } 6%, 56% { border-color: var(--olive); background: var(--olive-wash) } 62%, 100% { border-color: transparent; background: var(--card) } }
+.ps-rd { left: var(--rx); top: calc(var(--hy) - 52px); animation: ps-rd var(--pa-t) infinite; }
+@keyframes ps-rd { 0%, 68% { box-shadow: var(--elev-1) } 72%, 82% { box-shadow: 0 0 0 6px var(--olive-wash) } 90%, 100% { box-shadow: var(--elev-1) } }
+.ps-hubcap { left: var(--hx); top: calc(var(--hy) + 62px); }
+.ps-rdcap { left: var(--rx); top: calc(var(--hy) + 62px); }
+.ps-badge { position: absolute; left: calc(var(--hx) + 40px); top: calc(var(--hy) - 64px); width: 26px; height: 26px; border-radius: 99px; background: var(--ink); color: var(--paper);
+  font: 700 12.5px/26px inherit; text-align: center; z-index: 3; opacity: 0; animation: ps-badge var(--pa-t) infinite; }
+.ps-badge i { position: absolute; inset: 0; font-style: normal; opacity: 0; animation: var(--pa-t) infinite; }
+.ps-badge .n1 { animation-name: ps-n1; } .ps-badge .n2 { animation-name: ps-n2; } .ps-badge .n3 { animation-name: ps-n3; } .ps-badge .n4 { animation-name: ps-n4; }
+@keyframes ps-badge { 0%, 10% { opacity: 0; transform: scale(.4) } 13%, 58% { opacity: 1; transform: none } 62%, 100% { opacity: 0; transform: scale(.4) } }
+@keyframes ps-n1 { 0%, 11% { opacity: 0 } 12%, 20% { opacity: 1 } 21%, 100% { opacity: 0 } }
+@keyframes ps-n2 { 0%, 20% { opacity: 0 } 21%, 29% { opacity: 1 } 30%, 100% { opacity: 0 } }
+@keyframes ps-n3 { 0%, 29% { opacity: 0 } 30%, 38% { opacity: 1 } 39%, 100% { opacity: 0 } }
+@keyframes ps-n4 { 0%, 38% { opacity: 0 } 39%, 62% { opacity: 1 } 63%, 100% { opacity: 0 } }
+/* файлы: из своего раздела - в «Отправку» (по очереди), оттуда все вместе - на читалку */
+.ps-it { position: absolute; width: 26px; height: 34px; margin: -17px 0 0 -13px; border-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,.18); z-index: 2; opacity: 0; animation: var(--pa-t) ease-in-out infinite; }
+.ps-it.bk { background: #3a6fb0; } .ps-it.mg { background: #3d3d3a; } .ps-it.wp { background: linear-gradient(160deg, #9DB8A0, #5F7F6A); } .ps-it.sl { background: #fff; border: 1px solid var(--line-strong); }
+.ps-it.sl::after { content: "z"; position: absolute; inset: 0; display: grid; place-items: center; font: 700 13px/1 inherit; color: #555; }
+.ps-it.f1 { animation-name: ps-f1; } .ps-it.f2 { animation-name: ps-f2; } .ps-it.f3 { animation-name: ps-f3; } .ps-it.f4 { animation-name: ps-f4; }
+@keyframes ps-f1 { 0%, 2% { left: calc(var(--sx) + 62px); top: 22px; opacity: 0 } 4% { opacity: 1; left: calc(var(--sx) + 62px); top: 22px } 12%, 58% { left: calc(var(--hx) - 18px); top: calc(var(--hy) - 4px); opacity: 1 } 72%, 93% { left: calc(var(--rx) - 9px); top: calc(var(--hy) - 4px); opacity: 1; transform: scale(.7) } 100% { left: calc(var(--rx) - 9px); top: calc(var(--hy) - 4px); opacity: 0; transform: scale(.7) } }
+@keyframes ps-f2 { 0%, 11% { left: calc(var(--sx) + 62px); top: 74px; opacity: 0 } 13% { opacity: 1; left: calc(var(--sx) + 62px); top: 74px } 21%, 58% { left: calc(var(--hx) - 6px); top: calc(var(--hy) + 2px); opacity: 1 } 72%, 93% { left: calc(var(--rx) - 3px); top: calc(var(--hy) + 1px); opacity: 1; transform: scale(.7) } 100% { left: calc(var(--rx) - 3px); top: calc(var(--hy) + 1px); opacity: 0; transform: scale(.7) } }
+@keyframes ps-f3 { 0%, 20% { left: calc(var(--sx) + 62px); top: 126px; opacity: 0 } 22% { opacity: 1; left: calc(var(--sx) + 62px); top: 126px } 30%, 58% { left: calc(var(--hx) + 6px); top: calc(var(--hy) - 2px); opacity: 1 } 72%, 93% { left: calc(var(--rx) + 3px); top: calc(var(--hy) - 2px); opacity: 1; transform: scale(.7) } 100% { left: calc(var(--rx) + 3px); top: calc(var(--hy) - 2px); opacity: 0; transform: scale(.7) } }
+@keyframes ps-f4 { 0%, 29% { left: calc(var(--sx) + 62px); top: 178px; opacity: 0 } 31% { opacity: 1; left: calc(var(--sx) + 62px); top: 178px } 39%, 58% { left: calc(var(--hx) + 18px); top: calc(var(--hy) + 3px); opacity: 1 } 72%, 93% { left: calc(var(--rx) + 9px); top: calc(var(--hy) + 2px); opacity: 1; transform: scale(.7) } 100% { left: calc(var(--rx) + 9px); top: calc(var(--hy) + 2px); opacity: 0; transform: scale(.7) } }
+.pa-send .pa-step.s1 { animation-name: ps-s1; } .pa-send .pa-step.s2 { animation-name: ps-s2; } .pa-send .pa-step.s3 { animation-name: ps-s3; } .pa-send .pa-step.s4 { animation-name: ps-s4; }
+@keyframes ps-s1 { 0%, 1% { opacity: 0 } 3%, 39% { opacity: 1 } 42%, 100% { opacity: 0 } }
+@keyframes ps-s2 { 0%, 42% { opacity: 0 } 45%, 56% { opacity: 1 } 59%, 100% { opacity: 0 } }
+@keyframes ps-s3 { 0%, 59% { opacity: 0 } 62%, 78% { opacity: 1 } 81%, 100% { opacity: 0 } }
+@keyframes ps-s4 { 0%, 81% { opacity: 0 } 84%, 97% { opacity: 1 } 99%, 100% { opacity: 0 } }
+@media (prefers-reduced-motion: reduce) {
+  .pa-send .ps-it { opacity: 1; top: var(--hy) !important; transform: scale(.7); }
+  .pa-send .ps-it.f1 { left: calc(var(--rx) - 9px); } .pa-send .ps-it.f2 { left: calc(var(--rx) - 3px); } .pa-send .ps-it.f3 { left: calc(var(--rx) + 3px); } .pa-send .ps-it.f4 { left: calc(var(--rx) + 9px); }
+  .ps-badge { display: none; } .pa-steps, .pa-stage { transition: none; }
+}
+@media (max-width: 760px) { .ps-src { width: 118px; margin-left: -59px; padding: 0 10px; font-size: 12.5px; } }
+/* «Отправка» пустая: под Мэйди - как сюда попадают файлы (во всю ширину) */
+.up-empty-anim { grid-column: 1 / -1; width: min(100%, 980px); justify-self: center; text-align: left; }
+.page > .up-empty:has(.up-empty-anim) { align-content: center; }
+.page > .up-empty:has(.up-empty-anim) .up-empty-art { height: min(30vh, 260px); }
+.gd-list { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; color: var(--ink-2); line-height: 1.45; }
+.ps-fan { position: absolute; top: 0; height: 250px; left: calc(var(--sx) + 75px); right: calc(100% - var(--hx) + 52px); }
+.ps-fan svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.ps-fan path { fill: none; stroke: var(--line-strong); stroke-width: 2; stroke-dasharray: 4 5; vector-effect: non-scaling-stroke; }
+@media (max-width: 760px) { .ps-fan { left: calc(var(--sx) + 59px); } }
+
+/* ---------- «Рабочий стол»: список в программе → «Отправка» → экран «Приложения» на читалке. Круг 14 с. */
+.pa-desk { --pa-t: 14s; }
+.pa-desk .pa-stage { height: 300px; margin-top: 22px; --px: 25%; --rx: 80%; --cy2: 120px; }
+.pd-road { position: absolute; top: var(--cy2); left: calc(var(--px) + 120px); right: calc(100% - var(--rx) + 80px); border-top: 2px dashed var(--line-strong); }
+.pd-panel { position: absolute; left: var(--px); top: 4px; width: 240px; margin-left: -120px; padding: 10px; box-sizing: border-box; border-radius: 16px; background: var(--card); box-shadow: var(--elev-1); display: grid; gap: 4px; }
+.pd-h { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--muted); padding: 0 4px 4px; }
+.pd-h span { display: inline-flex; } .pd-h svg { width: 14px; height: 14px; }
+.pd-row { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 8px; height: 34px; padding: 0 6px; border-radius: 9px; font-size: 13px; color: var(--ink); }
+.pd-row > i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: var(--fill); font: 600 11.5px/1 inherit; font-style: normal; color: var(--ink-2); }
+.pd-row b { font-weight: 500; }
+.pd-tg { position: relative; width: 28px; height: 16px; border-radius: 99px; background: var(--olive); }
+.pd-tg i { position: absolute; top: 2px; left: 14px; width: 12px; height: 12px; border-radius: 99px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.pd-row.shop { animation: pd-shop var(--pa-t) infinite; } .pd-row.shop .pd-tg { animation: pd-tgoff var(--pa-t) infinite; } .pd-row.shop .pd-tg i { animation: pd-knob var(--pa-t) cubic-bezier(.34,1.4,.64,1) infinite; }
+@keyframes pd-shop { 0%, 18% { opacity: 1; background: transparent } 20%, 36% { background: var(--olive-wash) } 24%, 100% { opacity: .5 } 40%, 100% { background: transparent } }
+@keyframes pd-tgoff { 0%, 21% { background: var(--olive) } 24%, 100% { background: var(--line-strong) } }
+@keyframes pd-knob { 0%, 21% { left: 14px } 25%, 100% { left: 2px } }
+.pd-row.add { opacity: 0; animation: pd-add var(--pa-t) cubic-bezier(.22,1,.36,1) infinite; }
+@keyframes pd-add { 0%, 41% { opacity: 0; transform: translateX(-10px); background: var(--olive-wash) } 45%, 56% { opacity: 1; transform: none; background: var(--olive-wash) } 60%, 100% { opacity: 1; transform: none; background: transparent } }
+.pd-cap { position: absolute; top: 250px; transform: translateX(-50%); display: grid; justify-items: center; gap: 3px; text-align: center; font-size: 14px; }
+.pd-cap b { font-weight: 600; } .pd-cap small { color: var(--ink-2); font-size: 12.5px; }
+.pd-pcap { left: var(--px); } .pd-rcap { left: var(--rx); }
+.pd-hub { position: absolute; left: calc((var(--px) + 120px + var(--rx) - 80px) / 2); top: var(--cy2); transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px;
+  border-radius: 99px; background: var(--card); box-shadow: var(--elev-1); font-size: 12.5px; font-weight: 600; color: var(--ink-2); z-index: 1; animation: pd-hub var(--pa-t) infinite; }
+.pd-hub span { display: inline-flex; } .pd-hub svg { width: 15px; height: 15px; }
+@keyframes pd-hub { 0%, 60% { box-shadow: var(--elev-1) } 63%, 68% { box-shadow: 0 0 0 4px var(--olive-wash), var(--elev-1); color: var(--olive-strong) } 72%, 100% { box-shadow: var(--elev-1) } }
+.pd-parcel { position: absolute; top: var(--cy2); width: 22px; height: 26px; margin: -13px 0 0 -11px; border-radius: 5px; background: var(--olive); box-shadow: 0 2px 6px rgba(0,0,0,.2); z-index: 0; opacity: 0; animation: pd-parcel var(--pa-t) ease-in-out infinite; }
+@keyframes pd-parcel { 0%, 58% { left: calc(var(--px) + 120px); opacity: 0 } 60% { left: calc(var(--px) + 120px); opacity: 1 } 65%, 66% { left: calc((var(--px) + 120px + var(--rx) - 80px) / 2); opacity: 1 } 71% { left: calc(var(--rx) - 80px); opacity: 1; transform: none } 73%, 100% { left: calc(var(--rx) - 60px); opacity: 0; transform: scale(.5) } }
+.pd-reader { position: absolute; left: var(--rx); top: 0; width: 170px; height: 236px; margin-left: -85px; box-sizing: border-box; border: 4px solid var(--ink-2); border-radius: 18px; background: var(--card); padding: 10px 9px 18px; box-shadow: var(--elev-1); }
+.pd-reader::after { content: ""; position: absolute; bottom: 6px; left: 50%; width: 22px; height: 3px; margin-left: -11px; border-radius: 2px; background: var(--line-strong); }
+.pd-screen { position: relative; display: grid; align-content: start; gap: 8px; height: 100%; border-radius: 6px; background: #F4F4EE; padding: 8px 6px; box-sizing: border-box; overflow: hidden; }
+:root[data-theme="dark"] .pd-screen { background: #E7E7DF; }
+.pd-screen > small { font-size: 10px; font-weight: 600; color: #55564B; padding-left: 2px; }
+.pd-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px 4px; }
+.pd-app { display: grid; justify-items: center; gap: 3px; }
+.pd-app i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; border: 1.5px solid #3A3A37; font: 700 12px/1 inherit; font-style: normal; color: #1B1B1A; background: #fff; }
+.pd-app small { font-size: 7.5px; color: #3A3A37; white-space: nowrap; }
+.pd-app.gone { animation: pd-gone var(--pa-t) infinite; }
+@keyframes pd-gone { 0%, 73% { opacity: 1; transform: none } 75%, 100% { opacity: 0; transform: scale(.6) } }
+.pd-app.new { opacity: 0; animation: pd-new var(--pa-t) cubic-bezier(.34,1.56,.64,1) infinite; }
+@keyframes pd-new { 0%, 74% { opacity: 0; transform: scale(.4) } 79%, 100% { opacity: 1; transform: none } }
+/* перезагрузка читалки - экран коротко «моргает», как e-ink */
+.pd-flash { position: absolute; inset: 0; background: #1B1B1A; opacity: 0; animation: pd-flash var(--pa-t) infinite; }
+@keyframes pd-flash { 0%, 71% { opacity: 0 } 72% { opacity: .9 } 73.5% { opacity: 0 } 74.5% { opacity: .6 } 76%, 100% { opacity: 0 } }
+.pa-desk .pa-step.s1 { animation-name: pd-s1; } .pa-desk .pa-step.s2 { animation-name: pd-s2; } .pa-desk .pa-step.s3 { animation-name: pd-s3; } .pa-desk .pa-step.s4 { animation-name: pd-s4; } .pa-desk .pa-step.s5 { animation-name: pd-s5; }
+@keyframes pd-s1 { 0%, 1% { opacity: 0 } 3%, 16% { opacity: 1 } 18%, 100% { opacity: 0 } }
+@keyframes pd-s2 { 0%, 18% { opacity: 0 } 20%, 37% { opacity: 1 } 39%, 100% { opacity: 0 } }
+@keyframes pd-s3 { 0%, 39% { opacity: 0 } 41%, 56% { opacity: 1 } 58%, 100% { opacity: 0 } }
+@keyframes pd-s4 { 0%, 58% { opacity: 0 } 60%, 78% { opacity: 1 } 80%, 100% { opacity: 0 } }
+@keyframes pd-s5 { 0%, 80% { opacity: 0 } 82%, 97% { opacity: 1 } 99%, 100% { opacity: 0 } }
+@media (prefers-reduced-motion: reduce) {
+  .pd-row.add, .pd-app.new { opacity: 1; } .pd-app.gone { opacity: 0; } .pd-row.shop { opacity: .5; }
+  .pd-row.shop .pd-tg { background: var(--line-strong); } .pd-row.shop .pd-tg i { left: 2px; }
+}
+
+/* ---------- 1.19.28: движение, которое объясняет, что произошло (UI/UX guide, §11: микровзаимодействия - для подтверждения
+   действия и смены состояния). Всё выключается при «уменьшить движение». */
+/* верхнее меню: плашка открытого раздела переезжает к новому разделу */
+.top #nav { position: relative; }
+.nav-pill { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 99px; background: var(--top-pill); opacity: 0; pointer-events: none;
+  transition: transform .42s cubic-bezier(.22,1,.36,1), width .42s cubic-bezier(.22,1,.36,1), height .42s cubic-bezier(.22,1,.36,1), opacity .2s; }
+.nav-pill.on { opacity: 1; } .nav-pill.still { transition: opacity .2s; }
+.top #nav .nav-item { position: relative; z-index: 1; }
+.top #nav.has-pill .nav-item[aria-current="page"]:not(.nav-apply) { background: transparent; transition: color .25s .08s; }
+.top #nav.has-pill .nav-item[aria-current="page"]:not(.nav-apply):hover { background: transparent; }
+/* число ждущих выросло - значок коротко подпрыгивает */
+.bump { animation: im-bump .5s cubic-bezier(.34,1.56,.64,1); }
+@keyframes im-bump { 0% { transform: scale(1); } 35% { transform: scale(1.35); } 100% { transform: scale(1); } }
+/* переключатели - пружинистый ход кружка */
+.check input::after { transition: transform .32s cubic-bezier(.34,1.56,.64,1), width .2s; }
+.check input:active::after { width: 18px; }
+.check input:checked:active::after { transform: translateX(12px); }
+/* сегменты: выбранный вариант мягко «встаёт» */
+.seg button[aria-pressed="true"] { animation: im-seg .28s cubic-bezier(.22,1,.36,1); }
+@keyframes im-seg { from { transform: scale(.94); } }
+/* всплывающее сообщение - выезжает снизу и уходит вниз */
+@media (prefers-reduced-motion: reduce) {
+  .nav-pill { transition: none; } .bump, .seg button[aria-pressed="true"] { animation: none; }
+  .check input::after { transition: none; }
+}
+/* приветствие: верхняя панель видна, но неактивна (кроме знака программы) */
+body.welcoming .top #nav, body.welcoming .top #nav-foot, body.welcoming .top #cur, body.welcoming .top .upd-btn { pointer-events: none; opacity: .4; transition: opacity .25s; }
+.ft-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ft-head h2 { margin: 0; }
+/* в окнах-подсказках номера - оливковые, как у папок на анимации (оранжевые - только у меток на снимках руководства) */
+.gd-hint .gd-steps li::before { background: var(--olive); color: #fff; }
+:root[data-theme="dark"] .gd-hint .gd-steps li::before { color: #1B1C12; }

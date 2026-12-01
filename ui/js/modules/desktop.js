@@ -7,6 +7,7 @@ import { h, fill, icon, toast, dialog, menuButton, plural, dateTime, busy, maidy
 import * as Q from '../queue.js';
 import { rowEl } from '../upload.js';
 import { tip } from '../help.js';
+import { deskAnim } from '../pathanim.js';
 
 let C, root, S, offs = [];
 
@@ -242,6 +243,7 @@ function draw() {
         h('div', { class: 'path' }, h('b', {}, d.name),
           h('small', {}, S.data.source === 'reader' ? 'подключена' : `не подключена - показано, как было${d.seen && d.seen.at ? ` ${dateTime(d.seen.at)}` : ''}`)),
         h('div', { class: 'src-ctl' },
+          h('button', { class: 'btn icon-only flow-help', title: 'Как это работает: что меняется на читалке и когда', 'aria-label': 'Как это работает', onclick: howItWorks }, h('span', { html: icon('help') })),
           h('button', { class: 'btn', title: 'Прочитать рабочий стол заново', onclick: load }, h('span', { html: icon('refresh') }), 'Обновить'),
           menuButton('Вернуть', backupsMenu, { title: 'Вернуть прежний рабочий стол или заводской' })))),
     // проверка уже ждёт записи или стоит на читалке - не повторять призыв, а сказать, что дальше
@@ -350,6 +352,13 @@ function actions() {
     Q.applyButton(C, n ? toQueue : null, { title: n ? 'Добавить изменения рабочего стола в «Отправку»' : 'Открыть «Отправку»' }));
 }
 // точный список: модуль диагностики на читалку → запустить на ней → подключить; отчёт и каталог заберутся сами
+/** «?»: анимация - что делает раздел и когда изменения появятся на читалке */
+function howItWorks() {
+  return dialog(close => h('div', { class: 'dlg gd-hint' }, h('h2', {}, 'Рабочий стол: что и когда меняется'), deskAnim(),
+    h('ul', { class: 'gd-list' }, h('li', {}, 'Спрятанное приложение не удаляется - его можно вернуть переключателем.'),
+      h('li', {}, 'Библиотеку и Настройки спрятать нельзя.'), h('li', {}, '«Вернуть» в любой момент возвращает прежний или заводской рабочий стол.')),
+    h('div', { class: 'dlg-foot' }, h('span', { class: 'grow' }), h('button', { class: 'btn primary', autofocus: true, onclick: () => close() }, 'Понятно'))));
+}
 const diagWaiting = () => Q.list(C).some(x => x.kind === 'diag');
 function exactList() {
   return Q.addAndGo(C, [{ kind: 'diag', src: '', dst: 'applications', label: 'Проверка читалки (InkMaiden_Diag)' }]);

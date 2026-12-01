@@ -56,7 +56,9 @@ export async function addAndGo(ctx, items) { if (!ctx.cur()) return needReader()
  */
 export function applyButton(ctx, prepare, { title } = {}) {
   const n = h('i', { class: 'n' });
-  const draw = () => { const k = ctx.cur() ? list(ctx).length : 0; n.textContent = k || ''; n.hidden = !k; };
+  let was = null;
+  const draw = () => { const k = ctx.cur() ? list(ctx).length : 0; n.textContent = k || ''; n.hidden = !k;
+    if (was != null && k > was) { n.classList.remove('bump'); void n.offsetWidth; n.classList.add('bump'); } was = k; };
   const btn = h('button', { class: 'btn apply', title: title || (prepare ? 'Добавить готовое в «Отправку» и открыть её - запись на читалку только оттуда' : 'Открыть «Отправку» - всё, что ждёт записи'),
     onclick: async () => { if (!ctx.cur()) return needReader(); btn.disabled = true; try { if (prepare && (await prepare()) === false) return; ctx.show('uploads'); } catch (e) { toast(String(e.message || e)); } finally { btn.disabled = false; } } },
     // без prepare кнопка только переходит в «Отправку» - так и подписана, чтобы не путать с «На читалку» (добавить и перейти)
