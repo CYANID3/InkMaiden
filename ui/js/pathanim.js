@@ -49,9 +49,10 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export function pathAnim(kind = 'books', names = {}) {
   const k = STEPS[kind] ? kind : 'books', manga = k === 'manga', inplace = k === 'inplace', wall = k === 'wall', sleep = k === 'sleep', art = wall || sleep;
   // обложка готовой книги; у обоев и иконки сна - обработанная картинка поверх исходной
-  const pic = () => sleep ? h('span', { class: 'pa-art', html: icon('moon') }) : null;
-  const cover = () => art ? h('i', { class: 'pa-cv' }, pic()) : h('i', { class: 'pa-cv' }, h('b', {}, manga ? 'Том 1' : 'Солярис'), h('small', {}, manga ? '' : 'С. Лем'));
-  const item = (cls, withCover, label) => h('span', { class: `pa-item ${cls}${manga ? ' manga' : ''}`, 'aria-hidden': 'true' }, art ? pic() : label || (manga ? 'CBZ' : 'FB2'), withCover ? cover() : null);
+  // обои и иконка сна: картинка внутри - в редакторе она меняет вид (кадр под экран, серый; у иконки - белый фон)
+  const pic = () => h('span', { class: 'pa-ph' }, sleep ? h('span', { class: 'pa-art', html: icon('moon') }) : null);
+  const cover = () => art ? null : h('i', { class: 'pa-cv' }, h('b', {}, manga ? 'Том 1' : 'Солярис'), h('small', {}, manga ? '' : 'С. Лем'));
+  const item = (cls, withCover, label) => h('span', { class: `pa-item ${cls}${manga ? ' manga' : ''}`, 'aria-hidden': 'true' }, art ? pic() : label || (manga ? 'CBZ' : 'FB2'), withCover && !art ? cover() : null);
   const station = (cls, ic, n, title, sub) => [h('span', { class: `pa-tile ${cls}`, 'aria-hidden': 'true', html: ic ? icon(ic) : '' }),
     h('span', { class: `pa-cap ${cls}` }, h('b', {}, n ? h('i', { class: 'pa-n' }, String(n)) : null, title), h('small', {}, sub))];
   const fig = h('figure', { class: `pathanim pa-${k}`, role: 'img', 'aria-label': STEPS[k].join('. ') },
@@ -157,26 +158,25 @@ export function sendAnim(names = {}) {
 const DESK = [
   'Слева - приложения читалки, как в её разделе «Приложения»',
   'Выключили переключатель - значок спрячется. Само приложение не удаляется',
-  '«Установить» добавляет своё приложение - у него тоже будет значок',
+  'Включили - значок появится. Пока это черновик: читалка не меняется',
   '«На читалку» → «Отправка» → записать и перезагрузить читалку',
-  'Итог: на читалке «Магазина» не видно, а «Блокнот» появился'];
+  'Итог: на читалке «Магазина» не видно, а «Калькулятор» появился'];
 export function deskAnim() {
   const row = (cls, l, t, on = true) => h('span', { class: `pd-row ${cls}` }, h('i', {}, l), h('b', {}, t), h('span', { class: 'pd-tg' + (on ? ' on' : '') }, h('i', {})));
-  const apps = [['Б', 'Библиотека'], ['Б', 'Браузер'], ['М', 'Магазин', 'gone'], ['С', 'Словарь'], ['К', 'Калькулятор'], ['Ч', 'Часы'], ['Г', 'Галерея'], ['Н', 'Настройки'], ['Б', 'Блокнот', 'new']];
+  const apps = [['Б', 'Библиотека'], ['Б', 'Браузер'], ['М', 'Магазин', 'gone'], ['С', 'Словарь'], ['Ч', 'Часы'], ['Г', 'Галерея'], ['Н', 'Настройки'], ['К', 'Калькулятор', 'new']];
   const fig = h('figure', { class: 'pathanim pa-desk', role: 'img', 'aria-label': DESK.join('. ') },
     h('div', { class: 'pa-steps', 'aria-hidden': 'true' }, DESK.map((t, i) => h('span', { class: `pa-step s${i + 1}` }, i < 4 ? h('i', {}) : h('i', { class: 'ok', html: icon('check') }), t))),
     h('div', { class: 'pa-stage', 'aria-hidden': 'true' },
       h('span', { class: 'pd-road' }),
       h('span', { class: 'pd-panel' }, h('span', { class: 'pd-h' }, h('span', { html: icon('grid') }), 'Рабочий стол'),
-        row('r1', 'Б', 'Браузер'), row('r2 shop', 'М', 'Магазин'), row('r3', 'С', 'Словарь'), row('r4', 'К', 'Калькулятор'),
-        h('span', { class: 'pd-slot' }, h('span', { class: 'pd-inst' }, h('span', { html: icon('plus') }), 'Установить приложение'), row('r5 add', 'Б', 'Блокнот'))),
+        row('r1', 'Б', 'Браузер'), row('r2 shop', 'М', 'Магазин'), row('r5', 'С', 'Словарь'), row('r3 calc', 'К', 'Калькулятор', false), row('r4', 'Ч', 'Часы')),
       h('span', { class: 'pd-cap pd-pcap' }, h('b', {}, 'В программе'), h('small', {}, 'черновик - читалку пока не трогаем')),
       h('span', { class: 'pd-hub' }, h('span', { html: icon('apply') }), 'Отправка'),
       h('span', { class: 'pd-parcel' }),
       h('span', { class: 'pd-reader' }, h('span', { class: 'pd-screen' }, h('small', {}, 'Приложения'),
         h('span', { class: 'pd-grid' }, apps.map(([l, t, c]) => h('span', { class: 'pd-app' + (c ? ' ' + c : '') }, h('i', {}, l), h('small', {}, t)))),
         h('span', { class: 'pd-flash' }), h('span', { class: 'pd-boot' }, 'Перезагрузка…'))),
-      // курсор показывает, что нажимают: переключатель, «Установить», «Отправка»
+      // курсор показывает, что нажимают: выключить «Магазин», включить «Калькулятор», «Отправка»
       h('span', { class: 'pd-cursor', html: '<svg viewBox="0 0 24 24"><path d="M5 3l14 8-6.2 1.6L10 19z" fill="#fff" stroke="#1B1B1A" stroke-width="1.6" stroke-linejoin="round"/></svg>' }),
       h('span', { class: 'pd-cap pd-rcap' }, h('b', {}, 'На читалке'), h('small', {}, 'после перезагрузки'))));
   return reduced() ? fig : controls(fig, T_SEND);
@@ -188,7 +188,7 @@ const DEV = [
   'Программа читает память, библиотеку и настройки читалки',
   'Здесь видно, что занимает место и что читается сейчас',
   '«Безопасно извлечь» - и кабель можно вынуть',
-  'Итог: всё о читалке на одной странице, извлечение - без риска для файлов'];
+  'Итог: всё о читалке на одной странице, файлы в сохранности'];
 export function devAnim(name = 'PocketBook') {
   const fig = h('figure', { class: 'pathanim pa-dev', role: 'img', 'aria-label': DEV.join('. ') },
     h('div', { class: 'pa-steps', 'aria-hidden': 'true' }, DEV.map((t, i) => h('span', { class: `pa-step s${i + 1}` }, i < 4 ? h('i', {}) : h('i', { class: 'ok', html: icon('check') }), t))),
@@ -203,6 +203,6 @@ export function devAnim(name = 'PocketBook') {
         h('b', {}, 'Память'),
         h('span', { class: 'pv-bar' }, ['b1', 'b2', 'b3', 'b4'].map(c => h('i', { class: c }))),
         h('span', { class: 'pv-ln l1' }, h('i'), 'Книги · 1284'), h('span', { class: 'pv-ln l2' }, h('i'), 'Манга · 93'), h('span', { class: 'pv-ln l3' }, h('i'), 'Читается · 7'),
-        h('span', { class: 'pv-ej' }, h('span', { html: icon('usb') }), 'Безопасно извлечь'))));
+        h('span', { class: 'pv-ej' }, h('span', { html: icon('eject') }), 'Безопасно извлечь'))));
   return reduced() ? fig : controls(fig, T);
 }

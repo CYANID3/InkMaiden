@@ -128,7 +128,7 @@ function hero(d) {
         h('button', { class: 'btn icon-only flow-help', title: 'Что показывает эта страница', 'aria-label': 'Что показывает эта страница', onclick: () => GUIDE.about(C, { title: 'Страница читалки', art: devAnim(d.name), lines: [
           'Память: что сколько места занимает - книги, манга, картинки и система.', 'Экран и корпус - по справочнику модели; процессор и прошивка - под «Подробнее».',
           '«На читалке сейчас» - библиотека, последние открытые книги и настройки самой читалки.', '«Безопасно извлечь» - перед тем как вынуть кабель.'] }) }, h('span', { html: icon('help') })),
-        d.connected ? h('button', { class: 'btn', title: 'Сбросить записи на диск и отключить читалку - потом можно вынуть кабель', disabled: loadingNow, onclick: () => eject(C) }, h('span', { html: icon('usb') }), 'Безопасно извлечь') : null),
+        d.connected ? h('button', { class: 'btn', title: 'Сбросить записи на диск и отключить читалку - потом можно вынуть кабель', disabled: loadingNow, onclick: () => eject(C) }, h('span', { html: icon('eject') }), 'Безопасно извлечь') : null),
       h('p', { class: 'sub' }, [m.name || `PocketBook ${d.code}`, m.year ? `${m.year} год` : null].filter(Boolean).join(', ')),
       memory(d),
       h('h3', { class: 'spec-h' }, 'Экран и корпус'),
