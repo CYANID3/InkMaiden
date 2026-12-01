@@ -219,11 +219,24 @@ export function lock(el, on = true) {
   if (on) el.setAttribute('inert', ''); else el.removeAttribute('inert');
   return el;
 }
+// «5 из 10» в тексте - доля для полосы хода, иначе null
+const prog = t => { const m = /(\d+)\s+из\s+(\d+)/.exec(String(t)); return m && +m[2] ? Math.min(1, +m[1] / +m[2]) : null; };
 export function busy(el, text) {
   if (!el) return el;
   el.classList.toggle('is-busy', !!text);
   if (text) el.setAttribute('inert', ''); else el.removeAttribute('inert');
   el.setAttribute('aria-busy', text ? 'true' : 'false');
   if (text) el.dataset.busy = text; else delete el.dataset.busy;
+  // по центру блока - Мэйди «несёт» стопку (как при записи на читалку) и что сейчас делается.
+  // Блок перестраивается при каждом шаге - фаза движения берётся от часов, чтобы Мэйди не дёргалась
+  const old = el.querySelector(':scope > .busy-ov'); if (old) old.remove();
+  if (text) {
+    const ph = -(performance.now() % 1100), ph2 = -(performance.now() % 1400);
+    const m = maidy('hug', 'mz-busy'); m.querySelector('img').style.animationDelay = `${ph}ms`;
+    el.append(h('div', { class: 'busy-ov', 'aria-hidden': 'true' }, h('div', { class: 'busy-card' }, m,
+      h('div', {}, h('b', {}, text), prog(text) != null
+        ? h('span', { class: 'busy-bar' }, h('i', { style: { width: `${Math.max(3, prog(text) * 100)}%` } }))
+        : h('span', { class: 'busy-dots', style: { '--ph': `${ph2}ms` } }, h('i'), h('i'), h('i'))))));
+  }
   return el;
 }

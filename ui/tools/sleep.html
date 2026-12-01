@@ -201,6 +201,19 @@ button:active:not(:disabled),.btn:active{transform:scale(.97)}
 .screen canvas{transition:width .35s cubic-bezier(.2,.8,.2,1),height .35s cubic-bezier(.2,.8,.2,1)}
 .bezel{transition:box-shadow .2s,padding .35s cubic-bezier(.2,.8,.2,1)}
 </style>
+<script>
+/* InkMaiden 1.19.28: раздел снова показали (окно было скрыто, размер 0) - не проигрывать анимации появления заново и не
+   перерисовывать картинку, если размер тот же: иначе при переходе в раздел всё мерцало */
+(function(){var lw=innerWidth,lh=innerHeight,h=document.documentElement;
+  window.__imSame=false;
+  addEventListener("resize",function(){var w=innerWidth,hh=innerHeight;
+    if(!lw||!lh){h.classList.add("im-quiet");setTimeout(function(){h.classList.remove("im-quiet");},450);window.__imSame=(w===window.__imW&&hh===window.__imH);}
+    else window.__imSame=false;
+    if(w&&hh){window.__imW=w;window.__imH=hh;} lw=w;lh=hh;},true);
+  window.__imW=innerWidth;window.__imH=innerHeight;})();
+</script>
+<style>html.im-quiet *,html.im-quiet *::before,html.im-quiet *::after{animation:none!important;transition:none!important}</style>
+
 </head>
 <body class="noimg" data-tool="move">
 <header>
@@ -471,7 +484,7 @@ function layoutDevices(){
   const ds=MY.map(m=>String(MODELS[m][3]).replace(".",",")+"″");
   $("scaleNote").textContent = MY.length>1 ? `Читалки в настоящем масштабе: ${[...new Set(ds)].join(" и ")}` : "";
 }
-addEventListener("resize",()=>schedule(layoutDevices));
+addEventListener("resize",()=>{ if(window.__imSame||!innerWidth) return; schedule(layoutDevices); });
 
 /* ---------- вертикально / горизонтально ---------- */
 // S.relP - положение на вертикальном экране, S.relL - отдельное на горизонтальном (null - как в вертикальной)

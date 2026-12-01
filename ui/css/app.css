@@ -437,7 +437,7 @@ dialog::backdrop { background: rgba(20,20,18,.4); }
 .cmp-sheet { width: min(1500px, 97vw); }
 .cmp-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding: 18px 22px; overflow: auto; min-height: 0; background: var(--stage); align-items: start; }
 .cmp-grid.cmp-empty { display: grid; place-items: center; grid-template-columns: 1fr; }
-.cmp-grid.is-busy::after { position: fixed; top: 50%; }
+.cmp-grid.is-busy > .busy-ov { position: fixed; }
 .cmp { margin: 0; display: grid; gap: 8px; align-content: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); padding: 12px; }
 .cmp.on { border-color: var(--olive); box-shadow: 0 0 0 1px var(--olive); }
 .cmp figcaption { display: flex; align-items: center; gap: 8px; }
@@ -481,11 +481,9 @@ dialog::backdrop { background: rgba(20,20,18,.4); }
 .is-locked { cursor: progress; }
 .is-locked > * { opacity: .82; }
 .is-busy { position: relative; }
-/* идёт работа: список остаётся читаемым (видно, какие уже сохранены), только неактивным; плашка с ходом - вверху */
-.is-busy > * { opacity: .62; pointer-events: none; transition: opacity var(--t); }
-.is-busy::after { content: attr(data-busy); position: absolute; left: 50%; top: 64px; transform: translate(-50%, -50%); z-index: 3;
-  padding: 10px 18px 10px 40px; border-radius: 99px; background: var(--card); box-shadow: var(--shadow); font-size: var(--fs-s); font-weight: 500; white-space: nowrap;
-  background-image: radial-gradient(circle at 20px 50%, var(--olive) 0 5px, transparent 6px); }
+/* идёт работа: список остаётся читаемым (видно, какие уже сохранены), только неактивным; по центру - карточка с Мэйди (ui.busy) */
+.is-busy > *:not(.busy-ov) { opacity: .55; pointer-events: none; transition: opacity var(--t); }
+.is-busy::after { content: none; }
 @media (prefers-reduced-motion: reduce) { .op-spin { animation: none; } .is-busy > * { transition: none; } }
 
 /* ---------- пути в настройках */
@@ -1182,7 +1180,7 @@ input, textarea, select, [contenteditable], .selectable, .src-edit, dialog p { u
 .ready-row .rck.none { visibility: hidden; }
 .ready-row:hover .rck, .ready-row:focus-visible .rck, .ready-row.multi .rck, .ready-row.sel .rck { opacity: 1; }
 .ready-row:hover { background: var(--fill); }
-.ready-row.picked { background: var(--olive-wash); box-shadow: inset 3px 0 0 var(--olive); }
+.ready-row.picked { background: color-mix(in srgb, var(--olive-wash) 55%, transparent); box-shadow: inset 3px 0 0 var(--olive); }
 .ready-row.sel { background: color-mix(in srgb, var(--olive) 12%, transparent); }
 .ready-row .nm b { font-weight: 500; }
 .ready-sel { background: var(--olive-wash); border: 0; border-radius: var(--r-m); }

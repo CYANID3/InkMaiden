@@ -73,7 +73,7 @@ export async function greet(ctx) {
     h('div', { class: 'wl-t' }, h('b', {}, title), sub ? h('small', {}, sub) : null));
   const d = ctx.cur && ctx.cur();
   const el = h('section', { class: 'welcome-page upd-page', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': 'ud-title' });
-  const close = () => { document.removeEventListener('keydown', esc); el.remove(); };
+  const close = () => { document.removeEventListener('keydown', esc); el.remove(); document.body.classList.remove('welcoming'); };
   const esc = e => { if (e.key === 'Escape') close(); };
   el.append(h('div', { class: 'wl-card' },
     h('div', { class: 'wl-main' },
@@ -87,6 +87,7 @@ export async function greet(ctx) {
         h('button', { class: 'btn quiet', onclick: page }, 'Что нового'))),
     h('div', { class: 'wl-art', 'aria-hidden': 'true' }, maidy('cheer', 'mz-breathe mz-pop'))));
   host.append(el); document.addEventListener('keydown', esc);
+  document.body.classList.add('welcoming'); // как у приветствия: верхняя панель неактивна, пока экран открыт
   setTimeout(() => { const b = $('.wl-go', el); if (b) b.focus({ preventScroll: true, focusVisible: false }); }, 50);
 }
 
