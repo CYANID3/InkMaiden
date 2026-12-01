@@ -1189,3 +1189,24 @@ body.welcoming .top #nav, body.welcoming .top #nav-foot, body.welcoming .top #cu
 @keyframes pa-line { 0%, 27% { stroke-width: 1.2; opacity: .6 } 34%, 100% { stroke-width: 2.2; opacity: 1 } }
 @media (prefers-reduced-motion: reduce) { .pa-wall .a .pa-ph { clip-path: inset(0 12px round 5px); filter: grayscale(1); } .pa-sleep .a .pa-ph { background: #fff; } }
 .pa-wall .pa-item.orig { height: 56px; top: calc(var(--cy) - 28px); }
+/* переход круга на начало: картинка мягко гаснет в последние кадры и проявляется в первые - без рывка,
+   когда переключатели, файлы и значки возвращаются в исходное положение */
+.pathanim .pa-stage { animation: pa-loop var(--pa-t) ease-in-out infinite; }
+@keyframes pa-loop { 0% { opacity: 0; transform: scale(.985); } 5%, 93% { opacity: 1; transform: none; } 99.5%, 100% { opacity: 0; transform: scale(.985); } }
+@media (prefers-reduced-motion: reduce) { .pathanim .pa-stage { animation: none; } }
+/* «Обои» и «Иконка сна» в скрытом разделе не выгружаются из отрисовки (display: none заставлял встроенное окно
+   при каждом возвращении перерисовываться с тёмной вспышкой): раздел просто невидим и лежит под текущим */
+.page-host[hidden]:has(> .tool-page) { display: block !important; position: absolute; inset: 0; visibility: hidden; pointer-events: none; z-index: -1; contain: strict; }
+
+/* кабель на анимации читалки - от края компьютера до края читалки, без зазоров */
+.pv-cable { left: calc(var(--x1) + 60px); right: calc(100% - var(--x2) + 42px); }
+.pv-cable i { left: -2px; right: -2px; }
+/* число на значке «Отправки» - точно по центру кружка */
+.ps-badge i { display: grid; place-items: center; line-height: 1; }
+/* карточка при смене списка появляется с задержкой: если список собрался быстро, её не видно вовсе */
+.busy-ov.late { animation: im-fade .2s ease .18s both; }
+.is-busy > .blist.switching { opacity: 1; }
+/* подпись раздела темнеет вместе с приходом плашки (плашка - быстрее, 0,32 с) - без белого текста на плашке
+   и без тёмного текста на тёмной панели */
+.nav-pill { transition-duration: .32s, .32s, .32s, .2s; }
+.top #nav.has-pill .nav-item[aria-current="page"]:not(.nav-apply) { transition: color .14s ease .07s; }

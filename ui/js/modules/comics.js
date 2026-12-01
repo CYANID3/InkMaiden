@@ -64,7 +64,11 @@ function guessKind(rel, root) {
   return S.defKind === 'comics' ? 'comics' : 'manga';
 }
 const kindOfKey = (key, rel, root, old) => (S.kinds || {})[key] || (old && (S.kinds || {})[old]) || guessKind(rel, root);
-const kindOf = it => kindOfKey(serKey(it), it.rel, rootOf(it), oldKey(it));
+// вид тома считается по регуляркам путей - запоминаем на том (до смены отметок манга/комикс): на сотнях томов
+// его спрашивают тысячи раз за одну перерисовку
+const KIND_C = new WeakMap();
+const kindOf = it => { const c = KIND_C.get(it); if (c && c.v === S.kindsV && c.d === S.defKind) return c.k;
+  const k = kindOfKey(serKey(it), it.rel, rootOf(it), oldKey(it)); KIND_C.set(it, { k, v: S.kindsV, d: S.defKind }); return k; };
 /** серии в порядке томов: [{ key, title, rel, root, kind, idx, size, subs }] */
 function seriesList() {
   if (S._ser && S._serOf === S.items && S._serK === S.kindsV) return S._ser;
@@ -100,6 +104,12 @@ const multiRoot = () => { if (S._mrOf !== S.items || S._mrRoot !== S.root) { S._
 const treePath = it => [...(multiRoot() ? [leafOf(rootOf(it))] : []), ...nrm(it.rel).split('/').filter(Boolean)];
 /** «Готовое» по папкам: сверху - та же папка-источник, что у этого вида в «Скачанном» */
 function readyTop(kind) {
+  const key = `${kind}|${S.kindsV}|${S.defKind}`;
+  if (S._rtOf !== S.items || S._rtReady !== S.ready) { S._rtOf = S.items; S._rtReady = S.ready; S._rt = new Map(); }
+  if (!S._rt.has(key)) S._rt.set(key, readyTop0(kind));
+  return S._rt.get(key);
+}
+function readyTop0(kind) {
   if (!multiRoot()) return KINDS.filter(k => S.ready.some(f => f.kind === k)).length > 1 ? [kind === 'manga' ? 'Манга' : 'Комиксы'] : [];
   const cnt = new Map(); S.items.forEach(it => { if (kindOf(it) === kind) { const r = leafOf(rootOf(it)); cnt.set(r, (cnt.get(r) || 0) + 1); } });
   const best = [...cnt].sort((a, b) => b[1] - a[1])[0];

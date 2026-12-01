@@ -1,6 +1,6 @@
 // Общее для «Книг» и «Комиксов»: цепочка «Скачанное → Готовое → На читалке», списки, «Готовое - …», «На читалку».
 import { call, pickFolder, openPath } from './api.js';
-import { h, fill, icon, toast, lock, menuButton, selectMenu, dialog, size, plural, maidy, mzEmpty } from './ui.js';
+import { h, fill, icon, toast, lock, busy, menuButton, selectMenu, dialog, size, plural, maidy, mzEmpty } from './ui.js';
 import * as Q from './queue.js';
 
 /**
@@ -55,6 +55,8 @@ export function flowBar(ctx, o) {
         // сначала сразу показать выбранный шаг, потом (после отрисовки) строить список - большой список не задерживает отклик
         const me = e.currentTarget; me.parentNode.querySelectorAll('.fstep').forEach(x => { x.classList.toggle('on', x === me); x.setAttribute('aria-pressed', String(x === me)); });
         const list = document.querySelector('.page-host:not([hidden]) .blist'); if (list) list.classList.add('switching');
+        // пока строится новый список - Мэйди по центру списка (на сотнях томов это заметно)
+        const box = list && (list.closest('.panel, section') || list.parentNode); if (box) { busy(box, id === 'src' ? 'Открываю скачанное…' : id === 'ready' ? 'Собираю готовое…' : 'Смотрю, что на читалке…'); const ov = box.querySelector(':scope > .busy-ov'); if (ov) ov.classList.add('late'); }
         requestAnimationFrame(() => setTimeout(() => { o.onView(id);
           const nl = document.querySelector('.page-host:not([hidden]) .blist'); if (nl) { nl.classList.add('list-in'); setTimeout(() => nl.classList.remove('list-in'), 220); } }, 0)); } },
     h('span', { class: 'fic', html: icon(ic) }),
