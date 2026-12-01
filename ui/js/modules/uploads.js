@@ -204,7 +204,7 @@ async function check() {
     const items = Q.list(C), d = C.cur(), dev = d.id, th = (d.seen || {}).theme || 'Line';
     // файлы - копирование; действия - что изменится на читалке (иконка сна - от sleep_plan)
     const plain = items.map((x, i) => [x, i]).filter(([x]) => !Q.ACTIONS.has(x.kind));
-    const r = await call('queue_check', { device: dev, items: plain.map(([x]) => ({ src: x.src, dst: x.dst, force: !!x.force })) });
+    const r = await call('queue_check', { device: dev, items: plain.map(([x]) => ({ src: x.src, dst: x.dst, force: !!x.force, ...(x.name ? { name: x.name } : {}) })) });
     r.files.forEach(f => { f.item = plain[f.item][1]; });
     for (const [x, i] of items.map((x, i) => [x, i]).filter(([x]) => Q.ACTIONS.has(x.kind))) {
       const act = { item: i, act: x.kind, work: x.work, stamp: x.stamp, src: x.label };
@@ -273,7 +273,9 @@ const ACT = {
 let realActs = [];
 async function run() {
   realActs = [];
-  const all = todo(), files = all.filter(x => !x.act).map(x => ({ src: x.src, dst: x.dst }));
+  const all = todo(), files = all.filter(x => !x.act).map(x => { const q = P.items[x.item] || {};
+    // книга с самой читалки: прежняя - в «Бэкапы», исходная под другим именем - убрать (иначе на читалке две книги)
+    return { src: x.src, dst: x.dst, ...(q.keep ? { keep: true } : {}), ...(q.replaces ? { replaces: q.replaces } : {}) }; });
   const acts = [...new Map(all.filter(x => x.act).map(x => [x.item, x])).values()];
   if (!files.length && !acts.length) return;
   const plan = P;
@@ -286,6 +288,8 @@ async function run() {
   if (r && r.replaced) { const c = r.covers || {};
     log.push(c.error ? `заменено книг: ${r.replaced}; название в библиотеке читалки обновить не удалось (${c.error})`
       : `заменено книг: ${r.replaced} - в библиотеке читалки обновятся ${[c.covers ? 'обложки' : null, c.titles ? 'названия' : null].filter(Boolean).join(' и ') || 'данные при следующем просмотре'}`); }
+  if (r && r.removed && r.removed.length) log.push(`заменено на месте книг с читалки: ${r.removed.length} - прежние файлы убраны, копии в «Бэкапы\\С читалки»`);
+  else if (r && r.kept && r.copied.length) log.push('прежние версии книг с читалки - в «Бэкапы\\С читалки» на компьютере');
   for (const [k, x] of acts.entries()) {
     if (!r || r.cancelled) break;
     R.p = { done: files.length + k, total: R.total, name: plan.items[x.item].label, bytes: r.bytes, all: 0, secs: 0 }; drawRun();

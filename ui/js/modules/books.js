@@ -14,7 +14,7 @@ import { optRow, ctlRow } from '../help.js';
 import { epubFromPage, fb2FromPage, makeEditable, editCmd, editState } from '../textedit.js';
 import * as Q from '../queue.js';
 
-const DEF = { root: '', scope: '', groupBy: 'dirs', skipDone: true, txt: true, niceNames: true, outNames: {}, covers: true, replace: false, unlink: true, style: 'Табло', bySeries: true, categories: null, overrides: {}, images: {}, looks: {} };
+const DEF = { root: '', scope: '', groupBy: 'dirs', skipDone: true, txt: true, niceNames: true, inPlaceNames: 'keep', outNames: {}, covers: true, replace: false, unlink: true, style: 'Табло', bySeries: true, categories: null, overrides: {}, images: {}, looks: {} };
 let C, S, root, unsub = [];
 
 const cfg = () => ({ style: S.style, bySeries: S.bySeries, categories: S.categories, overrides: S.overrides });
@@ -79,7 +79,12 @@ function save() {
 export default {
   id: 'books', title: 'Книги', hint: 'обложки, ссылки, TXT', icon: 'books',
   // вернулись в раздел - обновить «Готовое» (могли сохранить или удалить файлы)
-  show() { if (S && S.items.length && !S.busy) refreshReady(); },
+  show() {
+    // папку поменяли в «Настройки» → «Папки» - открыть её
+    const want = (C.config.books || {}).root;
+    if (S && !S.busy && want && want !== S.root) { scan(want); return; }
+    if (S && S.items.length && !S.busy) refreshReady();
+  },
   async mount(main, ctx) {
     C = ctx;
     S = Object.assign(structuredClone(DEF), ctx.config.books || {}, { items: [], skipped: 0, total: 0, sel: -1, ed: {}, filter: 'all', q: '', busy: false, status: {}, view: 'src', done: new Set(), ready: [],
@@ -120,7 +125,9 @@ function render() {
   fill(root,
     h('header', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Книги'),
       h('p', {}, 'Обложки и названия для книг. Ваши файлы не меняются.'))),
-    S.root ? flow()
+    S.root ? flow() : null,
+    S.root ? inPlaceBar() : null,
+    S.root ? null
       : drop('Перетащите папку с книгами', 'FB2, FB2.ZIP, EPUB, FB3 и TXT, вложенные папки тоже', choose, C.srcFor('books'), p => scan(p)),
     S.busy === 'scan' && !S.items.length ? h('section', { class: 'panel' }, opProgress({ stage: 'Сканирование', value: progress(), detail: S.scanP && S.scanP.total ? `${S.scanP.done} из ${S.scanP.total}` : S.root })) : null,
     // одна плашка на весь блок: при сканировании размыто всё, при сохранении - всё, кроме нижней строки с ходом и «Остановить»
@@ -159,7 +166,7 @@ function flow() {
   return flowBar(C, { kind: 'books', title: 'Папка с книгами', view: S.view, onView: v => { S.view = v; S.readyCur = null; render(); },
     src: { path: S.root, count: scoped().length, fresh: S.ready.length ? fresh().length : 0, tip: `${S.root}\n${summary()}` },
     ready: { path: outDir(), count: S.ready.length, wait: checked ? S.ready.length - on : 0 },
-    reader: { where: d.readerDirs.books, count: conn ? on : null },
+    reader: onReaderRoot() != null ? { where: S.root.replace(/^[A-Za-z]:\\?/, '') || 'корень', count: null } : { where: d.readerDirs.books, count: conn ? on : null },
     onPick: p => scan(p), onMap: () => whereDrawer(C, 'books'),
     // подпапка: список и сохранение - только в ней (остальное не трогается)
     scope: S.items.length ? scopeSelect(S.items.map(dirOf), S.scope, setScope, S.items.length) : null,
@@ -286,6 +293,42 @@ function outPlan() {
 /** путь готовой книги в «Готовом» (через /) */
 const outRel = it => outPlan().get(it.index) || legacyRel(it);
 const readyKey = it => outRel(it).toLowerCase();
+/* ---------------------------------------------------------------- книги лежат на самой читалке
+ * «Скачанное» - папка на подключённой читалке (например, «Загруженное», куда книги приходят из Dropbox).
+ * Тогда готовая книга заменяет исходную на месте: та же папка, по умолчанию то же имя - без второй копии
+ * в папке книг; заметки и место чтения остаются (читалка помнит их по пути файла).
+ * Исходная до замены копируется в «Бэкапы\С читалки». */
+const winPath = p => String(p || '').replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
+/** путь «Скачанного» на читалке ('' - корень) или null, если папка на компьютере */
+function onReaderRoot() {
+  const d = C.work(), r = d && d.connected; if (!r || !S.root) return null;
+  const a = winPath(S.root), b = winPath(r);
+  if (a !== b && !a.startsWith(b + '\\')) return null;
+  return S.root.replace(/\//g, '\\').replace(/\\+$/, '').slice(b.length).replace(/^\\+/, '').replace(/\\/g, '/');
+}
+const keepNames = () => S.inPlaceNames !== 'nice';
+const baseName = r => nrmRel(r).split('/').pop();
+/** пункт «На читалку» для готовой книги: обычно - в папку книг на читалке; если «Скачанное» на читалке - на место исходной */
+function readerItem(f, force) {
+  const r = nrmRel(f.rel), at = onReaderRoot(), it = at == null ? null : S.items.find(x => readyKey(x) === r.toLowerCase());
+  if (!it) return { src: f.path, dst: [C.work().readerDirs.books, r.split('/').slice(0, -1).join('/')].filter(Boolean).join('/'), kind: 'books', label: baseName(r), ...(force ? { force: true } : {}) };
+  const srcRel = nrmRel(it.rel), dir = [at, srcRel.split('/').slice(0, -1).join('/')].filter(Boolean).join('/');
+  const name = keepNames() ? baseName(legacyRel(it)) : baseName(r), orig = baseName(srcRel);
+  return { src: f.path, dst: dir, name, kind: 'books', label: name, keep: true, ...(name.toLowerCase() !== orig.toLowerCase() ? { replaces: [dir, orig].filter(Boolean).join('/') } : {}), ...(force ? { force: true } : {}) };
+}
+/** плашка над списком: книги на читалке - как их запишу */
+function inPlaceBar() {
+  const at = onReaderRoot(); if (at == null) return null;
+  const folder = at ? at.split('/').pop() : 'корень читалки', opt = (v, t, tip) => h('button', { 'aria-pressed': (S.inPlaceNames || 'keep') === v, title: tip, onclick: () => { S.inPlaceNames = v; save(); render(); } }, t);
+  return h('div', { class: 'panel fresh-bar inplace-bar' }, h('span', { html: icon('info') }),
+    h('div', {}, h('b', {}, `Книги лежат на самой читалке - в «${folder}»`),
+      h('small', {}, `Готовые книги заменят исходные на месте, без второй копии в «${C.work().readerDirs.books}». Исходные сохраню на компьютер, в «Бэкапы».`)),
+    h('span', { class: 'grow' }),
+    h('div', { class: 'krow' }, h('span', {}, 'Имена'), h('div', { class: 'seg', role: 'group', 'aria-label': 'Имена книг на читалке' },
+      opt('keep', 'Как есть', 'Заметки, закладки и место чтения сохранятся'),
+      opt('nice', 'Автор — Название', 'Читалка посчитает книги новыми: заметки и место чтения к ним не перейдут'))));
+}
+
 function readyOf(it) {
   if (!S.done.has(it.index)) return null;
   if (!S._rmap || S._rmapOf !== S.ready) { S._rmapOf = S.ready; S._rmap = new Map(S.ready.map(f => [String(f.rel).replace(/\\/g, '/').toLowerCase(), f])); }
@@ -320,7 +363,7 @@ function listPanel() {
   const nf = S.ready.length ? fresh().length : 0, RV = S.view !== 'src';
   if (RV) return h('section', { class: 'panel list-panel' },
     S.view === 'ready' ? freshBar(nf, ['книга', 'книги', 'книг'], { busy: S.busy, onShow: () => { S.view = 'src'; render(); }, onSave: () => run({ onlyNew: true }) }) : null,
-    h('div', { class: 'blist' }, readyView(S, { ctx: C, kind: 'books', dir: outDir(), scope: S.scope, icon: 'books', rerender: render, onRemoved: refreshReady, extraMenu: backupMenu, only: S.view === 'reader' ? 'on' : null,
+    h('div', { class: 'blist' }, readyView(S, { ctx: C, kind: 'books', dir: outDir(), scope: S.scope, ...(onReaderRoot() != null ? { inPlace: true, item: f => readerItem(f) } : {}), icon: 'books', rerender: render, onRemoved: refreshReady, extraMenu: backupMenu, only: S.view === 'reader' ? 'on' : null,
       // по папкам - как в «Скачанном» (готовая книга лежит в той же папке, что исходная)
       tree: dirsOn() ? f => String(f.rel).replace(/\\/g, '/').split('/').filter(Boolean).slice(0, -1) : null,
       fmt: true, cur: S.readyCur, onPick: f => { S.readyCur = f.path; render(); }, onEdit: f => editFromReady(f), onOpen: f => { S.readyCur = f.path; render(); readyInfo(f.path); openReady(f); },
@@ -398,8 +441,7 @@ async function sendSrc(list) {
   const want = new Set(list.map(it => readyKey(it)));
   const files = S.ready.filter(f => want.has(String(f.rel).replace(/\\/g, '/').toLowerCase()));
   if (!files.length) return;
-  const dirOf2 = r => String(r).replace(/\\/g, '/').split('/').slice(0, -1).join('/');
-  await Q.addAndGo(C, files.map(f => ({ src: f.path, dst: [C.work().readerDirs.books, dirOf2(f.rel)].filter(Boolean).join('/'), kind: 'books', label: String(f.rel).replace(/\\/g, '/').split('/').pop() })));
+  await Q.addAndGo(C, files.map(f => readerItem(f)));
 }
 
 /* ---------------------------------------------------------------- выбор обложки (справа и в окне книги) */
@@ -453,6 +495,11 @@ function trail(it) {
   const d = C.work(), r = readyOf(it), rel = String(it.rel).replace(/\//g, '\\'), out = outRel(it).replace(/\//g, '\\');
   const edits = pending(it.index);
   const onR = !d.connected ? null : !r ? 'no' : r.onReader;
+  // книги на самой читалке: «На читалке» - это и есть исходная; после записи на её месте лежит готовая (размер совпадает)
+  if (onReaderRoot() != null) return trailView([
+    { label: 'Скачанное', state: 'на читалке', done: true, path: `${S.root}\\${rel}` },
+    { label: 'Готовое', state: edits && r ? 'есть правки' : r ? 'сохранено' : 'ещё нет', done: !!r && !edits, path: r ? `${outDir()}\\${out}` : null },
+    { label: 'На читалке', state: !r ? 'исходная' : r.size === it.size ? 'готовая' : 'заменится при записи', done: !r || r.size === it.size, path: `${S.root}\\${rel}` }]);
   return trailView([
     { label: 'Скачанное', state: 'есть', done: true, path: `${S.root}\\${rel}` },
     { label: 'Готовое', state: edits && r ? 'есть правки' : r ? 'сохранено' : 'ещё нет', done: !!r && !edits, path: r ? `${outDir()}\\${out}` : null },
@@ -530,7 +577,7 @@ function actions() {
       h('div', { class: 'progress' }, h('i', { style: { width: `${100 * progress()}%` } }))) : null,
     S.busy === 'run' ? h('button', { class: 'btn', onclick: () => { S.stop = true; } }, 'Остановить')
       : h('button', { class: 'btn primary', disabled: !!S.busy, onclick: run, title: S.scope ? `Только книги из подпапки ${S.scope}` : null }, S.scope ? `Сохранить «${S.scope.split('/').pop()}»` : 'Сохранить в папку'),
-    lock(toQueue(C, 'books', { onSave: run, missing: () => missingNow() }), !!S.busy));
+    lock(toQueue(C, 'books', { onSave: run, missing: () => missingNow(), items: () => onReaderRoot() == null ? null : S.ready.map(f => readerItem(f)) }), !!S.busy));
 }
 
 /* ================================================================ подробное окно книги */
@@ -631,7 +678,7 @@ function versionsTab(it) {
         !d.connected ? 'читалка не подключена' : onR === 'same' ? 'та же версия, что в готовом' : onR === 'diff' ? 'там другая версия' : out ? 'ещё не отправлена' : '-',
         // на читалке такая же - можно перезаписать нарочно (обложка и название в библиотеке читалки тоже обновятся)
         out && d.connected ? h('button', { class: onR === 'same' ? 'btn' : 'btn apply', title: onR === 'same' ? 'Записать книгу на читалку ещё раз и обновить её обложку и название в библиотеке читалки' : null,
-          onclick: () => { const r = String(out.rel).replace(/\\/g, '/'); Q.addAndGo(C, [{ src: out.path, dst: [d.readerDirs.books, r.split('/').slice(0, -1).join('/')].filter(Boolean).join('/'), kind: 'books', label: r.split('/').pop(), force: onR === 'same' || undefined }]); } },
+          onclick: () => Q.addAndGo(C, [readerItem(out, onR === 'same')]) },
           onR === 'same' ? 'Перезаписать на читалке' : 'На читалку') : null))),
     h('section', { class: 'vcard' }, h('h3', { class: 'vh-title' }, 'История'),
     h('ol', { class: 'vh' },
@@ -787,6 +834,10 @@ async function refreshReady() {
   const done = await call('books_done', { out, names: S.items.map(it => outRel(it).split('/').pop()) }).catch(() => []);
   if (items !== S.items) return;
   S.done = new Set(done); S._plan = null;
+  // книги на самой читалке: сверка с папкой книг на читалке ни при чём - «на читалке» значит,
+  // что на месте исходной уже лежит готовая (тот же размер); иначе - «сохранено», ждёт записи
+  if (onReaderRoot() != null) { const by = new Map(S.items.map(it => [readyKey(it), it]));
+    for (const f of S.ready) { const it = by.get(nrmRel(f.rel).toLowerCase()); f.onReader = it && f.size === it.size ? 'same' : null; } }
   if (root && root.isConnected) render();
 }
 // «Бэкапы»: прежние версии готовых книг (путь в готовом → копия)

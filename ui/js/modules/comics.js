@@ -108,7 +108,12 @@ function readyTop(kind) {
 export default {
   id: 'comics', title: 'Комиксы', hint: 'манга и комиксы: сжать и навести порядок', icon: 'comics',
   // вернулись в раздел - обновить «Готовое» (могли сохранить или удалить файлы)
-  show() { if (S && S.items.length && !S.busy) refreshReady(); },
+  show() {
+    // папку поменяли в «Настройки» → «Папки» - открыть её
+    const want = (C.config.comics || {}).root;
+    if (S && !S.busy && want && want !== S.root) { scan(want); return; }
+    if (S && S.items.length && !S.busy) refreshReady();
+  },
   async mount(main, ctx) {
     C = ctx;
     const cfg = ctx.config.comics || {};

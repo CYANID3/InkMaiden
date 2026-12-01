@@ -4,6 +4,7 @@
 // «Начать работу» или «Пропустить» записывают Config.json (welcomed) - дальше программа открывается как обычно.
 import { $, h, fill, icon, maidy, toast } from './ui.js';
 import { pickFolder } from './api.js';
+import * as GUIDE from './guide.js';
 
 /** opts.done({ books, comics }) - выбранные папки; страница закрывается сама */
 export function welcome(ctx, done) {
@@ -50,6 +51,7 @@ export function welcome(ctx, done) {
         h('div', { class: 'wl-theme' }, h('span', {}, 'Тема'), theme()),
         h('div', { class: 'wl-foot' },
           h('button', { class: 'btn primary wl-go', onclick: () => close(true) }, any ? 'Начать работу' : 'Начать без папок'),
+          h('button', { class: 'btn', onclick: () => GUIDE.open(ctx) }, h('span', { html: icon('help') }), 'Как пользоваться'),
           h('button', { class: 'btn quiet', onclick: () => close(false) }, 'Пропустить')),
         h('p', { class: 'wl-note' }, 'Книги и комиксы работают и без читалки. Приветствие можно открыть снова: «Настройки» → «О программе».')),
       h('div', { class: 'wl-art', 'aria-hidden': 'true' }, maidy('sit', 'mz-breathe mz-pop'))));
