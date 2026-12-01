@@ -8,6 +8,7 @@
 import { call, on, pickFolder, openPath } from '../api.js';
 import { $, h, fill, icon, size, plural, toast, dialog, busy, lock, progress as opProgress, loading, menuButton, selectMenu, mzEmpty } from '../ui.js';
 import * as CV from '../covers.js';
+import * as GUIDE from '../guide.js';
 import { trail as trailView, moreRows, listLimit, LIST_STEP, flowBar, modelReady, outLine, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, stateChip, shortDate, buildTree, treeRows, treeTwisty } from '../upload.js';
 import { whereDrawer } from '../where.js';
 import { optRow, ctlRow } from '../help.js';
@@ -168,6 +169,7 @@ function flow() {
     ready: { path: outDir(), count: S.ready.length, wait: checked ? S.ready.length - on : 0 },
     reader: onReaderRoot() != null ? { where: S.root.replace(/^[A-Za-z]:\\?/, '') || 'корень', count: null } : { where: d.readerDirs.books, count: conn ? on : null },
     onPick: p => scan(p), onMap: () => whereDrawer(C, 'books'),
+    onHelp: () => { const at = onReaderRoot(); GUIDE.hint(C, at != null ? 'inplace' : 'books', at != null ? { src: at || 'корень' } : { ready: outDir().split(/[\\/]/).slice(-2).join('\\'), reader: d.readerDirs.books }); },
     // подпапка: список и сохранение - только в ней (остальное не трогается)
     scope: S.items.length ? scopeSelect(S.items.map(dirOf), S.scope, setScope, S.items.length) : null,
     settings: bookSettings(), locked: !!S.busy, progress: progress() });

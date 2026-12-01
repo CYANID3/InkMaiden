@@ -74,6 +74,8 @@ export function flowBar(ctx, o) {
         : step('reader', 'readers', 'На читалке', d.connected ? `${d.name} › ${dp.where}` : `${d.name} не подключена`, d.connected && dp.count != null ? [String(dp.count)] : null,
         d.connected ? `Что из готового уже лежит на читалке (${dp.where})` : 'Подключите читалку - покажу, что из готового уже на ней', !d.connected)),
     lock(h('div', { class: 'flow-tools' }, o.scope || null,
+      // «Как это работает»: путь файла анимацией (тот же, что в «Как пользоваться»)
+      o.onHelp ? h('button', { class: 'btn icon-only flow-help', title: 'Как это работает: откуда берётся файл и куда попадает', 'aria-label': 'Как это работает', onclick: o.onHelp }, h('span', { html: icon('help') })) : null,
       o.onMap ? h('button', { class: 'btn icon-only', title: 'Что и куда: где лежат файлы и что во что превращается', 'aria-label': 'Что и куда', onclick: o.onMap }, h('span', { html: icon('map') })) : null,
       o.settings ? settingsButton(o.settings) : null, folderMenu), !!o.locked));
 }

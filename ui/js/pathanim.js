@@ -46,8 +46,7 @@ export function pathAnim(kind = 'books', names = {}) {
       ...station('st2 bench', 'wand', 'Обработка', '«Сохранить в папку»'),
       ...station('st3', 'folder', 'Готовое', names.ready || 'копия на компьютере'),
       inplace ? station('st4 bak', 'folder', 'Бэкапы', 'исходная - на компьютере') : station('st4 reader', 'readers', 'На читалке', names.reader || '«На читалку»'),
-      h('span', { class: 'pa-tag t1', 'aria-hidden': 'true' }, manga ? '−58 %' : '+ обложка'),
-      manga ? h('span', { class: 'pa-tag t2', 'aria-hidden': 'true' }, '120 МБ → 50 МБ') : inplace ? null : h('span', { class: 'pa-tag t2', 'aria-hidden': 'true' }, '+ имя «Автор — Название»'),
+      h('span', { class: 'pa-tag', 'aria-hidden': 'true' }, manga ? 'легче на 58 %' : inplace ? '+ обложка' : '+ обложка и имя'),
       item('orig', false),
       item('a', true),
       item('b', true)));
