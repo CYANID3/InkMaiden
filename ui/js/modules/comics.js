@@ -3,6 +3,7 @@
 // или по отметке; готовое ложится в папку читалки Manga или Comics (PB743K3\Manga), оттуда - на читалку в Manga/Comics.
 import { call, on, pickFolder, openPath } from '../api.js';
 import { $, $$, h, fill, inch, size, plural, pct, toast, dialog, icon, busy, lock, menuButton, selectMenu, progress, loading, mzEmpty } from '../ui.js';
+import * as GUIDE from '../guide.js';
 import { trail as trailView, moreRows, listLimit, LIST_STEP, flowBar, modelReady, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, stateChip, treeTwisty, buildTree, treeRows } from '../upload.js';
 import { whereDrawer } from '../where.js';
 import { optRow, ctlRow } from '../help.js';
@@ -184,7 +185,8 @@ function flow() {
     ready: { path: parent(d.dirs.manga) === parent(d.dirs.comics) ? `${parent(d.dirs.manga)}\\${d.dirs.manga.split(/[\\/]/).pop()}, ${d.dirs.comics.split(/[\\/]/).pop()}` : `${d.dirs.manga} · ${d.dirs.comics}`,
       count: S.ready.length, wait: checked ? S.ready.length - on : 0 },
     reader: { where: `${d.readerDirs.manga}, ${d.readerDirs.comics}`, count: conn ? on : null },
-    onPick: p => scan(p), onMap: () => whereDrawer(C, 'comics'), extraMenu: extraMenu,
+    onPick: p => scan(p), onMap: () => whereDrawer(C, 'comics'),
+    onHelp: () => GUIDE.hint(C, 'manga', { reader: [d.readerDirs.manga, d.readerDirs.comics].filter(Boolean).join(', ') }), extraMenu: extraMenu,
     scope: S.items.length ? scopeSelect(S.items.map(x => x.rel), S.scope, setScope, S.items.length) : null,
     locked: !!S.busy || !!S.estimating, progress: S.busy === 'scan' ? -1 : null,
     settings: { key: 'comics', summary: [S.skipDone ? 'только новые' : 'все заново', S.rename ? (t ? tplHuman(t) : 'имена как в файле') : 'имена как есть'].join(', '), groups: [

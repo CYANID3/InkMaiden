@@ -441,12 +441,14 @@ function setActive(m, quiet){
 function layoutDevices(){
   const rack=$("rack"); if(!rack.clientHeight) return;
   const narrow = innerWidth<=900;
-  const availH = narrow ? innerHeight*0.6 : rack.clientHeight-24-48;  // минус подпись
+  // минус поля стойки (24), подпись под читалкой (~56) и запас: иначе верх рамки уходил за край («огрызок»)
+  const availH = narrow ? innerHeight*0.6 : rack.clientHeight-24-56-12;
   const availW = rack.clientWidth-48-(MY.length-1)*42;
   const maxD=Math.max(...MY.map(m=>MODELS[m][3]));
   // высота экрана = diag*0.8*k (3:4), рамка добавляет ~16% по высоте и ~10% по ширине
   const L=S.orient==="l", fh=L?0.6:0.8, fw=L?0.8:0.6;
-  const kH = availH/(maxD*fh*1.16);
+  // рамка: сверху 5,5% и снизу 13% от узкой стороны экрана - в портрете это до ~14% высоты, в альбоме ~11%
+  const kH = availH/(maxD*fh*(L?1.13:1.15));
   const kW = availW/MY.reduce((a,m)=>a+MODELS[m][3]*fw*1.11,0);
   const k=Math.max(20, narrow? kH : Math.min(kH,kW));
   for(const m of MY){ const [,,,dg]=MODELS[m], [W,H]=dims(m), cv=S.cv[m];

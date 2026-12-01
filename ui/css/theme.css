@@ -638,106 +638,112 @@ dialog:has(.upd-dlg) { width: min(540px, 92vw); }
 .inplace-bar .krow { display: flex; align-items: center; gap: 10px; flex: none; }
 .inplace-bar .krow > span { color: var(--muted); font-size: var(--fs-sm); }
 
-/* ---------- путь файла: анимация «ваша папка → обработка → Готовое → читалка» (pathanim.js), 12 с по кругу */
-.pathanim { margin: 0; display: grid; gap: 6px; --pa-t: 12s; }
-.pa-steps { position: relative; height: 24px; }
-.pa-step { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; color: var(--ink); opacity: 0; animation: var(--pa-t) infinite; }
-.pa-step > i { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 99px; background: var(--olive-wash); color: var(--olive-strong); font: 600 12px/1 inherit; font-style: normal; flex: none; }
+/* ---------- путь файла: анимация «ваша папка → обработка → Готовое → читалка» (pathanim.js), 12 с по кругу.
+   Все варианты на одной сетке: четыре одинаковые плитки в одних и тех же местах, файл движется по прямой
+   через центры плиток; у «с читалки» готовая возвращается по дуге сверху. */
+.pathanim { margin: 0; display: grid; gap: 4px; --pa-t: 12s; padding: 14px 0 8px; border-radius: 16px; background: var(--fill); }
+.pa-steps { position: relative; height: 26px; margin: 0 16px; }
+.pa-step { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 500; color: var(--ink); opacity: 0; animation: var(--pa-t) infinite; text-align: center; }
+.pa-step > i { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 99px; background: var(--olive); color: #fff; font: 700 12px/1 inherit; font-style: normal; flex: none; }
 .pa-step > i.ok svg { width: 14px; height: 14px; }
 .pa-step.s1 { animation-name: pa-s1; } .pa-step.s2 { animation-name: pa-s2; } .pa-step.s3 { animation-name: pa-s3; } .pa-step.s4 { animation-name: pa-s4; } .pa-step.s5 { animation-name: pa-s5; }
 @keyframes pa-s1 { 0%, 1% { opacity: 0 } 3%, 18% { opacity: 1 } 21%, 100% { opacity: 0 } }
 @keyframes pa-s2 { 0%, 21% { opacity: 0 } 24%, 45% { opacity: 1 } 48%, 100% { opacity: 0 } }
-@keyframes pa-s3 { 0%, 48% { opacity: 0 } 51%, 58% { opacity: 1 } 61%, 100% { opacity: 0 } }
-@keyframes pa-s4 { 0%, 61% { opacity: 0 } 64%, 80% { opacity: 1 } 83%, 100% { opacity: 0 } }
+@keyframes pa-s3 { 0%, 48% { opacity: 0 } 51%, 57% { opacity: 1 } 60%, 100% { opacity: 0 } }
+@keyframes pa-s4 { 0%, 60% { opacity: 0 } 63%, 80% { opacity: 1 } 83%, 100% { opacity: 0 } }
 @keyframes pa-s5 { 0%, 83% { opacity: 0 } 86%, 96% { opacity: 1 } 99%, 100% { opacity: 0 } }
-.pa-stage { position: relative; height: 230px; --x1: 14%; --x2: 38%; --x3: 62%; --x4: 86%; }
-.pa-road { position: absolute; top: 95px; left: var(--x1); right: calc(100% - var(--x4)); border-top: 2px dashed var(--line-strong); }
+.pa-stage { position: relative; height: 196px; margin-top: 20px; --x1: 13%; --x2: 37.7%; --x3: 62.3%; --x4: 87%; --cy: 62px; }
+.pa-road { position: absolute; top: var(--cy); left: var(--x1); right: calc(100% - var(--x4)); border-top: 2px dashed var(--line-strong); }
 .pa-inplace .pa-road { right: calc(100% - var(--x3)); }
-.pa-inplace .pa-tile.bak { border: 2px dashed var(--line-strong); background: transparent; }
-.pa-back { position: absolute; top: 14px; left: var(--x1); right: calc(100% - var(--x3)); height: 26px; border: 2px dashed var(--line-strong); border-bottom: 0; border-radius: 18px 18px 0 0; }
-.pa-tile { position: absolute; top: 40px; width: 110px; height: 110px; margin-left: -55px; border-radius: 16px; background: var(--fill); display: grid; place-items: end center; padding-bottom: 8px; box-sizing: border-box; color: var(--muted); }
-.pa-tile svg { width: 18px; height: 18px; }
+.pa-inplace .pa-stage { margin-top: 36px; }
+.pa-back { position: absolute; top: -12px; left: var(--x1); right: calc(100% - var(--x3)); height: 24px; border: 2px dashed var(--line-strong); border-bottom: 0; border-radius: 16px 16px 0 0; }
+/* плитки: одинаковые; у обработки - волшебная палочка и подсветка, у читалки - рамка как у экрана */
+.pa-tile { position: absolute; top: calc(var(--cy) - 52px); width: 104px; height: 104px; margin-left: -52px; box-sizing: border-box; border-radius: 18px; background: var(--card); border: 2px solid transparent; display: grid; place-items: end center; padding-bottom: 7px; color: var(--muted); box-shadow: var(--elev-1); }
+.pa-tile svg { width: 16px; height: 16px; display: block; }
 .pa-tile.st1 { left: var(--x1); } .pa-tile.st2 { left: var(--x2); } .pa-tile.st3 { left: var(--x3); } .pa-tile.st4 { left: var(--x4); }
-.pa-tile.bench { top: 60px; width: 70px; height: 70px; margin-left: -35px; border-radius: 99px; background: transparent; border: 2px dashed var(--line-strong); place-items: center; padding: 0; animation: pa-glow var(--pa-t) infinite; }
-.pa-tile.bench svg { width: 26px; height: 26px; }
-@keyframes pa-glow { 0%, 21% { border-color: var(--line-strong); color: var(--muted) } 25%, 44% { border-color: var(--olive); color: var(--olive-strong) } 49%, 100% { border-color: var(--line-strong); color: var(--muted) } }
-.pa-tile.reader { top: 30px; width: 96px; height: 130px; margin-left: -48px; border-radius: 14px; background: var(--card); border: 2px solid var(--ink-2); }
-.pa-cap { position: absolute; top: 162px; width: 150px; margin-left: -75px; display: grid; justify-items: center; text-align: center; gap: 2px; font-size: 13px; }
+.pa-tile.bench { border: 2px dashed var(--line-strong); background: transparent; box-shadow: none; animation: pa-glow var(--pa-t) infinite; }
+@keyframes pa-glow { 0%, 19% { border-color: var(--line-strong); color: var(--muted); background: transparent } 22%, 44% { border-color: var(--olive); color: var(--olive-strong); background: var(--olive-wash) } 48%, 100% { border-color: var(--line-strong); color: var(--muted); background: transparent } }
+.pa-tile.reader { border: 3px solid var(--ink-2); border-radius: 14px; width: 84px; margin-left: -42px; }
+.pa-tile.bak { border: 2px dashed var(--line-strong); background: transparent; box-shadow: none; }
+.pa-cap { position: absolute; top: calc(var(--cy) + 62px); width: 23%; transform: translateX(-50%); display: grid; justify-items: center; text-align: center; gap: 2px; font-size: 13px; }
 .pa-cap b { font-weight: 600; } .pa-cap small { color: var(--muted); font-size: 12px; line-height: 1.3; overflow-wrap: anywhere; }
 .pa-cap.st1 { left: var(--x1); } .pa-cap.st2 { left: var(--x2); } .pa-cap.st3 { left: var(--x3); } .pa-cap.st4 { left: var(--x4); }
-.pa-tile.bak { top: 55px; width: 80px; height: 80px; margin-left: -40px; }
-/* файл: книга (FB2) или том (CBZ); у готового - обложка */
-.pa-item { position: absolute; top: 66px; left: var(--x1); width: 42px; height: 58px; margin-left: -21px; border-radius: 4px; border: 1px solid var(--line-strong); background: var(--card); display: grid; place-items: end center; padding-bottom: 3px; box-sizing: border-box; overflow: hidden; color: var(--muted); font-size: 10px; font-weight: 600; z-index: 1; }
-.pa-item.manga { background: repeating-linear-gradient(0deg, var(--card) 0 5px, var(--fill) 5px 6px); }
+/* файл: книга или том; у готового - обложка. Всегда в центре плитки */
+.pa-item { position: absolute; top: calc(var(--cy) - 30px); left: var(--x1); width: 42px; height: 56px; margin-left: -21px; box-sizing: border-box; border-radius: 5px; border: 1px solid var(--line-strong); background: #fff; display: grid; place-items: end center; padding-bottom: 4px; overflow: hidden; color: #777; font-size: 10px; font-weight: 700; z-index: 2; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
 .pa-cv { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 2px; padding: 3px; background: #3a6fb0; color: #fff; text-align: center; font-style: normal; }
 .pa-cv b { font-size: 8.5px; line-height: 1.1; } .pa-cv small { font-size: 7px; opacity: .85; line-height: 1.1; }
-.pa-item.manga .pa-cv { background: #4a4a46; }
+.pa-item.manga .pa-cv { background: #3d3d3a; }
 .pa-item.a, .pa-item.b { opacity: 0; animation: var(--pa-t) ease-in-out infinite; }
 .pa-item.a { animation-name: pa-a; } .pa-item.b { animation-name: pa-b; left: var(--x3); }
 .pa-item.a .pa-cv { animation: pa-cv var(--pa-t) ease-in-out infinite; }
-.pa-manga .pa-item.a { animation-name: pa-am; }
-@keyframes pa-a { 0%, 6% { left: var(--x1); top: 66px; opacity: 0; transform: none } 9% { left: calc(var(--x1) + 3%); top: 52px; opacity: 1 } 22% { left: var(--x2); top: 66px; opacity: 1; transform: scale(1.15) } 44% { left: var(--x2); top: 66px; transform: scale(1.15) } 56%, 93% { left: var(--x3); top: 66px; opacity: 1; transform: none } 100% { left: var(--x3); top: 66px; opacity: 0 } }
-@keyframes pa-am { 0%, 6% { left: var(--x1); top: 66px; opacity: 0; transform: none } 9% { left: calc(var(--x1) + 3%); top: 52px; opacity: 1 } 22% { left: var(--x2); top: 66px; opacity: 1; transform: scale(1.15) } 28% { transform: scale(1.15) } 36%, 44% { left: var(--x2); top: 66px; transform: scale(.78) } 56%, 93% { left: var(--x3); top: 66px; opacity: 1; transform: scale(.78) } 100% { left: var(--x3); top: 66px; opacity: 0; transform: scale(.78) } }
 @keyframes pa-cv { 0%, 27% { opacity: 0; transform: translateY(100%) } 31%, 100% { opacity: 1; transform: none } }
-@keyframes pa-b { 0%, 60% { left: var(--x3); top: 66px; opacity: 0; transform: none } 63% { left: calc(var(--x3) + 3%); top: 52px; opacity: 1 } 80%, 93% { left: var(--x4); top: 62px; opacity: 1; transform: scale(.85) } 100% { left: var(--x4); top: 62px; opacity: 0; transform: scale(.85) } }
-.pa-manga .pa-item.b { animation-name: pa-bm; }
-@keyframes pa-bm { 0%, 60% { left: var(--x3); top: 66px; opacity: 0; transform: scale(.78) } 63% { left: calc(var(--x3) + 3%); top: 52px; opacity: 1 } 80%, 93% { left: var(--x4); top: 62px; opacity: 1; transform: scale(.7) } 100% { left: var(--x4); top: 62px; opacity: 0; transform: scale(.7) } }
-/* с читалки: готовая по дуге возвращается на место исходной, исходная - в «Бэкапы» */
+/* копия отделяется от оригинала, едет в обработку, потом в «Готовое» и остаётся там */
+@keyframes pa-a { 0%, 5% { left: var(--x1); opacity: 0; transform: none } 8% { left: var(--x1); opacity: 1; transform: translate(10px, -6px) } 20%, 44% { left: var(--x2); opacity: 1; transform: none } 54%, 93% { left: var(--x3); opacity: 1; transform: none } 100% { left: var(--x3); opacity: 0 } }
+@keyframes pa-b { 0%, 58% { left: var(--x3); opacity: 0; transform: none } 61% { left: var(--x3); opacity: 1; transform: translate(10px, -6px) } 75%, 93% { left: var(--x4); opacity: 1; transform: scale(.9) } 100% { left: var(--x4); opacity: 0; transform: scale(.9) } }
+/* манга: том становится легче (меньше) в обработке */
+.pa-manga .pa-item.a { animation-name: pa-am; } .pa-manga .pa-item.b { animation-name: pa-bm; }
+@keyframes pa-am { 0%, 5% { left: var(--x1); opacity: 0; transform: none } 8% { left: var(--x1); opacity: 1; transform: translate(10px, -6px) } 20%, 29% { left: var(--x2); opacity: 1; transform: none } 35%, 44% { left: var(--x2); transform: scale(.72) } 54%, 93% { left: var(--x3); opacity: 1; transform: scale(.72) } 100% { left: var(--x3); opacity: 0; transform: scale(.72) } }
+@keyframes pa-bm { 0%, 58% { left: var(--x3); opacity: 0; transform: scale(.72) } 61% { left: var(--x3); opacity: 1; transform: translate(10px, -6px) scale(.72) } 75%, 93% { left: var(--x4); opacity: 1; transform: scale(.66) } 100% { left: var(--x4); opacity: 0; transform: scale(.66) } }
+/* с читалки: готовая по дуге встаёт на место исходной; исходная - в «Бэкапы» */
 .pa-inplace .pa-item.b { animation-name: pa-bi; }
-@keyframes pa-bi { 0%, 58% { left: var(--x3); top: 66px; opacity: 0 } 61% { left: var(--x3); top: 30px; opacity: 1 } 70% { left: var(--x2); top: 4px; opacity: 1 } 79%, 93% { left: var(--x1); top: 66px; opacity: 1 } 100% { left: var(--x1); top: 66px; opacity: 0 } }
+@keyframes pa-bi { 0%, 58% { left: var(--x3); top: calc(var(--cy) - 30px); opacity: 0 } 61% { left: var(--x3); top: calc(var(--cy) - 30px); opacity: 1 } 65% { left: var(--x3); top: -24px } 72% { left: var(--x1); top: -24px } 77%, 93% { left: var(--x1); top: calc(var(--cy) - 30px); opacity: 1 } 100% { left: var(--x1); top: calc(var(--cy) - 30px); opacity: 0 } }
 .pa-inplace .pa-item.orig { animation: pa-oi var(--pa-t) ease-in-out infinite; }
-@keyframes pa-oi { 0%, 64% { left: var(--x1); top: 66px; opacity: 1; transform: none } 69% { left: var(--x1); top: 80px; opacity: 0; transform: scale(.7) } 70% { left: var(--x4); top: 66px; opacity: 0; transform: scale(.7) } 75%, 93% { left: var(--x4); top: 66px; opacity: 1; transform: scale(.8) } 96% { left: var(--x4); top: 66px; opacity: 0; transform: scale(.8) } 97% { left: var(--x1); top: 66px; opacity: 0; transform: none } 100% { left: var(--x1); top: 66px; opacity: 1 } }
-.pa-tag { position: absolute; left: var(--x2); transform: translateX(-50%); white-space: nowrap; font-size: 12px; font-weight: 600; color: var(--olive-strong); opacity: 0; animation: var(--pa-t) infinite; }
-.pa-tag.t1 { top: 30px; animation-name: pa-t1; } .pa-tag.t2 { top: 12px; animation-name: pa-t2; }
-.pa-inplace .pa-tag.t1 { top: 40px; }
-@keyframes pa-t1 { 0%, 28% { opacity: 0 } 31%, 46% { opacity: 1 } 51%, 100% { opacity: 0 } }
-@keyframes pa-t2 { 0%, 35% { opacity: 0 } 38%, 46% { opacity: 1 } 51%, 100% { opacity: 0 } }
+@keyframes pa-oi { 0%, 62% { left: var(--x1); opacity: 1; transform: none } 66% { left: var(--x1); opacity: 0; transform: scale(.7) } 67% { left: var(--x4); opacity: 0; transform: scale(.7) } 71%, 93% { left: var(--x4); opacity: 1; transform: none } 96% { left: var(--x4); opacity: 0 } 97% { left: var(--x1); opacity: 0 } 100% { left: var(--x1); opacity: 1 } }
+/* что изменилось в обработке - над плиткой */
+.pa-tag { position: absolute; top: calc(var(--cy) - 80px); left: var(--x2); transform: translateX(-50%); white-space: nowrap; padding: 2px 10px; border-radius: 99px; background: var(--olive); color: #fff; font-size: 12px; font-weight: 700; opacity: 0; animation: pa-tg var(--pa-t) infinite; z-index: 3; }
+@keyframes pa-tg { 0%, 28% { opacity: 0; transform: translate(-50%, 6px) } 32%, 45% { opacity: 1; transform: translate(-50%, 0) } 50%, 100% { opacity: 0 } }
 @media (prefers-reduced-motion: reduce) {
   .pathanim * { animation: none !important; }
   .pa-steps { height: auto; display: grid; gap: 4px; } .pa-step { position: static; opacity: 1; justify-content: flex-start; font-size: 13px; }
   .pa-item.a { opacity: 1; left: var(--x3); } .pa-item.a .pa-cv { opacity: 1; }
-  .pa-manga .pa-item.a, .pa-manga .pa-item.b { transform: scale(.78); }
-  .pa-item.b { opacity: 1; left: var(--x4); top: 62px; transform: scale(.85); }
-  .pa-inplace .pa-item.b { left: var(--x1); top: 66px; transform: none; }
-  .pa-inplace .pa-item.orig { left: var(--x4); transform: scale(.8); }
+  .pa-manga .pa-item.a { transform: scale(.72); }
+  .pa-item.b { opacity: 1; left: var(--x4); transform: scale(.9); } .pa-manga .pa-item.b { transform: scale(.66); }
+  .pa-inplace .pa-item.b { left: var(--x1); transform: none; }
+  .pa-inplace .pa-item.orig { left: var(--x4); }
 }
 
-/* ---------- «Как пользоваться»: главы слева, содержимое справа; поверх раздела и приветствия */
-.guide-page { position: absolute; inset: var(--top-h) 0 0 0; z-index: 40; background: var(--paper); display: grid; place-items: center; padding: 24px; overflow: hidden; }
-.gd-card { width: min(1180px, 100%); height: min(820px, 100%); display: grid; grid-template-columns: 250px minmax(0, 1fr); background: var(--sheet); border-radius: 24px; box-shadow: var(--elev-2); overflow: hidden; }
-.gd-nav { display: flex; flex-direction: column; gap: 2px; padding: 18px 12px; background: var(--fill); overflow: auto; }
-.gd-brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 14px; }
-.gd-brand b { font-size: 16px; font-weight: 700; }
-.gd-brand .maidy { width: 54px; height: 54px; flex: none; }
-.gd-nav button { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 0; border-radius: 12px; background: transparent; color: var(--ink-2); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+/* ---------- «Как пользоваться»: на весь экран, как раздел; закрыть - всегда вверху справа */
+.guide-page { position: absolute; inset: var(--top-h) 0 0 0; z-index: 40; background: var(--paper); display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.gd-head { display: flex; align-items: center; gap: 16px; padding: 16px 28px 12px; border-bottom: 1px solid var(--line); }
+.gd-head .maidy { width: 58px; height: 58px; flex: none; }
+.gd-head h1 { margin: 0; font-size: 22px; } .gd-head p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; }
+.gd-close { margin-left: auto; gap: 6px; }
+.gd-close > span { font-size: 20px; line-height: 1; }
+.gd-wrap { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 0; }
+.gd-nav { display: flex; flex-direction: column; gap: 2px; padding: 16px 12px; border-right: 1px solid var(--line); overflow: auto; }
+.gd-nav button { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 0; border-radius: 12px; background: transparent; color: var(--ink-2); font: inherit; font-size: 14.5px; text-align: left; cursor: pointer; }
 .gd-nav button:hover { background: var(--olive-wash); color: var(--ink); }
 .gd-nav button[aria-current] { background: var(--sheet); color: var(--ink); font-weight: 600; box-shadow: var(--elev-1); }
-.gd-nav button i { display: inline-grid; place-items: center; width: 22px; height: 22px; flex: none; border-radius: 99px; background: var(--card); color: var(--muted); font: 600 12px/1 inherit; font-style: normal; }
+.gd-nav button i { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 99px; background: var(--fill); color: var(--muted); font: 700 12px/1 inherit; font-style: normal; }
 .gd-nav button[aria-current] i { background: var(--olive); color: #fff; }
-.gd-body { position: relative; overflow: auto; padding: 30px 40px 26px; display: flex; flex-direction: column; gap: 14px; }
-.gd-body > h2 { margin: 0; font-size: 24px; letter-spacing: -.01em; }
-.gd-body h3 { margin: 8px 0 0; font-size: 16px; }
-.gd-body p { margin: 0; line-height: 1.55; }
-.gd-lead { font-size: 15px; color: var(--ink-2); max-width: 70ch; }
-.gd-shot { width: 100%; border-radius: 14px; border: 1px solid var(--line); display: block; background: var(--fill); aspect-ratio: 16 / 9; object-fit: cover; object-position: top; }
-.gd-steps { margin: 0; padding: 0; list-style: none; counter-reset: gd; display: grid; gap: 8px; }
-.gd-steps li { counter-increment: gd; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; align-items: start; line-height: 1.5; }
-.gd-steps li::before { content: counter(gd); display: grid; place-items: center; width: 24px; height: 24px; border-radius: 99px; background: var(--olive); color: #fff; font-size: 12px; font-weight: 700; }
-.gd-tip { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; border-radius: 12px; background: var(--olive-wash); color: var(--ink-2); font-size: 13.5px; }
+.gd-body { overflow: auto; padding: 26px 36px 30px; }
+.gd-inner { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; min-height: 100%; }
+.gd-inner > h2 { margin: 0; font-size: 26px; display: flex; align-items: center; gap: 12px; letter-spacing: -.01em; }
+.gd-inner > h2 > span { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 99px; background: var(--olive); color: #fff; font-size: 16px; }
+.gd-inner p { margin: 0; line-height: 1.55; }
+.gd-lead { font-size: 16px; color: var(--ink-2); max-width: 75ch; }
+.gd-shot { position: relative; display: block; padding: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--fill); cursor: zoom-in; box-shadow: var(--elev-1); }
+.gd-shot img { width: 100%; display: block; }
+.gd-zoom { position: absolute; right: 10px; bottom: 10px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 99px; background: rgba(0,0,0,.55); color: #fff; opacity: 0; transition: opacity .15s; }
+.gd-zoom svg { width: 18px; height: 18px; }
+.gd-shot:hover .gd-zoom, .gd-shot:focus-visible .gd-zoom { opacity: 1; }
+.gd-lightbox { position: absolute; inset: 0; z-index: 5; background: rgba(15,15,12,.86); display: grid; place-items: center; gap: 10px; padding: 24px; cursor: zoom-out; grid-template-rows: minmax(0, 1fr) auto; }
+.gd-lightbox img { max-width: 100%; max-height: 100%; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+.gd-lightbox span { color: rgba(255,255,255,.75); font-size: 13px; }
+.gd-steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.gd-steps li { counter-increment: gd; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: start; line-height: 1.5; font-size: 15px; }
+.gd-steps li::before { content: counter(gd); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 99px; background: var(--olive); color: #fff; font-size: 13px; font-weight: 700; }
+.gd-tip { display: flex; gap: 10px; align-items: flex-start; padding: 12px 16px; border-radius: 12px; background: var(--olive-wash); color: var(--ink-2); font-size: 14px; }
 .gd-tip > span:first-child svg { width: 18px; height: 18px; display: block; color: var(--olive-strong); margin-top: 1px; }
 .gd-faq { margin: 0; display: grid; gap: 4px; }
-.gd-faq dt { font-weight: 600; margin-top: 10px; } .gd-faq dt:first-child { margin-top: 0; }
-.gd-faq dd { margin: 0; color: var(--ink-2); line-height: 1.5; }
-.gd-foot { margin-top: auto; padding-top: 10px; display: flex; justify-content: space-between; gap: 10px; }
-.gd-x { position: absolute; top: 14px; right: 16px; width: 34px; height: 34px; border: 0; border-radius: 99px; background: var(--fill); color: var(--ink-2); font-size: 20px; line-height: 1; cursor: pointer; }
-.gd-x:hover { background: var(--olive-wash); color: var(--ink); }
-.gd-body .pathanim { padding: 10px 0 4px; border-radius: 14px; background: var(--fill-2, var(--fill)); }
+.gd-faq dt { font-weight: 600; margin-top: 14px; font-size: 15px; } .gd-faq dt:first-child { margin-top: 0; }
+.gd-faq dd { margin: 0; color: var(--ink-2); line-height: 1.55; }
+.gd-foot { margin-top: auto; padding-top: 12px; display: flex; justify-content: space-between; gap: 10px; }
 .gd-open .btn { min-width: 110px; }
-@media (max-width: 900px) { .gd-card { grid-template-columns: 1fr; height: auto; } .gd-nav { flex-direction: row; overflow-x: auto; } .gd-brand { display: none; } }
+@media (max-width: 900px) { .gd-wrap { grid-template-columns: 1fr; } .gd-nav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); } }
 
 /* ---------- «Настройки» → «Папки»: откуда → готовое → на читалке */
 .ft { display: grid; gap: 14px; }
-.ft .pathanim { padding: 8px 0 0; border-radius: 14px; background: var(--fill); }
 .ft-t { display: grid; gap: 0; }
 .ft-r { display: grid; grid-template-columns: 150px repeat(3, minmax(0, 1fr)); gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
 .ft-hr { border-top: 0; padding-top: 0; align-items: end; }
@@ -753,3 +759,8 @@ dialog:has(.upd-dlg) { width: min(540px, 92vw); }
 .ft-more > summary { cursor: pointer; font-weight: 600; padding: 2px 0; }
 .ft-more[open] > summary { margin-bottom: 12px; }
 .ft-more .panel { box-shadow: none; border: 1px solid var(--line); }
+
+/* подсказка «Как это работает» в «Книгах» и «Комиксах» */
+dialog:has(.gd-hint) { width: min(820px, 94vw); }
+.gd-hint { display: grid; gap: 14px; }
+.gd-hint .gd-steps li { font-size: 14px; }

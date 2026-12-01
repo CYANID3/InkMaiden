@@ -153,7 +153,7 @@ export async function call(cmd, a = {}) {
   (globalThis.__mockArgs ||= []).push([cmd, a]);
   await wait(30);
   switch (cmd) {
-    case 'app_info': return { version: '1.19.25', models: MODELS, modelsSource: 'встроенный справочник', modelErrors: [], modes: D.info.modes, templates: D.info.templates,
+    case 'app_info': return { version: '1.19.26', models: MODELS, modelsSource: 'встроенный справочник', modelErrors: [], modes: D.info.modes, templates: D.info.templates,
       config: structuredClone(config), root: ROOT, beside: true, firstRun: scene === 'welcome' || scene === 'fresh', configBroken: null };
     case 'config_set': config[a.key] = structuredClone(a.value); return null;
     case 'config_reset': config = {}; return null;
@@ -198,8 +198,8 @@ export async function call(cmd, a = {}) {
     case 'window_ready': return null;
     case 'update_done': return location.search.includes('updated');
     case 'update_check': { await wait(300); const newer = location.search.includes('upd');
-      return { current: '1.19.25', latest: newer ? '1.19.26' : '1.19.25', newer, title: newer ? '1.19.26' : '1.19.25', page: 'https://github.com/CYANID3/InkMaiden/releases',
-        notes: newer ? '<img width="3200" height="1800" alt="image"\nsrc="https://github.com/user-attachments/assets/x" />\n\n![InkMaiden](https://example.com/a.png)\n\n## Главное с версии 1.19.25\n\n- **Быстрее** списки манги.\n- Новая сводка в «На читалку».\n\n**Как поставить:** скачайте `InkMaiden.exe` ниже и запустите.' : '',
+      return { current: '1.19.26', latest: newer ? '1.19.27' : '1.19.26', newer, title: newer ? '1.19.27' : '1.19.26', page: 'https://github.com/CYANID3/InkMaiden/releases',
+        notes: newer ? '<img width="3200" height="1800" alt="image"\nsrc="https://github.com/user-attachments/assets/x" />\n\n![InkMaiden](https://example.com/a.png)\n\n## Главное с версии 1.19.26\n\n- **Быстрее** списки манги.\n- Новая сводка в «На читалку».\n\n**Как поставить:** скачайте `InkMaiden.exe` ниже и запустите.' : '',
         asset: { name: 'InkMaiden.exe', size: 17082880, url: 'https://github.com/CYANID3/InkMaiden/releases/download/1.19.23/InkMaiden.exe', digest: null } }; }
     case 'update_install': { for (let i = 1; i <= 10; i++) { await wait(120); emit('update://progress', { done: a.asset.size * i / 10, total: a.asset.size }); } throw 'Тестовый режим: файл программы не заменяется.'; }
     case 'queue_sizes': { await wait(150); return a.srcs.map((s, i) => /\.[a-z0-9]+$/i.test(s) ? { bytes: 2e5 + (i * 37 % 9) * 9e4, files: 1, missing: false } : { bytes: 4.2e7 + (i % 5) * 1.1e7, files: 4, missing: false }); }
