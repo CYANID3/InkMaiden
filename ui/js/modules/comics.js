@@ -228,7 +228,8 @@ function work() {
   // как у книг: список - слева и во всю высоту, справа - итог (сколько освободится) и режимы сжатия
   // при пересчёте размыты режимы и список (плашка «Пересчёт» - на списке), а итог с цифрами виден и растёт
   return h('div', { class: 'split' },
-    est ? busy(listPanel(), `Пересчёт… ${S.est ? S.est.done : 0} из ${S.items.length}`) : lock(listPanel(), S.busy === 'run'),
+    est ? busy(listPanel(), `Пересчёт… ${S.est ? S.est.done : 0} из ${S.items.length}`)
+      : !S.readyAt && S.view !== 'src' && !S.busy ? busy(listPanel(), 'Смотрю, что уже готово…') : lock(listPanel(), S.busy === 'run'),
     // справа сверху вниз: выбранный том → главное решение «Насколько сжимать» → итог (сколько освободится)
     h('div', { class: 'stack side' }, serCard(), S.busy === 'run' ? shelfPanel() : null,
       est ? quiet(busy(h('div', { class: 'stack' }, modePanel()), 'Пересчёт')) : busy(h('div', { class: 'stack' }, modePanel()), S.busy === 'run' ? 'Сохранение…' : null),
@@ -691,6 +692,10 @@ async function refreshReady() {
   const done = new Set(), ready = [];
   // том сохранён, если копия есть в папке его вида (манга - в Manga, комикс - в Comics)
   KINDS.forEach((k, j) => { const [dn, rl] = res[j]; dn.forEach(i => { if (S.items[i] && kindOf(S.items[i]) === k) done.add(i); }); rl.forEach(f => ready.push(Object.assign({}, f, { kind: k }))); });
+  // ничего не изменилось (просто вернулись в раздел) - не перерисовывать весь список: на сотнях томов это заметная пауза
+  const sigOf = (dn, rd) => `${[...dn].join(',')}|${rd.map(f => `${f.kind}/${f.rel}:${f.size}:${f.mtime}:${f.onReader || ''}`).join('|')}`;
+  const first = !S.readyAt; S.readyAt = Date.now();
+  if (!first && sigOf(done, ready) === sigOf(S.done, S.ready)) return;
   S.done = done; S.ready = ready;
   if (root && root.isConnected) render();
 }

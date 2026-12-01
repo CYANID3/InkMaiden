@@ -834,6 +834,7 @@ async function refreshReady() {
   const out = outDir(), items = S.items;
   const [ready] = await Promise.all([call('ready_list', { dir: out, exts: [], reader: readerPath(C, 'books') }).catch(() => []), loadBackups()]);
   if (items !== S.items) return;
+  const prev = readySig(S.ready, S.done);
   S.ready = ready; S._plan = null;
   const done = await call('books_done', { out, names: S.items.map(it => outRel(it).split('/').pop()) }).catch(() => []);
   if (items !== S.items) return;
@@ -842,8 +843,12 @@ async function refreshReady() {
   // что на месте исходной уже лежит готовая (тот же размер); иначе - «сохранено», ждёт записи
   if (onReaderRoot() != null) { const by = new Map(S.items.map(it => [readyKey(it), it]));
     for (const f of S.ready) { const it = by.get(nrmRel(f.rel).toLowerCase()); f.onReader = it && f.size === it.size ? 'same' : null; } }
+  // ничего не изменилось (просто вернулись в раздел) - не перерисовывать весь список
+  if (readySig(S.ready, S.done) === prev) return;
   if (root && root.isConnected) render();
 }
+/** отпечаток «готового»: имена, размеры, время и что на читалке - чтобы не перерисовывать без нужды */
+const readySig = (ready, done) => `${[...done].join(',')}|${ready.map(f => `${f.rel}:${f.size}:${f.mtime}:${f.onReader || ''}`).join('|')}`;
 // «Бэкапы»: прежние версии готовых книг (путь в готовом → копия)
 async function loadBackups() {
   try { const r = await call('backups_list', { device: C.work().id }); S.bak = new Map((r.books || []).map(b => [String(b.rel).replace(/\\/g, '/').toLowerCase(), b])); S.bakDir = r.dir; }

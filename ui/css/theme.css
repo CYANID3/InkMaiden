@@ -677,8 +677,8 @@ dialog:has(.upd-dlg) { width: min(540px, 92vw); }
 .pa-cap b { font-weight: 600; } .pa-cap small { color: var(--ink-2); font-size: 12.5px; line-height: 1.35; overflow-wrap: anywhere; }
 .pa-cap.st1 { left: var(--x1); } .pa-cap.st2 { left: var(--x2); } .pa-cap.st3 { left: var(--x3); } .pa-cap.st4 { left: var(--x4); }
 /* файл: книга или том; у готового - обложка. Всегда в центре плитки */
-.pa-item { position: absolute; top: calc(var(--cy) - 28px); left: var(--x1); width: 42px; height: 56px; margin-left: -21px; box-sizing: border-box; border-radius: 5px; border: 1px solid var(--line-strong); background: #fff; display: grid; place-items: end center; padding-bottom: 4px; overflow: hidden; color: #777; font-size: 10px; font-weight: 700; z-index: 2; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
-.pa-cv { position: absolute; inset: -1px; border-radius: inherit; overflow: hidden; display: grid; align-content: center; justify-items: center; gap: 2px; padding: 3px; background: #3a6fb0; color: #fff; text-align: center; font-style: normal; }
+.pa-item { position: absolute; top: calc(var(--cy) - 28px); left: var(--x1); width: 42px; height: 56px; margin-left: -21px; box-sizing: border-box; border-radius: 5px; border: 0; background: #fff; display: grid; place-items: end center; padding-bottom: 4px; overflow: hidden; color: #777; font-size: 10px; font-weight: 700; z-index: 2; box-shadow: inset 0 0 0 1px var(--line-strong), 0 2px 6px rgba(0,0,0,.12); }
+.pa-cv { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; display: grid; align-content: center; justify-items: center; gap: 2px; padding: 3px; background: #3a6fb0; color: #fff; text-align: center; font-style: normal; }
 .pa-cv b { font-size: 8px; line-height: 1.1; max-width: 100%; overflow: hidden; text-overflow: clip; } .pa-cv small { font-size: 7px; opacity: .85; line-height: 1.1; white-space: nowrap; }
 .pa-item.manga .pa-cv { background: #3d3d3a; }
 .pa-item.a, .pa-item.b { opacity: 0; animation: var(--pa-t) ease-in-out infinite; }
@@ -1041,12 +1041,9 @@ body.welcoming .top #nav, body.welcoming .top #nav-foot, body.welcoming .top #cu
 /* обои и иконка сна на той же сетке: исходная картинка → редактор → «Мои работы» → читалка */
 .pa-wall .pa-item { background: radial-gradient(circle at 70% 28%, #FFE3A3 0 9%, transparent 10%), linear-gradient(170deg, #F4B183 0 34%, #E0826B 34% 52%, #5E8A6A 52% 100%); border-color: rgba(0,0,0,.12); }
 .pa-wall .pa-item.orig { width: 66px; height: 44px; margin-left: -33px; top: calc(var(--cy) - 22px); }
-.pa-wall .pa-cv { background: radial-gradient(circle at 70% 28%, #EDEDE6 0 9%, transparent 10%), linear-gradient(170deg, #C9C9C2 0 34%, #A9A9A2 34% 52%, #6D6D68 52% 100%); }
 .pa-sleep .pa-item { background: #CFC8B8; display: grid; place-items: center; padding: 0; }
-.pa-sleep .pa-cv { background: #fff; }
 .pa-art { display: grid; place-items: center; color: #1B1B1A; } .pa-art svg { width: 26px; height: 26px; stroke-width: 1.4; }
 .pa-sleep .pa-item > .pa-art svg { stroke-width: 1; opacity: .55; }
-.pa-sleep .pa-cv .pa-art svg { stroke-width: 2.2; }
 
 /* ---------- «Читалка»: компьютер ─ кабель ─ читалка, справа - что программа прочитала. Круг 12 с. */
 .pa-dev .pa-stage { height: 240px; margin-top: 26px; --x1: 16%; --x2: 46%; --x3: 80%; --cy: 84px; }
@@ -1127,9 +1124,9 @@ body.welcoming .top #nav, body.welcoming .top #nav-foot, body.welcoming .top #cu
   16% { left: calc(var(--px) + 92px); top: 98px; transform: none }
   18.5% { left: calc(var(--px) + 92px); top: 98px; transform: scale(.8) }
   20.5%, 30% { left: calc(var(--px) + 92px); top: 98px; transform: none; opacity: 1 }
-  37% { left: calc(var(--px) - 10px); top: 212px; transform: none }
-  39.5% { left: calc(var(--px) - 10px); top: 212px; transform: scale(.8) }
-  41.5%, 48% { left: calc(var(--px) - 10px); top: 212px; transform: none; opacity: 1 }
+  37% { left: calc(var(--px) + 92px); top: 174px; transform: none }
+  39.5% { left: calc(var(--px) + 92px); top: 174px; transform: scale(.8) }
+  41.5%, 48% { left: calc(var(--px) + 92px); top: 174px; transform: none; opacity: 1 }
   56% { left: calc((var(--px) + 120px + var(--rx) - 80px) / 2 + 8px); top: calc(var(--cy2) + 4px); transform: none }
   58.5% { left: calc((var(--px) + 120px + var(--rx) - 80px) / 2 + 8px); top: calc(var(--cy2) + 4px); transform: scale(.8) }
   60.5% { transform: none; opacity: 1 } 64%, 100% { left: calc((var(--px) + 120px + var(--rx) - 80px) / 2 + 8px); top: calc(var(--cy2) + 4px); opacity: 0 } }
@@ -1159,3 +1156,36 @@ body.welcoming .top #nav, body.welcoming .top #nav-foot, body.welcoming .top #cu
 .is-busy.quiet > .busy-ov { display: none; }
 .busy-bar { display: block; width: 180px; height: 6px; margin-top: 8px; border-radius: 99px; background: var(--fill-2); overflow: hidden; }
 .busy-bar i { display: block; height: 100%; border-radius: 99px; background: var(--olive); transition: width .35s cubic-bezier(.22,1,.36,1); }
+/* длинные списки: строки за краем экрана браузер не раскладывает и не рисует (оптимизация: content-visibility) -
+   переход в раздел с сотнями томов не подвисает */
+.blist .ready-row { content-visibility: auto; contain-intrinsic-size: auto 52px; }
+
+/* «Рабочий стол»: второй переключатель - «Калькулятор» включают (значок появится на читалке) */
+.pd-tg:not(.on) { background: var(--line-strong); } .pd-tg:not(.on) i { left: 2px; }
+.pd-row.calc { animation: pd-calc var(--pa-t) infinite; } .pd-row.calc .pd-tg { animation: pd-tgon var(--pa-t) infinite; } .pd-row.calc .pd-tg i { animation: pd-knobon var(--pa-t) cubic-bezier(.34,1.4,.64,1) infinite; }
+@keyframes pd-calc { 0%, 39% { opacity: .5; background: transparent } 41%, 56% { opacity: 1; background: var(--olive-wash) } 60%, 100% { opacity: 1; background: transparent } }
+@keyframes pd-tgon { 0%, 40% { background: var(--line-strong) } 43%, 100% { background: var(--olive) } }
+@keyframes pd-knobon { 0%, 40% { left: 2px } 44%, 100% { left: 14px } }
+@media (prefers-reduced-motion: reduce) { .pd-row.calc { opacity: 1; } .pd-row.calc .pd-tg { background: var(--olive); } .pd-row.calc .pd-tg i { left: 14px; } }
+
+/* обои и иконка сна: картинка .pa-ph внутри файла. В редакторе (28-34 % круга) обои обрезаются под экран
+   (clip-path: из альбомного кадра - портретный) и становятся серыми; у иконки фон становится белым, линии - чёткими */
+.pa-wall .pa-item, .pa-sleep .pa-item { background: none; box-shadow: none; overflow: visible; padding: 0; }
+.pa-wall .pa-item.a, .pa-wall .pa-item.b { width: 66px; margin-left: -33px; }
+.pa-ph { position: absolute; inset: 0; border-radius: 5px; box-shadow: 0 2px 6px rgba(0,0,0,.16); display: grid; place-items: center; }
+.pa-wall .pa-ph { background: radial-gradient(circle at 66% 30%, #FFE3A3 0 7%, transparent 8%), linear-gradient(170deg, #F4B183 0 34%, #E0826B 34% 52%, #5E8A6A 52% 100%); }
+.pa-wall .orig .pa-ph { inset: 6px 0; }
+.pa-wall .a .pa-ph { animation: pa-crop var(--pa-t) ease-in-out infinite; }
+.pa-wall .b .pa-ph { clip-path: inset(0 12px round 5px); filter: grayscale(1) contrast(1.05); box-shadow: none; }
+@keyframes pa-crop { 0%, 27% { clip-path: inset(6px 0 round 5px); filter: none } 34%, 100% { clip-path: inset(0 12px round 5px); filter: grayscale(1) contrast(1.05) } }
+.pa-wall .a .pa-ph, .pa-wall .orig .pa-ph { box-shadow: none; }
+.pa-sleep .pa-item { width: 42px; }
+.pa-sleep .pa-ph { background: #CFC8B8; }
+.pa-sleep .a .pa-ph { animation: pa-clean var(--pa-t) ease-in-out infinite; }
+.pa-sleep .b .pa-ph { background: #fff; }
+@keyframes pa-clean { 0%, 27% { background: #CFC8B8 } 34%, 100% { background: #fff } }
+.pa-sleep .pa-art svg { width: 26px; height: 26px; stroke-width: 1.2; opacity: .6; }
+.pa-sleep .a .pa-art svg { animation: pa-line var(--pa-t) ease-in-out infinite; } .pa-sleep .b .pa-art svg { stroke-width: 2.2; opacity: 1; }
+@keyframes pa-line { 0%, 27% { stroke-width: 1.2; opacity: .6 } 34%, 100% { stroke-width: 2.2; opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { .pa-wall .a .pa-ph { clip-path: inset(0 12px round 5px); filter: grayscale(1); } .pa-sleep .a .pa-ph { background: #fff; } }
+.pa-wall .pa-item.orig { height: 56px; top: calc(var(--cy) - 28px); }
