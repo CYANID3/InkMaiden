@@ -265,6 +265,7 @@ html, body { overflow: clip; }
 .fn { font: 600 12px/22px Onest, sans-serif; padding: 0 9px; border-radius: 99px; background: var(--fill); color: var(--ink-2); white-space: nowrap; }
 .fn.w { background: var(--olive-wash); color: var(--olive-strong); }
 .farr { display: grid; justify-items: center; align-content: center; gap: 1px; width: 80px; color: var(--muted); font-size: 11px; line-height: 1.15; text-align: center; }
+.farr small { font-size: 11.5px; color: var(--ink-2); }
 .farr svg { width: 20px; height: 20px; color: var(--olive); display: block; }
 .flow-tools { display: flex; align-items: center; gap: 6px; }
 .flow-tools .scope select { max-width: 160px; }
@@ -386,8 +387,8 @@ html, body { overflow: clip; }
 .dlg .mz-head .maidy { height: 140px; }
 .dlg .mz-head h2 { margin: 0 0 6px; }
 /* «О программе» */
-.mz-about { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 20px; align-items: center; }
-.mz-about .maidy { height: 300px; }
+.mz-about { display: grid; grid-template-columns: minmax(0, 1fr) 180px; gap: 20px; align-items: end; }
+.mz-about .maidy { height: 200px; margin-bottom: -16px; }
 .mz-about .brandline { display: flex; align-items: center; gap: 12px; }
 .mz-about .brandline img { width: 44px; height: 44px; border-radius: 12px; }
 .mz-about .brandline b { font-size: 26px; font-weight: 700; }
@@ -428,6 +429,7 @@ p.up-empty-off .dot { flex: none; transform: translateY(-1px); }
 .wl-theme { display: flex; align-items: center; gap: 12px; margin-top: 18px; color: var(--muted); font-size: 13.5px; }
 .wl-foot { display: flex; align-items: center; gap: 10px; margin-top: 28px; }
 .wl-go { min-height: 44px; padding: 0 26px; font-size: 15px; border-radius: 12px; }
+.wl-foot .btn:not(.wl-go):not(.quiet) { min-height: 44px; padding: 0 18px; font-size: 14.5px; border-radius: 12px; } /* второстепенная - той же высоты, что главная, но спокойнее по цвету */
 .wl-note { margin: 14px 0 0; color: var(--muted); font-size: 12.5px; }
 .wl-art { position: relative; display: flex; align-items: flex-end; justify-content: center; padding: 28px 20px 0;
   background: radial-gradient(120% 80% at 50% 100%, color-mix(in srgb, var(--olive) 26%, var(--sheet)), color-mix(in srgb, var(--olive) 7%, var(--sheet)) 70%); }
@@ -641,10 +643,20 @@ dialog:has(.upd-dlg) { width: min(540px, 92vw); }
 /* ---------- путь файла: анимация «ваша папка → обработка → Готовое → читалка» (pathanim.js), 12 с по кругу.
    Все варианты на одной сетке: четыре одинаковые плитки в одних и тех же местах, файл движется по прямой
    через центры плиток; у «с читалки» готовая возвращается по дуге сверху. */
-.pathanim { margin: 0; display: grid; gap: 4px; --pa-t: 12s; padding: 14px 0 8px; border-radius: 16px; background: var(--fill); }
+.pathanim { position: relative; margin: 0; display: grid; gap: 4px; --pa-t: 12s; padding: 14px 0 10px; border-radius: 16px; background: var(--fill); }
+.pa-ctl { position: absolute; top: 10px; right: 10px; z-index: 4; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 9px; border-radius: 99px; border: 1px solid var(--line-strong); background: var(--card); color: var(--ink-2); font: 500 12.5px/1 inherit; cursor: pointer; transition: background .15s, border-color .15s; }
+.pa-ctl:hover { border-color: var(--ink-2); } .pa-ctl:focus-visible { outline: 2px solid var(--olive); outline-offset: 2px; }
+.pa-ctl span { display: inline-flex; } .pa-ctl svg { width: 14px; height: 14px; }
+.pathanim.paused .pa-step.s5 { opacity: 1; }
+.pa-switch { display: grid; gap: 10px; } .pa-seg { justify-self: start; }
+.pa-n { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 6px; border-radius: 99px; background: var(--olive); color: #fff; font: 700 11px/1 inherit; font-style: normal; vertical-align: 1px; }
+/* связь с таблицей под картинкой: столбец под курсором или в фокусе подсвечивает свою плитку */
+.pathanim[data-hl="1"] .pa-tile.st1, .pathanim[data-hl="2"] .pa-tile.st3, .pathanim[data-hl="3"] .pa-tile.st4 { border-color: var(--olive); box-shadow: 0 0 0 4px var(--olive-wash); }
+.pa-tile { transition: border-color .2s, box-shadow .2s; }
 .pa-steps { position: relative; height: 26px; margin: 0 16px; }
-.pa-step { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 500; color: var(--ink); opacity: 0; animation: var(--pa-t) infinite; text-align: center; }
-.pa-step > i { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 99px; background: var(--olive); color: #fff; font: 700 12px/1 inherit; font-style: normal; flex: none; }
+.pa-step { position: absolute; inset: 0 120px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 500; color: var(--ink); opacity: 0; animation: var(--pa-t) infinite; text-align: center; }
+.pa-step > i { display: inline-grid; place-items: center; width: 8px; height: 8px; border-radius: 99px; background: var(--olive); color: #fff; font-style: normal; flex: none; }
+.pa-step > i.ok { width: 22px; height: 22px; }
 .pa-step > i.ok svg { width: 14px; height: 14px; }
 .pa-step.s1 { animation-name: pa-s1; } .pa-step.s2 { animation-name: pa-s2; } .pa-step.s3 { animation-name: pa-s3; } .pa-step.s4 { animation-name: pa-s4; } .pa-step.s5 { animation-name: pa-s5; }
 @keyframes pa-s1 { 0%, 1% { opacity: 0 } 3%, 18% { opacity: 1 } 21%, 100% { opacity: 0 } }
@@ -652,7 +664,7 @@ dialog:has(.upd-dlg) { width: min(540px, 92vw); }
 @keyframes pa-s3 { 0%, 48% { opacity: 0 } 51%, 57% { opacity: 1 } 60%, 100% { opacity: 0 } }
 @keyframes pa-s4 { 0%, 60% { opacity: 0 } 63%, 80% { opacity: 1 } 83%, 100% { opacity: 0 } }
 @keyframes pa-s5 { 0%, 83% { opacity: 0 } 86%, 96% { opacity: 1 } 99%, 100% { opacity: 0 } }
-.pa-stage { position: relative; height: 196px; margin-top: 20px; --x1: 13%; --x2: 37.7%; --x3: 62.3%; --x4: 87%; --cy: 62px; }
+.pa-stage { position: relative; height: 200px; margin-top: 30px; --x1: 13%; --x2: 37.7%; --x3: 62.3%; --x4: 87%; --cy: 62px; }
 .pa-road { position: absolute; top: var(--cy); left: var(--x1); right: calc(100% - var(--x4)); border-top: 2px dashed var(--line-strong); }
 .pa-inplace .pa-road { right: calc(100% - var(--x3)); }
 .pa-inplace .pa-stage { margin-top: 36px; }
@@ -665,8 +677,8 @@ dialog:has(.upd-dlg) { width: min(540px, 92vw); }
 @keyframes pa-glow { 0%, 19% { border-color: var(--line-strong); color: var(--muted); background: transparent } 22%, 44% { border-color: var(--olive); color: var(--olive-strong); background: var(--olive-wash) } 48%, 100% { border-color: var(--line-strong); color: var(--muted); background: transparent } }
 .pa-tile.reader { border: 3px solid var(--ink-2); border-radius: 14px; width: 84px; margin-left: -42px; }
 .pa-tile.bak { border: 2px dashed var(--line-strong); background: transparent; box-shadow: none; }
-.pa-cap { position: absolute; top: calc(var(--cy) + 62px); width: 23%; transform: translateX(-50%); display: grid; justify-items: center; text-align: center; gap: 2px; font-size: 13px; }
-.pa-cap b { font-weight: 600; } .pa-cap small { color: var(--muted); font-size: 12px; line-height: 1.3; overflow-wrap: anywhere; }
+.pa-cap { position: absolute; top: calc(var(--cy) + 62px); width: 23%; transform: translateX(-50%); display: grid; justify-items: center; text-align: center; gap: 3px; font-size: 14px; }
+.pa-cap b { font-weight: 600; } .pa-cap small { color: var(--ink-2); font-size: 12.5px; line-height: 1.35; overflow-wrap: anywhere; }
 .pa-cap.st1 { left: var(--x1); } .pa-cap.st2 { left: var(--x2); } .pa-cap.st3 { left: var(--x3); } .pa-cap.st4 { left: var(--x4); }
 /* файл: книга или том; у готового - обложка. Всегда в центре плитки */
 .pa-item { position: absolute; top: calc(var(--cy) - 30px); left: var(--x1); width: 42px; height: 56px; margin-left: -21px; box-sizing: border-box; border-radius: 5px; border: 1px solid var(--line-strong); background: #fff; display: grid; place-items: end center; padding-bottom: 4px; overflow: hidden; color: #777; font-size: 10px; font-weight: 700; z-index: 2; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
@@ -690,11 +702,11 @@ dialog:has(.upd-dlg) { width: min(540px, 92vw); }
 .pa-inplace .pa-item.orig { animation: pa-oi var(--pa-t) ease-in-out infinite; }
 @keyframes pa-oi { 0%, 62% { left: var(--x1); opacity: 1; transform: none } 66% { left: var(--x1); opacity: 0; transform: scale(.7) } 67% { left: var(--x4); opacity: 0; transform: scale(.7) } 71%, 93% { left: var(--x4); opacity: 1; transform: none } 96% { left: var(--x4); opacity: 0 } 97% { left: var(--x1); opacity: 0 } 100% { left: var(--x1); opacity: 1 } }
 /* что изменилось в обработке - над плиткой */
-.pa-tag { position: absolute; top: calc(var(--cy) - 80px); left: var(--x2); transform: translateX(-50%); white-space: nowrap; padding: 2px 10px; border-radius: 99px; background: var(--olive); color: #fff; font-size: 12px; font-weight: 700; opacity: 0; animation: pa-tg var(--pa-t) infinite; z-index: 3; }
+.pa-tag { position: absolute; top: calc(var(--cy) - 86px); left: var(--x2); transform: translateX(-50%); white-space: nowrap; padding: 2px 10px; border-radius: 99px; background: var(--olive); color: #fff; font-size: 12px; font-weight: 700; opacity: 0; animation: pa-tg var(--pa-t) infinite; z-index: 3; }
 @keyframes pa-tg { 0%, 28% { opacity: 0; transform: translate(-50%, 6px) } 32%, 45% { opacity: 1; transform: translate(-50%, 0) } 50%, 100% { opacity: 0 } }
 @media (prefers-reduced-motion: reduce) {
-  .pathanim * { animation: none !important; }
-  .pa-steps { height: auto; display: grid; gap: 4px; } .pa-step { position: static; opacity: 1; justify-content: flex-start; font-size: 13px; }
+  .pathanim * { animation: none !important; } .pa-ctl { display: none; }
+  .pa-steps { height: auto; display: grid; gap: 4px; } .pa-step { position: static; inset: auto; opacity: 1; justify-content: flex-start; font-size: 13px; }
   .pa-item.a { opacity: 1; left: var(--x3); } .pa-item.a .pa-cv { opacity: 1; }
   .pa-manga .pa-item.a { transform: scale(.72); }
   .pa-item.b { opacity: 1; left: var(--x4); transform: scale(.9); } .pa-manga .pa-item.b { transform: scale(.66); }
@@ -764,3 +776,76 @@ dialog:has(.upd-dlg) { width: min(540px, 92vw); }
 dialog:has(.gd-hint) { width: min(820px, 94vw); }
 .gd-hint { display: grid; gap: 14px; }
 .gd-hint .gd-steps li { font-size: 14px; }
+
+/* ---------- 1.19.27: аудит по UI/UX-руководству - выравнивание, узкое окно, плавность */
+/* значок в кнопке - по центру текста (раньше svg стоял на базовой линии и был выше подписи) */
+.btn > span:has(> svg:only-child), .nav-item > span:has(> svg:only-child) { display: inline-flex; align-items: center; justify-content: center; }
+.btn > span > svg:only-child { display: block; }
+/* узкое окно (до ~1230 px): у неактивных разделов вверху остаются значки с подсказкой - иначе разделы налезали
+   на «На читалку» и имя читалки. Подпись остаётся у открытого раздела и у «На читалку» */
+.top nav#nav { container: topnav / inline-size; }
+@container topnav (max-width: 790px) {
+  .top .nav-item:not([aria-current]):not(.nav-apply) { padding: 0 10px; }
+  .top .nav-item:not([aria-current]):not(.nav-apply) b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+/* отклик на нажатие и мягкие переходы */
+.btn, .chip, .nav-item, .seg button, .gd-nav button { transition: background-color var(--t), color var(--t), border-color var(--t), box-shadow var(--t), transform var(--t-fast); }
+.btn:active:not(:disabled), .nav-item:active, .gd-nav button:active { transform: scale(.97); }
+/* смена раздела - короткое появление; диалоги - всплывают, фон затемняется плавно */
+.page-host:not([hidden]) > .page { animation: im-page .22s var(--ease); }
+@keyframes im-page { from { opacity: 0; transform: translateY(6px); } }
+dialog[open] { animation: im-dlg .22s var(--ease); }
+dialog[open]::backdrop { animation: im-fade .22s ease; }
+@keyframes im-dlg { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+@keyframes im-fade { from { opacity: 0; } }
+/* «Как пользоваться»: появление, смена главы, увеличение снимка */
+.guide-page { animation: im-fade .2s ease; }
+.guide-page.closing { animation: im-out .16s ease forwards; }
+@keyframes im-out { to { opacity: 0; } }
+.gd-inner > * { animation: im-page .32s var(--ease) both; }
+.gd-inner > :nth-child(2) { animation-delay: .04s; } .gd-inner > :nth-child(3) { animation-delay: .08s; } .gd-inner > :nth-child(4) { animation-delay: .12s; }
+.gd-inner > :nth-child(5) { animation-delay: .16s; } .gd-inner > :nth-child(n+6) { animation-delay: .2s; }
+.gd-shot img { transition: transform .3s var(--ease); } .gd-shot:hover img { transform: scale(1.012); }
+.gd-lightbox { animation: im-fade .2s ease; } .gd-lightbox img { animation: im-zoom .26s var(--ease); }
+@keyframes im-zoom { from { opacity: 0; transform: scale(.94); } }
+.gd-nav button[aria-current] i { animation: im-pop .3s var(--ease); }
+@keyframes im-pop { 50% { transform: scale(1.18); } }
+/* «На читалку»: при входе сводка и группы появляются по очереди, полоса места заполняется */
+.fresh .up-sum, .fresh .up-group, .fresh .up-dev { animation: im-page .34s var(--ease) both; }
+.fresh .up-group:nth-of-type(2) { animation-delay: .05s; } .fresh .up-group:nth-of-type(3) { animation-delay: .1s; } .fresh .up-group:nth-of-type(n+4) { animation-delay: .15s; }
+.fresh .up-sum .sum-bar i { animation: im-grow .7s var(--ease) .15s both; transform-origin: left; }
+@keyframes im-grow { from { transform: scaleX(0); } }
+.up-item { transition: background-color var(--t); } .up-item:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+@media (prefers-reduced-motion: reduce) {
+  .page-host:not([hidden]) > .page, dialog[open], dialog[open]::backdrop, .guide-page, .gd-inner > *, .gd-lightbox, .gd-lightbox img, .fresh *, .gd-nav button[aria-current] i { animation: none !important; }
+  .btn:active, .nav-item:active, .gd-nav button:active { transform: none; }
+}
+
+/* подтверждение необратимого действия - красная кнопка (доступна и без цвета: подпись «Удалить», «Забыть»…) */
+.btn.danger-solid { background: var(--err); color: #fff; border-color: transparent; }
+.btn.danger-solid:hover { background: color-mix(in srgb, var(--err) 86%, #000); }
+:root[data-theme="dark"] .btn.danger-solid { color: #2B1210; }
+
+/* 1.19.28: «Как пользоваться» в списке настроек - ссылка на руководство (вместо «Справки») */
+.snav .snav-guide svg { width: 18px; height: 18px; color: var(--muted); flex: none; }
+
+/* одна главная кнопка внизу: пока есть что сохранять, «На читалку» - контурная */
+.btn.apply.soft { background: var(--card); color: var(--ink); border-color: var(--line-strong); }
+.btn.apply.soft:hover:not(:disabled) { background: var(--fill); border-color: var(--ink-2); color: var(--ink); }
+.btn.apply.soft .n { background: var(--ink); color: var(--paper); }
+/* флажки выбора видны всегда (бледно), чтобы было понятно: можно отметить несколько; при наведении - ярче */
+.ready-row .rck:not(.none) { opacity: .45; }
+.ready-row:hover .rck, .ready-row:focus-visible .rck, .ready-row.multi .rck, .ready-row.sel .rck { opacity: 1; }
+/* «Читалка»: имя и «Безопасно извлечь» в одну строку; техническое - под «Подробнее» */
+.hero-name { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.hero-name h2 { margin: 0; }
+.hero-name .btn svg { width: 16px; height: 16px; }
+.spec-more { margin-top: 14px; }
+.spec-more > summary { cursor: pointer; font-weight: 500; color: var(--ink-2); padding: 8px 0; list-style: none; display: inline-flex; align-items: center; gap: 8px; }
+.spec-more > summary::-webkit-details-marker { display: none; }
+.spec-more > summary::before { content: ""; width: 7px; height: 7px; border-right: 1.7px solid currentColor; border-bottom: 1.7px solid currentColor; transform: rotate(-45deg); transition: transform .18s; }
+.spec-more[open] > summary::before { transform: rotate(45deg); }
+.spec-more > summary:hover { color: var(--ink); }
+/* тёмная тема: поля и плитки чуть заметнее на фоне */
+:root[data-theme="dark"] .input, :root[data-theme="dark"] select { border-color: color-mix(in srgb, var(--ink) 10%, transparent); }
+:root[data-theme="dark"] .pa-tile:not(.bench):not(.bak):not(.reader) { border-color: color-mix(in srgb, var(--ink) 12%, transparent); }

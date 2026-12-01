@@ -43,10 +43,10 @@ async function load(force) {
     D = await call('device_details', { id: d.id });
     // отчёт модуля только что забран с читалки - сказать об этом и подсветить
     justGot = !!(D && D.diagNew);
-    // убрать модуль с читалки - тоже только через «На читалку»: по настройке пункт добавляется сам
+    // убрать модуль с читалки - тоже только через «Отправку»: по настройке пункт добавляется сам
     const qd = justGot && D.diagAutoRemove && D.diagInstalled;
     if (qd) await Q.add(C, [diagItem('diag-remove')], { quiet: true });
-    if (justGot) toast(qd ? 'Отчёт получен. Убрать проверку с читалки - добавлено в «На читалку».' : 'Отчёт снят и загружен на компьютер.', 6000);
+    if (justGot) toast(qd ? 'Отчёт получен. Убрать проверку с читалки - добавлено в «Отправку».' : 'Отчёт снят и загружен на компьютер.', 6000);
   } catch (e) { toast(String(e)); }
   loadingNow = false; if (root.isConnected) render();
 }
@@ -80,8 +80,7 @@ function render() {
       h('div', { class: 'where' }, d.connected ? ['Подключена - ', h('b', {}, d.since ? live(t => `${span(t)}, диск ${d.connected.replace(/\\$/, '')}`, d.since) : `диск ${d.connected.replace(/\\$/, '')}`)]
         : d.lastOff ? `${d.ejected ? 'Безопасно извлечена' : 'Отключена'} ${dateTime(d.lastOff)}` : 'Не подключена'),
       d.connected ? h('button', { class: 'btn quiet', disabled: loadingNow, onclick: () => load(true) }, h('span', { html: icon('refresh') }), 'Обновить') : null,
-      d.connected ? h('button', { class: 'btn', title: 'Сбросить записи на диск и отключить читалку', disabled: loadingNow, onclick: () => eject(C) }, 'Безопасно извлечь') : null,
-      Q.applyButton(C, null, { title: 'Открыть «На читалку» - всё, что ждёт записи' })));
+      Q.applyButton(C, null, { title: 'Открыть «Отправку» - всё, что ждёт записи' })));
   const w = root.querySelector('.page-body'); if (w && top) w.scrollTop = top;
 }
 
@@ -122,7 +121,9 @@ function hero(d) {
           : h('span', { class: 'chip mute' }, d.lastOff ? `отключена ${dateTime(d.lastOff)}` : d.lastSeen ? `не подключена, была ${dateTime(d.lastSeen)}` : 'не подключена'),
         
         loadingNow ? h('span', { class: 'chip mute' }, 'читаю диск…') : null),
-      h('h2', {}, d.name),
+      // извлечь - рядом с именем: это действие с самой читалкой, его ищут здесь
+      h('div', { class: 'hero-name' }, h('h2', {}, d.name),
+        d.connected ? h('button', { class: 'btn', title: 'Сбросить записи на диск и отключить читалку - потом можно вынуть кабель', disabled: loadingNow, onclick: () => eject(C) }, h('span', { html: icon('usb') }), 'Безопасно извлечь') : null),
       h('p', { class: 'sub' }, [m.name || `PocketBook ${d.code}`, m.year ? `${m.year} год` : null].filter(Boolean).join(', ')),
       memory(d),
       h('h3', { class: 'spec-h' }, 'Экран и корпус'),
@@ -133,6 +134,8 @@ function hero(d) {
         spec('Корпус', h('b', {}, m.body ? `${m.body.map(x => String(x).replace('.', ',')).join('×')} мм` : `${d.reader.body.width_mm}×${d.reader.body.height_mm} мм`)),
         spec('Защита от воды', ref(m.water || (m.cpu ? 'нет' : null))),
         spec('Год выхода', ref(m.year || null))),
+      // процессор, прошивка, ядро и прочее техническое - свёрнуто: нужно редко
+      h('details', { class: 'spec-more' }, h('summary', {}, 'Подробнее: процессор, прошивка, система'),
       h('h3', { class: 'spec-h' }, 'Внутри ', h('small', {}, D && D.diag ? `по проверке от ${dateTime(D.diag.time)}` : 'по справочнику модели - по USB её не видно')),
       h('div', { class: 'specs' },
         spec('Процессор', ref(D && D.diag && dv('Ядер') ? [dv('Процессор'), `${dv('Ядер')} ${plural(+dv('Ядер'), 'ядро', 'ядра', 'ядер')}`, (dv('Частота') || '').split('–').pop().trim() || null].filter(Boolean).join(', ') : [m.cpu, dv('Процессор')].filter(Boolean).join(', ') || null)), spec('Оперативная память', ref(dv('Всего') || (m.ramMb ? (m.ramMb >= 1000 ? `${String(m.ramMb / 1000).replace('.', ',')} ГБ` : `${m.ramMb} МБ`) : null))),
@@ -148,7 +151,7 @@ function hero(d) {
         spec('Язык', val(s.language)), spec('Часовой пояс', val(s.timezone)), spec('Тема оформления', val(s.theme)),
         spec('Иконка сна', d.sleep && d.sleep.installed ? h('b', {}, d.sleep.installed) : h('b', { class: 'unk' }, d.sleep && d.sleep.pending ? 'ждёт подключения' : 'стандартная или не менялась')),
         spec('Ночной режим', s.night_mode == null ? unk() : h('b', {}, s.night_mode ? 'включён' : 'выключен')),
-        spec('USB', s.usb_product ? h('b', {}, [s.usb_vendor, s.usb_product].filter(Boolean).join(' ')) : unk('не подключалась')))));
+        spec('USB', s.usb_product ? h('b', {}, [s.usb_vendor, s.usb_product].filter(Boolean).join(' ')) : unk('не подключалась'))))));
 }
 
 /* ---------------------------------------------------------------- с диска читалки */
@@ -224,18 +227,18 @@ function diagnostics(d) {
       h('span', { class: 'ok-mark', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' }),
       h('div', {}, h('b', {}, justGot ? 'Отчёт собран и загружен' : 'Отчёт с читалки'),
         h('small', {}, [`снят ${dateTime(g.time)}`, D.diagFile ? 'сохранён на компьютере' : null,
-          D.diagInstalled ? (queued('diag-remove') ? 'удаление проверки ждёт в «На читалку»' : 'проверка ещё на читалке') : 'проверки на читалке нет'].filter(Boolean).join(' · '))),
+          D.diagInstalled ? (queued('diag-remove') ? 'удаление проверки ждёт в «Отправке»' : 'проверка ещё на читалке') : 'проверки на читалке нет'].filter(Boolean).join(' · '))),
       h('div', { class: 'row-btns' },
         h('button', { class: 'btn quiet', title: 'Открыть другой файл отчёта', onclick: () => diagLoad(d) }, 'Другой отчёт…'),
         D.diagFile ? h('button', { class: 'btn quiet', onclick: () => openPath(D.diagFile.replace(/[\\/][^\\/]+$/, '')).catch(e => toast(String(e))) }, 'Открыть папку') : null,
         D.diagInstalled ? (queued('diag-remove') ? null : h('button', { class: 'btn', onclick: () => diagRemove(d) }, 'Убрать проверку…')) : h('button', { class: 'btn', onclick: () => diagInstall(d) }, 'Снять заново…')))
     : h('div', { class: 'panel dcard2 diag-steps' }, h('h3', {}, 'Узнать больше о читалке'),
       h('p', { class: 'hint', style: { margin: 0 } }, 'Прошивку, заряд, износ батареи и памяти знает только сама читалка. Их узнает маленькое приложение-проверка - оно только читает и ничего не меняет.'),
-      h('ol', { class: 'steps' }, h('li', {}, '«Поставить проверку» добавит её в «На читалку»; там она и запишется - один файл.'), h('li', {}, 'Отключите читалку, откройте «Приложения» → «@InkMaiden_Diag». Через секунду появится «отчёт готов».'),
-        h('li', {}, C.behavior('diagAutoRemove') ? 'Подключите читалку снова - отчёт скопируется на компьютер, а проверка сама уберётся через «На читалку».' : 'Подключите читалку снова - отчёт скопируется на компьютер. Убрать проверку - «Убрать проверку…».')),
+      h('ol', { class: 'steps' }, h('li', {}, '«Поставить проверку» добавит её в «Отправку»; там она и запишется - один файл.'), h('li', {}, 'Отключите читалку, откройте «Приложения» → «@InkMaiden_Diag». Через секунду появится «отчёт готов».'),
+        h('li', {}, C.behavior('diagAutoRemove') ? 'Подключите читалку снова - отчёт скопируется на компьютер, а проверка сама уберётся через «Отправку».' : 'Подключите читалку снова - отчёт скопируется на компьютер. Убрать проверку - «Убрать проверку…».')),
       h('div', { class: 'row-btns' },
         D.diagInstalled ? [h('span', { class: 'chip ok' }, 'проверка на читалке - запустите её'), queued('diag-remove') ? null : h('button', { class: 'btn quiet', onclick: () => diagRemove(d) }, 'Убрать проверку…')]
-          : queued('diag') ? h('span', { class: 'chip' }, 'проверка ждёт в «На читалку»') : h('button', { class: 'btn primary', onclick: () => diagInstall(d) }, 'Поставить проверку…'),
+          : queued('diag') ? h('span', { class: 'chip' }, 'проверка ждёт в «Отправке»') : h('button', { class: 'btn primary', onclick: () => diagInstall(d) }, 'Поставить проверку…'),
         // отчёт уже есть (снят раньше, лежит в Diagnostics или на читалке в system/inkmaiden) - открыть его
         h('button', { class: 'btn', onclick: () => diagLoad(d) }, 'Загрузить готовый отчёт…')));
   const cards = [
@@ -270,7 +273,7 @@ async function diagLoad(d) {
   try { D = await call('device_diag_load', { id: d.id, path: f }); toast('Отчёт загружен'); render(); }
   catch (e) { toast(String(e)); }
 }
-// модуль диагностики ставится и убирается только через «На читалку»
+// модуль диагностики ставится и убирается только через «Отправку»
 const diagItem = kind => ({ kind, src: '', dst: 'applications', label: kind === 'diag' ? 'Проверка читалки (InkMaiden_Diag)' : 'Убрать проверку с читалки' });
 const queued = kind => Q.list(C).some(x => x.kind === kind);
 const diagInstall = () => Q.addAndGo(C, [diagItem('diag')]);

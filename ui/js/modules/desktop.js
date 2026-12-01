@@ -1,7 +1,7 @@
 // «Рабочий стол»: замена приложения «Рабочий стол» на самой читалке. Что видно в «Приложениях» и на главном экране:
 // показать или скрыть встроенные, добавить свои (из applications), названия и значки своих, группы, панель главного экрана.
 // Читается с читалки (или последний снимок на компьютере); правки - черновик (config «desktop» по читалкам),
-// записываются одним пунктом в «На читалку» (desktop_apply накладывает их на файл, который лежит на читалке в момент записи).
+// записываются одним пунктом в «Отправку» (desktop_apply накладывает их на файл, который лежит на читалке в момент записи).
 import { call, pickFiles, openPath } from '../api.js';
 import { h, fill, icon, toast, dialog, menuButton, plural, dateTime, busy, maidy } from '../ui.js';
 import * as Q from '../queue.js';
@@ -244,10 +244,14 @@ function draw() {
         h('div', { class: 'src-ctl' },
           h('button', { class: 'btn', title: 'Прочитать рабочий стол заново', onclick: load }, h('span', { html: icon('refresh') }), 'Обновить'),
           menuButton('Вернуть', backupsMenu, { title: 'Вернуть прежний рабочий стол или заводской' })))),
-    !catalog() ? h('div', { class: 'panel fresh-bar dk-exact' }, h('span', { html: icon('info') }),
+    // проверка уже ждёт записи или стоит на читалке - не повторять призыв, а сказать, что дальше
+    !catalog() ? (diagWaiting() ? h('div', { class: 'panel fresh-bar dk-exact' }, h('span', { html: icon('info') }),
+      h('div', {}, h('b', {}, 'Точный список - после проверки'),
+        h('small', {}, 'Проверка ждёт в «Отправке»: запишите её, затем на читалке откройте «@InkMaiden_Diag» и подключите читалку снова.')))
+      : h('div', { class: 'panel fresh-bar dk-exact' }, h('span', { html: icon('info') }),
       h('div', {}, h('b', {}, 'Список может быть неточным'),
         h('small', {}, 'Нажмите «Узнать точно» - программа спросит у самой читалки.')),
-      h('span', { class: 'grow' }), h('button', { class: 'btn primary', onclick: exactList }, 'Узнать точно')) : null,
+      h('span', { class: 'grow' }), h('button', { class: 'btn primary', onclick: exactList }, 'Узнать точно'))) : null,
     nf.length ? h('div', { class: 'panel fresh-bar dk-found' }, h('span', { html: icon('plus') }),
       h('div', {}, h('b', {}, `${nf.slice(0, 3).join(', ')}${nf.length > 3 ? ' …' : ''} - ${nf.length > 1 ? 'есть на читалке, но их нет на рабочем столе' : 'есть на читалке, но его нет на рабочем столе'}`)),
       h('span', { class: 'grow' }), h('button', { class: 'btn primary', onclick: () => addFound(nf) }, nf.length > 1 ? 'Добавить все' : 'Добавить')) : null,
@@ -315,7 +319,7 @@ function panelBox(list) {
 function maidyBox(list) {
   const n = changes(), hidden = list.filter(a => a.hidden).length, d = C.cur(), q = Q.list(C).some(x => x.kind === 'desktop' || x.kind === 'desktop-restore');
   const [pose, anim, title, text] = S.loading ? ['read', 'mz-busy', 'Читаю рабочий стол…', 'Минутку - смотрю, что сейчас на читалке.']
-    : q ? ['cheer', 'mz-pop', 'Жду записи', 'Изменения уже в «На читалку». Запишите их - и перезагрузите читалку.']
+    : q ? ['cheer', 'mz-pop', 'Жду записи', 'Изменения уже в «Отправке». Запишите их - и перезагрузите читалку.']
     : n ? ['cheer', 'mz-pop', `Изменений: ${n}`, 'Готово к записи. «На читалку» внизу справа - и после записи перезагрузите читалку.']
     : S.data && S.data.source !== 'reader' ? ['sleep', 'mz-breathe', `${d.name} не подключена`, 'Показываю, как было в прошлый раз. Менять можно и сейчас - запишу, когда подключите.']
     : S.group === PANEL ? ['peek', 'mz-bob', 'Главный экран', 'Здесь - значки внизу главного экрана. «Приложения» убрать нельзя: иначе до них не добраться.']
@@ -341,11 +345,12 @@ function changeLines() {
 function actions() {
   const n = S && S.data ? changes() : 0, q = Q.list(C).find(x => x.kind === 'desktop' || x.kind === 'desktop-restore');
   return h('div', { class: 'actions' },
-    h('div', { class: 'where' }, q ? `Ждёт в «На читалку»: ${q.label}` : n ? h('span', { title: changeLines().join('\n') }, `Изменений: ${n}`) : 'Изменений нет',
+    h('div', { class: 'where' }, q ? `Ждёт в «Отправке»: ${q.label}` : n ? h('span', { title: changeLines().join('\n') }, `Изменений: ${n}`) : 'Изменений нет',
       n && !q ? h('button', { class: 'btn quiet', style: { marginLeft: '8px' }, onclick: () => { S.draft = blankDraft(); saveDraft(); render(); } }, 'Отменить') : null),
-    Q.applyButton(C, n ? toQueue : null, { title: n ? 'Добавить изменения рабочего стола в «На читалку»' : 'Открыть «На читалку»' }));
+    Q.applyButton(C, n ? toQueue : null, { title: n ? 'Добавить изменения рабочего стола в «Отправку»' : 'Открыть «Отправку»' }));
 }
 // точный список: модуль диагностики на читалку → запустить на ней → подключить; отчёт и каталог заберутся сами
+const diagWaiting = () => Q.list(C).some(x => x.kind === 'diag');
 function exactList() {
   return Q.addAndGo(C, [{ kind: 'diag', src: '', dst: 'applications', label: 'Проверка читалки (InkMaiden_Diag)' }]);
 }
@@ -354,7 +359,7 @@ async function toQueue() {
   if (!S.data.exact) {
     const go = await dialog(close => h('div', { class: 'dlg' }, h('h2', {}, 'Сначала нужен точный список'),
       h('p', { style: { margin: 0 } }, 'На читалке нет своей настройки рабочего стола, а заводскую по USB не видно. Если записать наугад, можно спрятать или потерять приложения. Проверка узнает точный список у самой читалки:'),
-      h('ol', { class: 'steps' }, h('li', {}, '«Узнать точно» - проверка добавится в «На читалку», запишите её.'), h('li', {}, 'На читалке: «Приложения» → «@InkMaiden_Diag».'), h('li', {}, 'Подключите читалку - список обновится сам, изменения сохранятся.')),
+      h('ol', { class: 'steps' }, h('li', {}, '«Узнать точно» - проверка добавится в «Отправку», запишите её.'), h('li', {}, 'На читалке: «Приложения» → «@InkMaiden_Diag».'), h('li', {}, 'Подключите читалку - список обновится сам, изменения сохранятся.')),
       h('div', { class: 'dlg-foot' }, h('button', { class: 'btn', onclick: () => close(false) }, 'Позже'), h('button', { class: 'btn primary', onclick: () => close(true) }, 'Узнать точно'))));
     if (go) await Q.add(C, [{ kind: 'diag', src: '', dst: 'applications', label: 'Проверка читалки (InkMaiden_Diag)' }], { quiet: true });
     return go ? undefined : false;
@@ -377,7 +382,7 @@ async function toQueue() {
   const icons = Object.values(S.draft.ops).filter(op => op.iconFile && !op.uninstall).flatMap(op => op.iconFile.map(src => ({ src, dst: 'applications/icons', kind: 'other', label: `Значок ${src.split(/[\\/]/).pop()}` })));
   const inst = Object.values(S.draft.ops).filter(op => op.install && !op.uninstall).map(op => ({ src: op.install, dst: 'applications', kind: 'other', label: `Приложение ${op.install.split(/[\\/]/).pop()}` }));
   const n = changes();
-  // понятный список: что именно станет с какими приложениями (показывается в «На читалку»)
+  // понятный список: что именно станет с какими приложениями (показывается в «Отправку»)
   const ba = b.applications || {}, nm = k => { const e = ba[k]; const t = e && typeof e.title === 'string' ? e.title : null;
     return (t && !t.startsWith('@') ? t : null) || STOCK[k] || k.replace(/^U_/, '').replace(/^PB_/, ''); };
   const details = [];
@@ -429,7 +434,7 @@ function libBox() {
     !S.lib.own && S.lib.devDir ? { label: `Открыть папку только для «${C.cur().name}»`, hint: S.lib.devDir, onClick: () => open(S.lib.devDir) } : null].filter(Boolean),
     { cls: 'quiet icon-only', icon: 'more', title: 'Папка с приложениями на компьютере' });
   return h('div', { class: 'dk-lib' },
-    secHead('Можно установить', L.length, `Приложения из папки ${folder} на компьютере. «Установить» добавит их в «На читалку».`, L.length ? [add, more] : [more]),
+    secHead('Можно установить', L.length, `Приложения из папки ${folder} на компьютере. «Установить» добавит их в «Отправку».`, L.length ? [add, more] : [more]),
     S.lib.err ? h('p', { class: 'hint', style: { padding: '0 16px' } }, S.lib.err) : null,
     L.length ? L.map(libRow) : h('div', { class: 'dk-empty' }, h('span', { html: icon('plus') }),
       h('b', {}, 'Здесь пока ничего нет'),
@@ -473,7 +478,7 @@ async function libInstall(x) {
     } catch (e) { toast(`Значок не подошёл (${e.message || e}) - поставлю без него.`); }
   }
   S.draft.ops[k] = Object.assign({}, S.draft.ops[k], op); saveDraft(); render();
-  toast(`«${title}» - установится через «На читалку».`);
+  toast(`«${title}» - установится через «Отправку».`);
 }
 function libUpdate(x) {
   return Q.add(C, [{ src: x.path, dst: 'applications', kind: 'other', label: `Приложение ${x.file} (новая версия)` }]);
@@ -490,7 +495,7 @@ async function libForget(x) {
 async function uninstall(a) {
   const ok = await dialog(close => h('div', { class: 'dlg' }, h('h2', {}, `Удалить «${a.title}» с читалки?`),
     h('p', { style: { margin: 0 } }, `Удалится файл applications/${a.file} и его значки, приложение пропадёт с рабочего стола${panelKeys().includes(a.key) ? ' и с главного экрана' : ''}. Перед удалением всё копируется на компьютер - вернуть можно через «Копии».`),
-    h('p', { class: 'hint', style: { margin: 0 } }, 'Удаление выполнится в «На читалку», вместе с остальными изменениями. Настройки самого приложения (если есть) остаются.'),
+    h('p', { class: 'hint', style: { margin: 0 } }, 'Удаление выполнится в «Отправке», вместе с остальными изменениями. Настройки самого приложения (если есть) остаются.'),
     h('div', { class: 'dlg-foot' }, h('button', { class: 'btn', onclick: () => close(false) }, 'Отмена'), h('button', { class: 'btn primary', onclick: () => close(true) }, 'Удалить'))));
   if (!ok) return;
   S.draft.ops[a.key] = { uninstall: true, path: `/mnt/ext1/applications/${a.file}` }; saveDraft(); render();

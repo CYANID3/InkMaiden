@@ -92,8 +92,8 @@ async function claimAsk() {
     const one = u.candidates.length === 1 ? u.candidates[0] : null;
     let pick = one ? one.id : u.candidates[0].id;
     const ans = await dialog(close => h('div', { class: 'dlg' }, h('h2', {}, `Подключена ${u.model || u.seen.label}`),
-      h('p', { style: { margin: 0 } }, one ? `Это ваша «${one.name}»? На ней нет метки InkMaiden - так бывает после сброса настроек или форматирования памяти. Если это она, всё готовое, папки и список «На читалку» останутся её - заново ничего обрабатывать не нужно.`
-        : 'На ней нет метки InkMaiden - так бывает после сброса настроек или форматирования. Если это одна из ваших, выберите её - папки, готовое и список «На читалку» останутся её.'),
+      h('p', { style: { margin: 0 } }, one ? `Это ваша «${one.name}»? На ней нет метки InkMaiden - так бывает после сброса настроек или форматирования памяти. Если это она, всё готовое, папки и список «Отправки» останутся её - заново ничего обрабатывать не нужно.`
+        : 'На ней нет метки InkMaiden - так бывает после сброса настроек или форматирования. Если это одна из ваших, выберите её - папки, готовое и список «Отправки» останутся её.'),
       one ? null : (() => { const slot = h('div', { style: { marginTop: '12px' } }); const draw = () => fill(slot, selectMenu({ value: pick, label: 'Какая читалка', width: 380, cls: 'wide',
         options: u.candidates.map(c => ({ value: c.id, label: c.name, hint: c.id })), onChange: v => { pick = v; draw(); } })); draw(); return slot; })(),
       h('div', { class: 'dlg-foot' },
@@ -257,7 +257,7 @@ function sanitize(cfg) {
 async function start() {
   await ctx.refresh();
   $('#ver').textContent = `Версия ${ctx.info.version}`;
-  const item = (m, cls = '') => h('button', { class: 'nav-item ' + cls, 'data-id': m.id, title: m.hint ? `${m.title}: ${m.hint}` : null, onclick: () => show(m.id) },
+  const item = (m, cls = '') => h('button', { class: 'nav-item ' + cls, 'data-id': m.id, title: m.hint ? `${m.title}: ${m.hint}` : m.title, onclick: () => show(m.id) },
     h('span', { html: icon(m.icon) }), h('b', {}, m.title, m.id === 'uploads' ? h('i', { class: 'badge', id: 'up-badge', hidden: true }) : null), m.hint ? h('small', {}, m.hint) : null);
   $('#nav').append(h('div', { class: 'nav-cap' }, 'Подготовка'), ...NAV.map(m => item(m)), h('div', { class: 'nav-cap' }, 'Запись'), item(uploads, 'nav-apply'));
   // «?» - руководство «Как пользоваться» (поверх раздела, закрывается крестиком или Esc)
@@ -274,7 +274,7 @@ async function start() {
   Q.onChange(badge); ctx.onDevices(badge); badge();
   onDrop(paths => current && current.drop && current.drop(paths), hot => current && current.hover && current.hover(hot));
   on('devices://changed', () => ctx.refreshDevices().catch(e => toast(String(e))));
-  // иконка сна, ждавшая подключения в прежних версиях, - пунктом в «На читалку» (сама больше ничего не ставится)
+  // иконка сна, ждавшая подключения в прежних версиях, - пунктом в «Отправку» (сама больше ничего не ставится)
   const unpend = async () => { const d = ctx.cur(); if (!d || !d.sleep || !d.sleep.pending) return;
     await Q.add(ctx, [{ src: `${d.dirs.sleep}\\${d.sleep.pending}`, dst: 'system/resources', kind: 'sleep', work: d.sleep.pending, label: `Иконка сна «${d.sleep.pending}»` }], { quiet: true });
     await call('sleep_unpend', { device: d.id }).catch(() => {}); d.sleep.pending = null; };

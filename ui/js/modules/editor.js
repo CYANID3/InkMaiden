@@ -29,8 +29,8 @@ export async function thumbOf(src, w = 300) {
  * Раздел-редактор. opt: { id, title, hint, icon, kind ('wallpapers'|'sleep'), src (html), what (подпись работ),
  *   extra(api) → элементы в заголовок, tabs(api) → [{ id, label, render(body, D) }] - вкладки панели «Мои работы»,
  *   single - на читалку можно отправить только одну работу (иконка сна),
- *   save(api) → сохранить в «Мои работы», apply(api) → сохранить и добавить в «На читалку» (false - остаться),
- *   queueWork(api, work) → добавить сохранённую работу в «На читалку», open(api, work, loaded), drop(win, file),
+ *   save(api) → сохранить в «Мои работы», apply(api) → сохранить и добавить в «Отправку» (false - остаться),
+ *   queueWork(api, work) → добавить сохранённую работу в «Отправку», open(api, work, loaded), drop(win, file),
  *   bulk: [{ label, primary, run(api, works) }] - действия над отмеченными работами }
  */
 export function editorModule(opt) {
@@ -168,6 +168,9 @@ export function tileView({ items, key, picked, onChange, word, thumb, title, sub
     h('div', { class: 'wgrid' }, items.map(tile))];
 }
 
+// необратимое (удалить, забыть, очистить, сбросить) - красная кнопка; фокус по умолчанию - на «Отмена»
+const DANGER = /^(удалить|забыть|очистить|сбросить|стереть|убрать)/i;
 export const confirm = (title, text, yes) => dialog(close => h('div', { class: 'dlg' }, h('h2', {}, title), h('p', { style: { margin: 0 } }, text),
-  h('div', { class: 'dlg-foot' }, h('button', { class: 'btn', onclick: () => close(false) }, 'Отмена'), h('button', { class: 'btn primary', onclick: () => close(true) }, yes))));
+  h('div', { class: 'dlg-foot' }, h('button', { class: 'btn', autofocus: true, onclick: () => close(false) }, 'Отмена'),
+    h('button', { class: DANGER.test(String(yes)) ? 'btn danger-solid' : 'btn primary', onclick: () => close(true) }, yes))));
 

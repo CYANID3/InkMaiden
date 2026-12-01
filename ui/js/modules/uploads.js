@@ -17,14 +17,19 @@ const base = p => p.split(/[\\/]/).filter(Boolean).pop() || p;
 const SHOW = 6; // сколько пунктов группы видно сразу
 
 export default {
-  id: 'uploads', title: 'На читалку', hint: 'всё, что запишется', icon: 'apply',
+  id: 'uploads', title: 'Отправка', hint: 'всё, что запишется на читалку', icon: 'apply',
   mount(main, ctx) {
     C = ctx; root = h('div', { class: 'page' }); main.append(root);
     offs.push(ctx.onDevices(() => { if (root.isConnected && !R) { P = null; render(); } }), Q.onChange(() => { if (root.isConnected && !R) { P = null; render(); } }));
     on('queue://progress', p => { if (R) { R.p = p; drawRun(); } }).then(u => offs.push(u));
     render();
   },
-  show() { if (!R) { P = null; render(); } },
+  show() {
+    if (!R) { P = null; render(); }
+    // при входе в раздел: сводка и группы появляются по очереди; повторные перерисовки - без анимации
+    root.classList.remove('fresh'); void root.offsetWidth; root.classList.add('fresh');
+    clearTimeout(this._fresh); this._fresh = setTimeout(() => root.classList.remove('fresh'), 900);
+  },
   unmount() { offs.forEach(f => typeof f === 'function' && f()); offs = []; },
   drop(paths) { if (root && root.isConnected) addPaths(paths); },
 };
@@ -50,7 +55,7 @@ function render() {
     items.length ? listView(acts, files) : emptyView(d),
     R ? (R.el || (R.el = h('section', { class: 'panel xf-panel', id: 'run', role: 'progressbar', 'aria-label': 'Запись на читалку', 'aria-valuemin': 0, 'aria-valuemax': 100 }))) : P ? checkPanel() : null,
     h('div', { class: 'actions' },
-      h('div', { class: 'where' }, items.length ? `Ждёт: ${items.length} ${plural(items.length, 'пункт', 'пункта', 'пунктов')}` : 'Список пуст'),
+      h('div', { class: 'where' }, items.length ? `Ждёт: ${items.length} ${plural(items.length, 'пункт', 'пункта', 'пунктов')}` : null),
       items.length ? h('button', { class: 'btn quiet', disabled: !!R, onclick: async () => { if (await confirm('Очистить список?', 'Файлы на компьютере не удаляются - только список того, что ждёт записи.', 'Очистить')) { await Q.clear(C); P = null; render(); } } }, 'Очистить') : null,
       R ? h('button', { class: 'btn', onclick: () => call('job_cancel', { id: 'queue' }) }, 'Остановить')
         : P && P !== 'checking'
@@ -107,7 +112,7 @@ function emptyView(d) {
     h('div', { class: 'up-empty-art' }, maidy('sleep', 'mz-breathe')),
     h('div', { class: 'up-empty-text' },
       h('h2', {}, 'Пока ничего нет'),
-      h('p', {}, 'Нажмите «На читалку» в любом разделе - готовое появится здесь. Или перетащите сюда файлы.'),
+      h('p', {}, 'В любом разделе нажмите «На читалку» внизу - готовое появится здесь. Или перетащите сюда файлы.'),
       h('div', { class: 'mz-btns' },
         h('button', { class: 'btn', disabled: !!R, onclick: addFiles }, h('span', { html: icon('plus') }), 'Добавить файлы'),
         h('button', { class: 'btn quiet', disabled: !!R, onclick: addFolder }, h('span', { html: icon('folder') }), 'Папку')),
