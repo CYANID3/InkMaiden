@@ -1,6 +1,6 @@
 // «Обои»: редактор заставок из «Мастерской» (tools/wallpaper.html) под текущую читалку.
 // «Сохранить» кладёт обои в каталог «Мои работы» (PB743K3\Wallpapers) вместе с проектом; «На читалку» - сохраняет
-// и добавляет файл в общий список «На читалку» (папка обоев на читалке, по умолчанию Wallpapers). Прямой записи на читалку нет.
+// и добавляет файл в общий список «Отправки» (папка обоев на читалке, по умолчанию Wallpapers). Прямой записи на читалку нет.
 import { call, pickFolder } from '../api.js';
 import { h, fill, toast, icon, plural, size, loading } from '../ui.js';
 import { editorModule, tileView, thumbOf, canvasB64, toB64, dataUrl } from './editor.js';
@@ -43,7 +43,7 @@ export default editorModule({
   id: 'wallpapers', title: 'Обои', hint: 'заставки под экран', icon: 'wallpaper', kind: 'wallpapers', what: 'обои',
   desc: 'Картинка на экран читалки: обрежьте, поправьте и добавьте текст.',
   src: 'tools/wallpaper.html',
-  applyTitle: 'Сохранить открытые обои и добавить в «На читалку»',
+  applyTitle: 'Сохранить открытые обои и добавить в «Отправку»',
   // редактор отдаёт картинку через мост (onWallSave) - ждём, пока сохранится
   save: api => exportNow(api, false),
   apply: async api => { if (!ready(api)) return true; return exportNow(api, true); },
@@ -87,7 +87,7 @@ export default editorModule({
 });
 
 const ready = api => api.win().__pbw && api.win().__pbw.st.src;
-/** выгрузить картинку из редактора и дождаться, пока она сохранится (и при up - попадёт в «На читалку») */
+/** выгрузить картинку из редактора и дождаться, пока она сохранится (и при up - попадёт в «Отправку») */
 function exportNow(api, up) {
   if (!ready(api)) { toast('Сначала откройте картинку'); return false; }
   return new Promise(res => { const t = setTimeout(() => { api.waiting = null; res(false); }, 60000);

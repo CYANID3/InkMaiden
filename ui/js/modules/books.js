@@ -9,7 +9,7 @@ import { call, on, pickFolder, openPath } from '../api.js';
 import { $, h, fill, icon, size, plural, toast, dialog, busy, lock, progress as opProgress, loading, menuButton, selectMenu, mzEmpty } from '../ui.js';
 import * as CV from '../covers.js';
 import * as GUIDE from '../guide.js';
-import { trail as trailView, moreRows, listLimit, LIST_STEP, flowBar, modelReady, outLine, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, stateChip, shortDate, buildTree, treeRows, treeTwisty } from '../upload.js';
+import { trail as trailView, moreRows, listLimit, LIST_STEP, flowBar, modelReady, outLine, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, stateChip, shortDate, buildTree, treeRows, treeTwisty, soft } from '../upload.js';
 import { whereDrawer } from '../where.js';
 import { optRow, ctlRow } from '../help.js';
 import { epubFromPage, fb2FromPage, makeEditable, editCmd, editState } from '../textedit.js';
@@ -143,7 +143,7 @@ const scanMsg = () => S.busy === 'scan' ? (S.scanP && S.scanP.total ? `Скан�
 const runMsg = () => `Сохранение… ${Object.values(S.status).filter(x => x.ok != null).length} из ${S.runTotal}`;
 // пропущенные форматы приходят как { mobi: 3, pdf: 2 }
 const skipped = () => { const e = Object.entries(S.skipped || {}); const n = e.reduce((a, [, v]) => a + v, 0);
-  return n ? `${n} ${plural(n, 'файл', 'файла', 'файлов')} не трогаю (${e.map(([k]) => k.toUpperCase()).join(', ')})` : ''; };
+  return n ? `${n} ${plural(n, 'файл', 'файла', 'файлов')} (${e.map(([k]) => k.toUpperCase()).join(', ')}) пропущу - читалка откроет их сама` : ''; };
 /** полоса над строкой папки: чтение книг, сохранение */
 function progress() {
   if (S.busy === 'scan') return S.scanP && S.scanP.total ? S.scanP.done / S.scanP.total : -1;
@@ -169,7 +169,7 @@ function flow() {
     ready: { path: outDir(), count: S.ready.length, wait: checked ? S.ready.length - on : 0 },
     reader: onReaderRoot() != null ? { where: S.root.replace(/^[A-Za-z]:\\?/, '') || 'корень', count: null } : { where: d.readerDirs.books, count: conn ? on : null },
     onPick: p => scan(p), onMap: () => whereDrawer(C, 'books'),
-    onHelp: () => { const at = onReaderRoot(); GUIDE.hint(C, at != null ? 'inplace' : 'books', at != null ? { src: at || 'корень' } : { ready: outDir().split(/[\\/]/).slice(-2).join('\\'), reader: d.readerDirs.books }); },
+    onHelp: more => { const at = onReaderRoot(); GUIDE.hint(C, at != null ? 'inplace' : 'books', at != null ? { src: at || 'корень' } : { ready: outDir().split(/[\\/]/).slice(-2).join('\\'), reader: d.readerDirs.books }, more); },
     // подпапка: список и сохранение - только в ней (остальное не трогается)
     scope: S.items.length ? scopeSelect(S.items.map(dirOf), S.scope, setScope, S.items.length) : null,
     settings: bookSettings(), locked: !!S.busy, progress: progress() });
@@ -336,13 +336,13 @@ function readyOf(it) {
   if (!S._rmap || S._rmapOf !== S.ready) { S._rmapOf = S.ready; S._rmap = new Map(S.ready.map(f => [String(f.rel).replace(/\\/g, '/').toLowerCase(), f])); }
   return S._rmap.get(readyKey(it)) || { mtime: 0, onReader: null };
 }
-/** что будет с книгой в готовом: «TXT → FB2», «FB2 · + обложка» */
+/** что будет с книгой в готовом - по-человечески: «станет книгой FB2», «добавлю обложку»; формат - бледно рядом */
 function destEl(it) {
   const f = String(it.format || it.fmt || '').toUpperCase();
   if (it.error) return h('span', { class: 'dest' }, f);
-  if (it.fmt === 'txt') return h('span', { class: 'dest', title: 'Текстовый файл станет книгой FB2 с обложкой' }, 'TXT → ', h('i', {}, 'FB2'));
+  if (it.fmt === 'txt') return h('span', { class: 'dest', title: 'Текстовый файл станет книгой FB2 с обложкой' }, 'TXT · ', h('i', {}, 'сделаю книгой FB2'));
   const p = plan(it);
-  const add = p === 'draw' ? (it.hasCover ? 'новая обложка' : '+ обложка') : p === 'image' ? 'своя картинка' : null;
+  const add = p === 'draw' ? (it.hasCover ? 'заменю обложку' : 'добавлю обложку') : p === 'image' ? 'поставлю вашу картинку' : null;
   const nm = outRel(it).split('/').pop(), renamed = nm !== legacyRel(it).split('/').pop();
   return h('span', { class: 'dest', title: [add ? `В готовой книге: ${add}` : 'Формат не меняется', renamed ? `Имя в «Готовом»: ${nm}` : null].filter(Boolean).join('\n') }, f, add ? [' · ', h('i', {}, add)] : null);
 }
@@ -382,7 +382,7 @@ function listPanel() {
       extra: groupSeg(), q: S.q, onQ: v => { S.q = v; render(); }, all: { keys: () => visible().filter(i => !i.error).map(i => i.index), sel, onChange: render } }),
     picked.length ? selBar({ count: picked.length, bytes: picked.reduce((a, it) => a + (it.size || 0), 0), onClear: () => { sel.clear(); render(); },
       actions: [h('button', { class: 'btn quiet', disabled: !!S.busy, title: 'Сохранить в папку только выбранные (даже если они уже готовы)', onclick: () => run({ list: picked }) }, 'Сохранить выбранные'),
-        h('button', { class: 'btn apply', disabled: !!S.busy, title: 'Сохранить выбранные и добавить их в «На читалку»', onclick: () => sendSrc(picked) }, h('span', { html: icon('apply') }), `На читалку: ${picked.length}`)] }) : null,
+        h('button', { class: 'btn apply', disabled: !!S.busy, title: 'Сохранить выбранные и добавить их в «Отправку»', onclick: () => sendSrc(picked) }, h('span', { html: icon('apply') }), `На читалку: ${picked.length}`)] }) : null,
     h('div', { class: 'blist ready-list', role: 'listbox', 'aria-label': 'Книги' },
       rows.length && dirsOn() ? bookTree(rows, bookRow, sel, multi, RL)
       : rows.length ? rows.slice(0, lim).map(bookRow)
@@ -424,7 +424,7 @@ function bookTree(rows, bookRow, sel, multi, RL) {
           S.ready.length || S.done.size ? h('span', { class: 'chip st ' + (saved === n ? (conn && onR === n ? 'ok' : 'done') : 'new'), title: `Сохранено ${saved} из ${n}${conn ? `, на читалке ${onR}` : ''}` },
             saved === n ? (conn && onR === n ? 'на читалке' : 'сохранено') : `${n - saved} не сохр.`) : null],
         menu: [{ label: 'Сохранить папку', hint: `${its.length} в папку готового`, onClick: () => run({ list: its }) },
-          { label: 'На читалку', hint: 'сохранить и добавить в «На читалку»', onClick: () => sendSrc(its) },
+          { label: 'На читалку', hint: 'сохранить и добавить в «Отправку»', onClick: () => sendSrc(its) },
           { label: 'Показать в папке', onClick: () => openPath(`${S.root}/${k.parts.join('/')}`.replace(/\//g, '\\')).catch(e => toast(String(e))) }],
         onToggle: () => { if (allSel) its.forEach(i => sel.delete(i.index)); else its.forEach(i => sel.add(i.index)); render(); },
         onClick: () => flip(k, depth), onOpen: () => flip(k, depth) }); } });
@@ -436,7 +436,7 @@ function editFromReady(f) {
   if (!it) { toast('Исходной книги в «Скачанном» нет - изменить можно только её.'); return; }
   S.view = 'src'; S.readyCur = null; S.sel = it.index; render(); openBook(it.index);
 }
-/** выбранные из «Ваших файлов» → сохранить и сразу в «На читалку» */
+/** выбранные из «Ваших файлов» → сохранить и сразу в «Отправку» */
 async function sendSrc(list) {
   await run({ list });
   await refreshReady();
@@ -572,14 +572,16 @@ async function openReady(f) {
   try { R.parts = await call('books_file_parts', { path: f.path }); draw(); if (R.parts.length) show(R.parts[0].id); } catch (e) { R.err = String(e.message || e); draw(); }
 }
 
+// главная кнопка внизу - одна: пока есть несохранённые книги - «Сохранить в папку», потом - «На читалку»
 function actions() {
+  const saveFirst = !S.items.length || fresh().length > 0;
   return h('div', { class: 'actions' },
     outLine(outDir()),
     S.busy === 'run' ? h('div', { class: 'run-prog' }, h('small', {}, `${Object.values(S.status).filter(x => x.ok != null).length} из ${S.runTotal}`),
       h('div', { class: 'progress' }, h('i', { style: { width: `${100 * progress()}%` } }))) : null,
     S.busy === 'run' ? h('button', { class: 'btn', onclick: () => { S.stop = true; } }, 'Остановить')
-      : h('button', { class: 'btn primary', disabled: !!S.busy, onclick: run, title: S.scope ? `Только книги из подпапки ${S.scope}` : null }, S.scope ? `Сохранить «${S.scope.split('/').pop()}»` : 'Сохранить в папку'),
-    lock(toQueue(C, 'books', { onSave: run, missing: () => missingNow(), items: () => onReaderRoot() == null ? null : S.ready.map(f => readerItem(f)) }), !!S.busy));
+      : h('button', { class: 'btn' + (saveFirst ? ' primary' : ''), disabled: !!S.busy, onclick: run, title: S.scope ? `Только книги из подпапки ${S.scope}` : null }, S.scope ? `Сохранить «${S.scope.split('/').pop()}»` : 'Сохранить в папку'),
+    soft(lock(toQueue(C, 'books', { onSave: run, missing: () => missingNow(), items: () => onReaderRoot() == null ? null : S.ready.map(f => readerItem(f)) }), !!S.busy), saveFirst));
 }
 
 /* ================================================================ подробное окно книги */
@@ -908,7 +910,7 @@ async function saveBook() {
   if (btn) { btn.disabled = true; btn.textContent = 'Сохраняю…'; }
   try {
     const r = await processOne(it, outDir());
-    S.status[it.index] = { ok: true, now: true, note: r.links ? `ссылок стало текстом: ${r.links}` : '' };
+    S.status[it.index] = { ok: true, now: true, note: r.links ? `${r.links} ${plural(r.links, 'ссылку', 'ссылки', 'ссылок')} на сайты сделала обычным текстом` : '' };
     toast(`Сохранено: «${book(it).title || it.name}» → ${outDir().split(/[\\/]/).slice(-2).join('\\')}`);
     closeBook(); render(); refreshReady();
   } catch (e) { toast(String(e)); if (btn) { btn.disabled = false; btn.textContent = 'Сохранить'; } }
@@ -932,7 +934,7 @@ async function run({ onlyNew = false, list = null } = {}) {
       const r = await processOne(it, out, cv);
       if (r.skipped) { skip++; S.status[it.index] = { ok: true, skipped: true }; later(); continue; } // уже было сохранено - метка покажет, где оно
       links += r.links || 0; ok++;
-      S.status[it.index] = { ok: true, now: true, note: r.links ? `ссылок стало текстом: ${r.links}` : '' };
+      S.status[it.index] = { ok: true, now: true, note: r.links ? `${r.links} ${plural(r.links, 'ссылку', 'ссылки', 'ссылок')} на сайты сделала обычным текстом` : '' };
     } catch (e) { fail++; S.status[it.index] = { ok: false, text: String(e).slice(0, 60) }; }
     later();
     await new Promise(r => setTimeout(r)); // дать окну перерисоваться
@@ -942,7 +944,7 @@ async function run({ onlyNew = false, list = null } = {}) {
   if (ok && !list) S.view = 'ready';
   if (list && S.srcSel) { S.srcSel.clear(); S.srcMulti = false; }
   S.busy = false; render(); refreshReady();
-  toast(!ok && skip && !fail ? `Сохранять нечего: ${skip} ${plural(skip, 'книга уже сохранена', 'книги уже сохранены', 'книг уже сохранены')}, правок и новых нет` : `Сохранено ${ok} ${plural(ok, 'книга', 'книги', 'книг')}${skip ? `, уже готовых пропущено ${skip}` : ''}${fail ? `, с ошибками ${fail}` : ''}${links ? `, ссылок стало текстом: ${links}` : ''}${stopped ? ', остановлено' : ''}`);
+  toast(!ok && skip && !fail ? `Сохранять нечего: ${skip} ${plural(skip, 'книга уже сохранена', 'книги уже сохранены', 'книг уже сохранены')}, правок и новых нет` : `Сохранено ${ok} ${plural(ok, 'книга', 'книги', 'книг')}${skip ? `, уже готовых пропущено ${skip}` : ''}${fail ? `, с ошибками ${fail}` : ''}${links ? `. Ссылки на сайты (${links}) теперь обычный текст - на читалке они всё равно не открываются` : ''}${stopped ? ', остановлено' : ''}`);
   if (ok && C.behavior('openFolderAfterSave')) openPath(out).catch(() => {});
 }
 

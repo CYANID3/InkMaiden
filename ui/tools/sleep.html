@@ -177,7 +177,7 @@ aside{order:2;border-right:0;border-left:1px solid var(--rule)}
 .seg{border:0;border-radius:10px;padding:3px;gap:2px;background:var(--paper)}
 .seg button{border-radius:8px;padding:6px 11px}
 .seg button+button{border-left:0}
-.seg button.on{background:var(--ink);color:var(--paper)}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.14)}
 .btn{border-radius:10px}
 @media (max-width:900px){body{overflow:hidden;grid-template-rows:1fr auto}main{grid-template-columns:minmax(0,1fr) 300px}aside{border-bottom:0}#rack{flex-wrap:nowrap;min-height:0}}
 @media (max-width:640px){body{overflow:auto}main{grid-template-columns:1fr}aside{border-left:0;border-top:1px solid var(--rule)}#rack{min-height:60vh}#status{max-width:none}}
@@ -186,7 +186,20 @@ aside{order:2;border-right:0;border-left:1px solid var(--rule)}
 :root[data-theme="dark"] .btn.primary{background:#C3C47D;color:#1B1C12;border-color:#C3C47D}
 :root[data-theme="dark"] #log{background:#2A2B25;color:#D7D8CC}
 :root[data-theme="dark"] #drop,:root[data-theme="dark"] .seg{background:#3E3F36}
-:root[data-theme="dark"] .seg button.on,:root[data-theme="dark"] .btn.on{background:#EEEEE5;color:#2A2B25;border-color:#EEEEE5}
+:root[data-theme="dark"] .seg button.on{background:#55564B;color:#EEEEE5;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+:root[data-theme="dark"] .btn.on{background:#3E3F2E;color:#D7D898;border-color:#C3C47D}
+</style>
+<style>
+/* InkMaiden 1.19.27: плавность - мягкие переходы кнопок, отклик на нажатие, появление вкладок; при «уменьшить движение» - без анимаций */
+button,.btn,.mini button,.seg button,.tabs button{transition:background-color .16s ease,color .16s ease,border-color .16s ease,box-shadow .16s ease,transform .12s ease}
+button:active:not(:disabled),.btn:active{transform:scale(.97)}
+.im-in,.pane.on{animation:im-in .24s cubic-bezier(.2,.8,.2,1)}
+@keyframes im-in{from{opacity:0;transform:translateY(6px)}}
+.drop{animation:im-fade .3s ease}
+@keyframes im-fade{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}}
+.screen canvas{transition:width .35s cubic-bezier(.2,.8,.2,1),height .35s cubic-bezier(.2,.8,.2,1)}
+.bezel{transition:box-shadow .2s,padding .35s cubic-bezier(.2,.8,.2,1)}
 </style>
 </head>
 <body class="noimg" data-tool="move">
@@ -282,10 +295,10 @@ aside{order:2;border-right:0;border-left:1px solid var(--rule)}
     <button class="btn" id="openOther" title="Открыть другую картинку">Другая картинка</button>
     <div class="seg" id="orient" title="Положение иконки задаётся отдельно для вертикального и горизонтального экрана"><button class="on" data-o="p">Вертикально</button><button data-o="l">Горизонтально</button></div>
     <button class="btn quiet" id="landAuto" hidden title="Убрать отдельную настройку: на горизонтальном экране рисунок будет того же размера и в том же углу, что на вертикальном">Как в вертикальной</button>
-    <span class="lbl">Фон</span>
+    <span class="lbl">Фон просмотра</span>
     <div class="seg" id="bgs" title="Только для просмотра здесь: на файл не влияет"><button class="on" data-b="page">Страница</button><button data-b="checker">Прозрачность</button><button data-b="key">Как в файле</button></div>
-    <span class="lbl">Файл</span><span class="help" tabindex="0" title="Как картинка записывается на читалку. Программа выбирает сама по модели читалки (помечено «авто»): для InkPad Color 3 и Verse - цветной файл (проверено), для остальных - серый, потому что некоторые прошивки цветной файл не принимают. Менять нужно, только если после записи и перезагрузки на читалке осталась стандартная иконка." aria-label="Как картинка записывается на читалку. Программа выбирает сама по модели читалки (помечено «авто»): для InkPad Color 3 и Verse - цветной файл (проверено), для остальных - серый, потому что некоторые прошивки цветной файл не принимают. Менять нужно, только если после записи и перезагрузки на читалке осталась стандартная иконка.">?</span>
-    <div class="seg" id="bits"><button data-v="8" title="Серая картинка, 256 оттенков. Подходит большинству читалок PocketBook - выбирайте, если с цветным файлом на читалке осталась стандартная иконка. Сама иконка сна и так серая, поэтому ничего не теряется">Серый, 8 бит</button><button data-v="24" title="Полноцветный файл, как у стандартной иконки. Проверено на InkPad Color 3 и Verse. Некоторые прошивки такой файл не принимают - тогда на читалке остаётся стандартная иконка">Цветной, 24 бит</button></div>
+    <span class="lbl">Цвет на читалке</span><span class="help" tabindex="0" title="Как картинка записывается на читалку. Программа выбирает сама по модели читалки (помечено «авто»): для InkPad Color 3 и Verse - цветной файл (проверено), для остальных - серый, потому что некоторые прошивки цветной файл не принимают. Менять нужно, только если после записи и перезагрузки на читалке осталась стандартная иконка." aria-label="Как картинка записывается на читалку. Программа выбирает сама по модели читалки (помечено «авто»): для InkPad Color 3 и Verse - цветной файл (проверено), для остальных - серый, потому что некоторые прошивки цветной файл не принимают. Менять нужно, только если после записи и перезагрузки на читалке осталась стандартная иконка.">?</span>
+    <div class="seg" id="bits"><button data-v="8" title="Серая картинка, 256 оттенков. Подходит большинству читалок PocketBook - выбирайте, если с цветным файлом на читалке осталась стандартная иконка. Сама иконка сна и так серая, поэтому ничего не теряется">Ч/б</button><button data-v="24" title="Полноцветный файл, как у стандартной иконки. Проверено на InkPad Color 3 и Verse. Некоторые прошивки такой файл не принимают - тогда на читалке остаётся стандартная иконка">Цветной, 24 бит</button></div>
     <span class="grow"></span>
     <div id="status">Загрузите картинку.</div>
     <span id="scaleNote"></span>
@@ -322,7 +335,7 @@ function bitsFor(m){ let v=null; try{ v=localStorage.getItem("pb_bits_"+m); }cat
 function setBits(m,v){ try{ if(v===autoBits(m)) localStorage.removeItem("pb_bits_"+m); else localStorage.setItem("pb_bits_"+m,String(v)); }catch(e){} syncBits(); }
 function syncBits(){ const v=bitsFor(S.active), a=autoBits(S.active);
   document.querySelectorAll("#bits button").forEach(b=>{ const n=+b.dataset.v; b.classList.toggle("on",n===v);
-    b.textContent=(n===8?"Серый, 8 бит":"Цветной, 24 бит")+(n===a?" · авто":""); }); }
+    b.textContent=(n===8?"Ч/б":"Цветной")+(n===a?" · авто":""); }); }
 
 const NAME = "taskmgr_lock_background.bmp";
 const NAME_L = "taskmgr_lock_background_landscape.bmp";

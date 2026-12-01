@@ -4,7 +4,7 @@
 import { call, on, pickFolder, openPath } from '../api.js';
 import { $, $$, h, fill, inch, size, plural, pct, toast, dialog, icon, busy, lock, menuButton, selectMenu, progress, loading, mzEmpty } from '../ui.js';
 import * as GUIDE from '../guide.js';
-import { trail as trailView, moreRows, listLimit, LIST_STEP, flowBar, modelReady, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, stateChip, treeTwisty, buildTree, treeRows } from '../upload.js';
+import { trail as trailView, moreRows, listLimit, LIST_STEP, flowBar, modelReady, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, stateChip, treeTwisty, buildTree, treeRows, soft } from '../upload.js';
 import { whereDrawer } from '../where.js';
 import { optRow, ctlRow } from '../help.js';
 import * as Queue from '../queue.js';
@@ -186,7 +186,7 @@ function flow() {
       count: S.ready.length, wait: checked ? S.ready.length - on : 0 },
     reader: { where: `${d.readerDirs.manga}, ${d.readerDirs.comics}`, count: conn ? on : null },
     onPick: p => scan(p), onMap: () => whereDrawer(C, 'comics'),
-    onHelp: () => GUIDE.hint(C, 'manga', { reader: [d.readerDirs.manga, d.readerDirs.comics].filter(Boolean).join(', ') }), extraMenu: extraMenu,
+    onHelp: more => GUIDE.hint(C, 'manga', { reader: [d.readerDirs.manga, d.readerDirs.comics].filter(Boolean).join(', ') }, more), extraMenu: extraMenu,
     scope: S.items.length ? scopeSelect(S.items.map(x => x.rel), S.scope, setScope, S.items.length) : null,
     locked: !!S.busy || !!S.estimating, progress: S.busy === 'scan' ? -1 : null,
     settings: { key: 'comics', summary: [S.skipDone ? 'только новые' : 'все заново', S.rename ? (t ? tplHuman(t) : 'имена как в файле') : 'имена как есть'].join(', '), groups: [
@@ -229,8 +229,10 @@ function work() {
   // при пересчёте размыты режимы и список (плашка «Пересчёт» - на списке), а итог с цифрами виден и растёт
   return h('div', { class: 'split' },
     est ? busy(listPanel(), `Пересчёт… ${S.est ? S.est.done : 0} из ${S.items.length}`) : lock(listPanel(), S.busy === 'run'),
-    h('div', { class: 'stack side' }, serCard(), shelfPanel(),
-      est ? quiet(busy(h('div', { class: 'stack' }, modePanel()), 'Пересчёт')) : busy(h('div', { class: 'stack' }, modePanel()), S.busy === 'run' ? 'Сохранение…' : null)));
+    // справа сверху вниз: выбранный том → главное решение «Насколько сжимать» → итог (сколько освободится)
+    h('div', { class: 'stack side' }, serCard(), S.busy === 'run' ? shelfPanel() : null,
+      est ? quiet(busy(h('div', { class: 'stack' }, modePanel()), 'Пересчёт')) : busy(h('div', { class: 'stack' }, modePanel()), S.busy === 'run' ? 'Сохранение…' : null),
+      S.busy === 'run' ? null : shelfPanel()));
 }
 
 function modePanel() {
@@ -404,7 +406,7 @@ function listPanel() {
       tags: [h('span', { class: 'kchip ' + g.kind }, KIND_NAME[g.kind]), ss.prog, ss.st],
       menu: [{ label: `Это ${other === 'manga' ? 'манга' : 'комикс'}`, hint: `готовое уйдёт в ${C.work().readerDirs[other]}`, onClick: () => setKind(g, other) },
         { label: 'Сохранить серию', hint: `${n} ${plural(n, 'том', 'тома', 'томов')} в папку готового`, onClick: () => run('copies', { list: g.idx }) },
-        { label: 'На читалку', hint: 'сохранить и добавить в «На читалку»', onClick: () => sendSel(g.idx) },
+        { label: 'На читалку', hint: 'сохранить и добавить в «Отправку»', onClick: () => sendSel(g.idx) },
         { label: 'Как будет на читалке', onClick: () => openPreview(g.idx[0]) },
         { label: 'Показать в папке', onClick: () => openPath(`${g.root}/${g.rel}`.replace(/\//g, '\\')).catch(e => toast(String(e))) }],
       onToggle: () => { if (allSel) g.idx.forEach(i => sel.delete(i)); else g.idx.forEach(i => sel.add(i)); render(); },
@@ -456,7 +458,7 @@ function listPanel() {
           : { label: 'Всё здесь - манга', onClick: () => setKinds(seriesOf(idx), 'manga', `Папка «${k.name}»`) },
         kind ? null : { label: 'Всё здесь - комиксы', onClick: () => setKinds(seriesOf(idx), 'comics', `Папка «${k.name}»`) },
         { label: 'Сохранить папку', hint: `${idx.length} в папку готового`, onClick: () => run('copies', { list: idx }) },
-        { label: 'На читалку', hint: 'сохранить и добавить в «На читалку»', onClick: () => sendSel(idx) },
+        { label: 'На читалку', hint: 'сохранить и добавить в «Отправку»', onClick: () => sendSel(idx) },
         { label: 'Показать в папке', onClick: () => openPath(`${p.root}/${p.rel}`.replace(/\//g, '\\')).catch(e => toast(String(e))) }].filter(Boolean),
       onToggle: () => { if (allSel) idx.forEach(i => sel.delete(i)); else idx.forEach(i => sel.add(i)); render(); },
       onClick: () => { S.selDir = k.key; render(); }, onOpen: () => flipDir(k, depth) }); };
@@ -533,7 +535,7 @@ function dirCard(k) {
         todo.length ? `Сохранить ${todo.length} ${plural(todo.length, 'том', 'тома', 'томов')}` : 'Сохранить заново'),
       h('button', { class: 'btn apply', disabled: !!S.busy, onclick: () => sendSel(idx) }, h('span', { html: icon('apply') }), 'На читалку')));
 }
-/** выбранные тома → сохранить и сразу в «На читалку» (каждый - в Manga или Comics) */
+/** выбранные тома → сохранить и сразу в «Отправку» (каждый - в Manga или Comics) */
 async function sendSel(list) {
   const todo = list.filter(i => !isSaved(i));
   if (todo.length) await run('copies', { list: todo });
@@ -556,6 +558,8 @@ function actions() {
       h('div', { class: 'progress' }, h('i', { style: { width: `${100 * (S.est ? S.est.done : 0) / Math.max(1, S.items.length)}%` } }))),
     h('button', { class: 'btn', title: 'Прервать оценку - её можно запустить снова кнопкой «Пересчитать»', onclick: () => call('job_cancel', { id: 'estimate' }) }, 'Остановить'),
     sendBtn());
+  // главная кнопка - одна: пока есть несохранённые тома - «Сохранить в папку», потом - «На читалку»
+  const saveFirst = !S.items.length || S.items.some((it, i) => !it.error && !isSaved(i));
   return h('div', { class: 'actions' },
     h('div', { class: 'where' }, outMenu()),
     // редкие действия - в меню, на виду только главное
@@ -563,8 +567,8 @@ function actions() {
       { label: 'Только переименовать', hint: 'файлы не пересобираются', onClick: () => run('rename') },
       { label: 'Изменить на месте', hint: 'оригиналы уйдут в резервную папку', onClick: () => run('inplace') },
     ], { up: true }), !!S.busy),
-    h('button', { class: 'btn primary', disabled: !!S.busy, onclick: () => run('copies'), title: S.scope ? `Только тома из подпапки ${S.scope}` : null }, S.scope ? `Сохранить «${S.scope.split('/').pop()}»` : 'Сохранить в папку'),
-    lock(sendBtn(), !!S.busy));
+    h('button', { class: 'btn' + (saveFirst ? ' primary' : ''), disabled: !!S.busy, onclick: () => run('copies'), title: S.scope ? `Только тома из подпапки ${S.scope}` : null }, S.scope ? `Сохранить «${S.scope.split('/').pop()}»` : 'Сохранить в папку'),
+    soft(lock(sendBtn(), !!S.busy), saveFirst));
 }
 
 const shortName = it => it ? (it.newName.length > 44 ? it.newName.slice(0, 43) + '…' : it.newName) : '';

@@ -1,7 +1,7 @@
 // «Иконка сна»: редактор из «Мастерской» (tools/sleep.html) под текущую читалку.
 // «Сохранить» кладёт работу в каталог (PB743K3\Sleep_icons\<имя>); «На читалку» - сохраняет и добавляет установку
-// в раздел «На читалку». Ставится иконка только оттуда; прежняя перед заменой копируется на компьютер (Бэкапы\\Иконка сна).
-// Вернуть прежнюю или стандартную - тоже пунктом в «На читалку».
+// в раздел «Отправка». Ставится иконка только оттуда; прежняя перед заменой копируется на компьютер (Бэкапы\\Иконка сна).
+// Вернуть прежнюю или стандартную - тоже пунктом в «Отправку».
 import { call, openPath } from '../api.js';
 import { h, fill, toast, dateTime, plural, loading } from '../ui.js';
 import * as Q from '../queue.js';
@@ -17,7 +17,7 @@ const backups = api => (body, D) => {
   const load = async () => {
     let list = [];
     try { list = await call('sleep_backups', { device: d.id }); } catch (e) { fill(body, h('p', { class: 'hint' }, String(e))); return; }
-    // возврат - тоже через «На читалку»: там видно, что заменится, и там же он выполняется
+    // возврат - тоже через «Отправку»: там видно, что заменится, и там же он выполняется
     const restore = async (stamp, label) => {
       await Q.addAndGo(api.C, [{ kind: 'sleep-restore', stamp, src: '', dst: 'system/resources', label: stamp === 'default' ? 'Стандартная иконка сна' : `Иконка сна из копии от ${label}` }]);
       close();
@@ -27,7 +27,7 @@ const backups = api => (body, D) => {
         h('b', {}, d.sleep && d.sleep.installed ? `Сейчас: ${d.sleep.installed}` : 'Сейчас стоит стандартная иконка или поставленная не из InkMaiden'),
         d.sleep && d.sleep.installed_at ? h('small', { class: 'hint', style: { margin: 0 } }, dateTime(d.sleep.installed_at)) : null,
         h('div', {}, h('button', { class: 'btn', onclick: () => restore('default') }, 'Вернуть стандартную'))),
-      h('p', { class: 'hint', style: { margin: 0 } }, 'Копии хранятся на компьютере. «Вернуть» добавляет возврат в «На читалку» - там он и выполняется; текущая иконка перед этим тоже уйдёт в копию.'),
+      h('p', { class: 'hint', style: { margin: 0 } }, 'Копии хранятся на компьютере. «Вернуть» добавляет возврат в «Отправку» - там он и выполняется; текущая иконка перед этим тоже уйдёт в копию.'),
       h('h3', { style: { margin: '6px 0 0' } }, 'Резервные копии на компьютере'),
       h('div', {}, h('button', { class: 'btn quiet', onclick: () => call('backups_list', { device: d.id }).then(r => openPath(`${r.dir}\\Иконка сна`)).catch(() => toast('Копий пока нет')) }, 'Открыть папку с копиями')),
       // копии плитками с предпросмотром иконки
@@ -42,25 +42,27 @@ const backups = api => (body, D) => {
 
 // проверка пути: где на подключённой читалке лежит иконка и с теми ли буквами названы папки (читалка ищет ровно Line)
 let PATH = { key: null, v: null };
+const theme = p => String(p || '').split(/[\\/]/).filter(Boolean).pop() || 'стандартная';
 function pathState(api, d) {
   const key = `${d.id}|${d.connected || ''}|${(d.sleep || {}).installed_at || ''}`;
   if (PATH.key !== key) { PATH = { key, v: null }; call('sleep_path', { device: d.id }).then(v => { if (PATH.key === key) { PATH.v = v; api.refreshBar(); } }).catch(() => {}); }
   const v = PATH.v;
   if (!v || !v.connected) return null;
   const bad = v.fix && v.fix.length;
-  return h('span', { class: 'sleep-path' + (bad ? ' bad' : ''), title: bad ? `${v.fix.join(', ')} при записи иконки - так её найдёт читалка` : (v.files.length ? `На читалке: ${v.files.join(', ')}` : 'Своих файлов иконки там пока нет') },
-    bad ? `Путь на читалке: ${v.real} - при записи ${v.fix.join(', ')}` : `Путь на читалке: ${v.real}${v.exists ? '' : ' (папка появится при записи)'}`);
+  return h('span', { class: 'sleep-path' + (bad ? ' bad' : ''), title: bad ? `Папка на читалке: ${v.real}. ${v.fix.join(', ')} при записи иконки - так её найдёт читалка` : (v.files.length ? `Папка на читалке: ${v.real}. Сейчас там: ${v.files.join(', ')}` : 'Своих файлов иконки там пока нет') },
+    // путь целиком - в подсказке; на виду - только тема оформления читалки, под которую ляжет иконка
+    bad ? `Тема читалки «${theme(v.real)}» - при записи поправлю: ${v.fix.join(', ')}` : `Тема читалки: «${theme(v.real)}»`);
 }
 
 export default editorModule({
   id: 'sleep', title: 'Иконка сна', hint: 'картинка на экране сна', icon: 'moon', kind: 'sleep', what: 'иконки',
   desc: 'Картинка, которую читалка показывает, когда спит. Прежняя сохранится на компьютере.',
   src: 'tools/sleep.html',
-  applyTitle: 'Сохранить иконку и добавить установку в «На читалку»',
+  applyTitle: 'Сохранить иконку и добавить установку в «Отправку»',
   extra: api => {
     const d = api.cur(), s = d.sleep || {};
     const q = Q.list(api.C).find(x => x.kind === 'sleep' || x.kind === 'sleep-restore');
-    return [pathState(api, d), h('span', { class: 'sleep-state' }, q ? ['Ждёт в «На читалку»: ', h('b', {}, q.label)] : s.installed ? ['Стоит: ', h('b', {}, s.installed)] : 'Стоит стандартная')];
+    return [pathState(api, d), h('span', { class: 'sleep-state' }, q ? ['Ждёт в «Отправке»: ', h('b', {}, q.label)] : s.installed ? ['Стоит: ', h('b', {}, s.installed)] : 'Стоит стандартная')];
   },
   tabs: api => [{ id: 'backups', label: 'Резервные копии', render: backups(api) }],
   single: true,

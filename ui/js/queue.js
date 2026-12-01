@@ -18,7 +18,7 @@ const save = async (ctx, id, items) => { const q = all(ctx); q[id] = items; awai
 export async function needReader() {
   await dialog(close => h('div', { class: 'dlg' }, h('div', { class: 'mz-head' }, maidy('usb', 'mz-bob'), h('div', {},
     h('h2', {}, 'Сначала подключите читалку'),
-    h('p', { style: { margin: 0 } }, 'Соедините PocketBook с компьютером кабелем USB и выберите на ней «Связь с ПК» - я её узнаю, и «На читалку» заработает. Всё подготовленное останется на месте.'))),
+    h('p', { style: { margin: 0 } }, 'Соедините PocketBook с компьютером кабелем USB и выберите на ней «Связь с ПК» - я её узнаю, и «Отправка» заработает. Всё подготовленное останется на месте.'))),
     h('div', { class: 'dlg-foot' }, h('button', { class: 'btn primary', onclick: () => close() }, 'Понятно'))));
   return false;
 }
@@ -39,27 +39,28 @@ export async function add(ctx, items, { quiet = false } = {}) {
   const fresh = items.filter(x => (x.src || ACTIONS.has(x.kind)) && !have.has(key(x))).map(x => ({ ...x, id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, added: Date.now() / 1000 | 0 }));
   const changed = fresh.length || kept.length !== cur.length || kept.some((x, i) => x !== cur[i]);
   if (changed) await save(ctx, d.id, [...kept, ...fresh]);
-  if (!quiet) toast(fresh.length ? `Добавлено в «На читалку»: ${fresh.length}` : 'Это уже есть в «На читалку»');
+  if (!quiet) toast(fresh.length ? `Добавлено в «Отправку»: ${fresh.length}` : 'Это уже есть в «Отправке»');
   return fresh.length;
 }
 export const remove = (ctx, ids) => save(ctx, ctx.cur().id, list(ctx).filter(x => !ids.includes(x.id)));
 export const updateMany = (ctx, ids, patch) => save(ctx, ctx.cur().id, list(ctx).map(x => ids.includes(x.id) ? { ...x, ...patch } : x));
 export const clear = ctx => save(ctx, ctx.cur().id, []);
 
-/** добавить и сразу открыть «На читалку» */
+/** добавить и сразу открыть «Отправку» */
 export async function addAndGo(ctx, items) { if (!ctx.cur()) return needReader(); await add(ctx, items, { quiet: true }); ctx.show('uploads'); }
 
 /**
- * Главная кнопка раздела - одна и та же везде, справа в нижней панели: «На читалку».
+ * Главная кнопка раздела - одна и та же везде, справа в нижней панели: «На читалку» (добавить в «Отправку» и перейти).
  * prepare() добавляет готовое этого раздела в список (вернуть false - остаться в разделе); без prepare - просто переход.
  * Число на кнопке - сколько пунктов уже ждёт.
  */
 export function applyButton(ctx, prepare, { title } = {}) {
   const n = h('i', { class: 'n' });
   const draw = () => { const k = ctx.cur() ? list(ctx).length : 0; n.textContent = k || ''; n.hidden = !k; };
-  const btn = h('button', { class: 'btn apply', title: title || 'Добавить готовое и открыть «На читалку» - запись на читалку только оттуда',
+  const btn = h('button', { class: 'btn apply', title: title || (prepare ? 'Добавить готовое в «Отправку» и открыть её - запись на читалку только оттуда' : 'Открыть «Отправку» - всё, что ждёт записи'),
     onclick: async () => { if (!ctx.cur()) return needReader(); btn.disabled = true; try { if (prepare && (await prepare()) === false) return; ctx.show('uploads'); } catch (e) { toast(String(e.message || e)); } finally { btn.disabled = false; } } },
-    h('span', { html: icon('apply') }), 'На читалку', n);
+    // без prepare кнопка только переходит в «Отправку» - так и подписана, чтобы не путать с «На читалку» (добавить и перейти)
+    h('span', { html: icon('apply') }), prepare ? 'На читалку' : 'Открыть «Отправку»', n);
   draw(); const off = onChange(draw); btn._off = off;
   return btn;
 }

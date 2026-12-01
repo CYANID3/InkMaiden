@@ -75,8 +75,8 @@ export function flowBar(ctx, o) {
         d.connected ? `Что из готового уже лежит на читалке (${dp.where})` : 'Подключите читалку - покажу, что из готового уже на ней', !d.connected)),
     lock(h('div', { class: 'flow-tools' }, o.scope || null,
       // «Как это работает»: путь файла анимацией (тот же, что в «Как пользоваться»)
-      o.onHelp ? h('button', { class: 'btn icon-only flow-help', title: 'Как это работает: откуда берётся файл и куда попадает', 'aria-label': 'Как это работает', onclick: o.onHelp }, h('span', { html: icon('help') })) : null,
-      o.onMap ? h('button', { class: 'btn icon-only', title: 'Что и куда: где лежат файлы и что во что превращается', 'aria-label': 'Что и куда', onclick: o.onMap }, h('span', { html: icon('map') })) : null,
+      // «Как это работает»: путь файла анимацией; оттуда же - «Что во что превращается» (прежняя кнопка-карта)
+      o.onHelp ? h('button', { class: 'btn icon-only flow-help', title: 'Как это работает: откуда берётся файл, куда попадает и что с ним делает программа', 'aria-label': 'Как это работает', onclick: () => o.onHelp(o.onMap) }, h('span', { html: icon('help') })) : null,
       o.settings ? settingsButton(o.settings) : null, folderMenu), !!o.locked));
 }
 
@@ -98,6 +98,9 @@ export function settingsButton({ key, summary, groups }) {
   return h('div', { class: 'opts-wrap' }, btn, pop);
 }
 
+/** «На читалку» второстепенной (контурной), пока главное - «Сохранить в папку»; el - кнопка или её обёртка lock() */
+export const soft = (el, on) => { const b = el.matches && el.matches('.btn') ? el : el.querySelector('.btn.apply'); if (b) b.classList.toggle('soft', !!on); return el; };
+
 /** строка «Готовое - в папке …» с кнопкой открыть */
 export function outLine(path) {
   return h('div', { class: 'where' },
@@ -114,7 +117,7 @@ export const drop = (title, text, onChoose, src, onOpen, pose = 'hug') => h('sec
       h('button', { class: 'btn' + (src && onOpen ? '' : ' primary'), onclick: onChoose }, 'Выбрать папку'))));
 
 /**
- * «На читалку» для «Книг» и «Комиксов»: готовое из папки на компьютере → в список «На читалку» и туда же переход.
+ * «На читалку» для «Книг» и «Комиксов»: готовое из папки на компьютере → в список «Отправки» и туда же переход.
  * Пока в папке готового пусто - окно: сначала сохранить (кнопкой раздела), иначе переносить нечего.
  * opts: { label, onSave - «Сохранить в папку» этого раздела, saveLabel }
  */
@@ -127,13 +130,13 @@ export function toQueue(ctx, kind, opts = {}) {
     if (!has.some(Boolean)) {
       const go = await dialog(close => h('div', { class: 'dlg' }, h('h2', {}, 'Сначала сохраните в папку'),
         h('p', { style: { margin: 0 } }, `На читалку переносится уже готовое - из папки ${dir.split(/[\\/]/).slice(-2).join('\\')}. Сейчас она пустая: нажмите «${opts.saveLabel || 'Сохранить в папку'}», а потом «На читалку».`),
-        h('div', { class: 'dlg-foot' }, h('button', { class: 'btn', onclick: () => close('open') }, 'Всё равно открыть «На читалку»'),
+        h('div', { class: 'dlg-foot' }, h('button', { class: 'btn', onclick: () => close('open') }, 'Всё равно открыть «Отправку»'),
           opts.onSave ? h('button', { class: 'btn primary', onclick: () => close('save') }, opts.saveLabel || 'Сохранить в папку') : h('button', { class: 'btn primary', onclick: () => close(false) }, 'Понятно'))));
       if (go === 'save' && opts.onSave) opts.onSave();
       return go === 'open';
     }
     // читалка подключена и готовое сверено - отправляем только то, чего на ней нет; иначе - папку целиком
-    // (при проверке в «На читалку» одинаковые файлы всё равно пропустятся)
+    // (при проверке в «Отправке» одинаковые файлы всё равно пропустятся)
     // свои пункты раздела (книги лежат на самой читалке - каждая встаёт на место исходной)
     const own = opts.items ? opts.items() : null;
     if (own) { if (!own.length) { toast('Готового пока нет'); return; } await Q.add(ctx, own, { quiet: true }); return; }
@@ -142,7 +145,7 @@ export function toQueue(ctx, kind, opts = {}) {
     await Q.add(ctx, miss ? miss.map(f => { const r = String(f.rel).replace(/\\/g, '/'), dr = r.split('/').slice(0, -1).join('/'), k = f.kind || kind;
       return { src: f.path, dst: [d.readerDirs[k], dr].filter(Boolean).join('/'), kind: k, label: r.split('/').pop() }; })
       : kinds.filter((k, i) => has[i]).map(k => ({ src: d.dirs[k], dst: d.readerDirs[k], kind: k, label: opts.label || `Готовое: ${d.dirs[k].split(/[\\/]/).filter(Boolean).pop()}` })), { quiet: true });
-  }, { title: `Добавить готовое из ${kinds.map(k => d.dirs[k]).join(' и ')} и открыть «На читалку»` });
+  }, { title: `Добавить готовое из ${kinds.map(k => d.dirs[k]).join(' и ')} и открыть «Отправку»` });
 }
 
 /* ---------------------------------------------------------------- «Исходные» и «Готовое»
@@ -175,7 +178,7 @@ export function stateChip(s) {
   if (r) {
     const when = r.mtime ? ` ${shortDate(r.mtime)}` : '';
     if (r.onReader === 'same') return chip('ok', 'на читалке', `Сохранено${when} и уже лежит на читалке`);
-    if (s.queued) return chip('wait', 'ждёт отправки', 'Добавлено в «На читалку» - запишется там');
+    if (s.queued) return chip('wait', 'ждёт отправки', 'Добавлено в «Отправку» - запишется там');
     if (r.onReader === 'diff') return chip('warn', 'на читалке другое', 'На читалке файл с тем же именем, но другого размера');
     return chip('done', 'сохранено', `Сохранено${when} в «Готовое»${s.connected ? ', на читалку ещё не отправлено' : ''}`);
   }
@@ -214,7 +217,7 @@ export function readyView(S, opts) {
   if (!all.length) return h('div', { class: 'ready-empty' }, h('span', { html: icon('folder') }),
     h('b', {}, 'Готового пока нет'),
     h('p', {}, `Нажмите «Сохранить в папку» - обработанные файлы появятся здесь (папка ${short}). Отсюда они уходят на читалку.`));
-  // где каждый файл: на читалке / ждёт в «На читалку» / ещё нет
+  // где каждый файл: на читалке / ждёт в «Отправке» / ещё нет
   const dirs = (opts.dirs || [dir]).map(x => nrm(x).toLowerCase());
   const q = Q.list(ctx), dirQueued = q.some(x => dirs.includes(nrm(x.src).toLowerCase()));
   const queued = new Set(q.map(x => nrm(x.src).toLowerCase()));
@@ -426,7 +429,7 @@ export function listLimit(S, slot, key) {
 /** метка серии в «Готовом»: сколько на читалке */
 function groupChip(n, on, wait, conn) {
   return conn ? (on === n ? h('span', { class: 'chip st ok', title: 'Все файлы уже на читалке' }, 'на читалке')
-      : wait ? h('span', { class: 'chip st wait' }, `${wait} в «На читалку»`) : h('span', { class: 'chip st done', title: `На читалке ${on} из ${n}` }, on ? `на читалке ${on} из ${n}` : 'не на читалке'))
+      : wait ? h('span', { class: 'chip st wait' }, `${wait} в «Отправке»`) : h('span', { class: 'chip st done', title: `На читалке ${on} из ${n}` }, on ? `на читалке ${on} из ${n}` : 'не на читалке'))
     : h('span', { class: 'chip st done' }, 'готово');
 }
 /** строка списка: кружок (в режиме выбора), обложка, название, подпись, метки, «⋯». Щелчок - выбрать/посмотреть, двойной - открыть */

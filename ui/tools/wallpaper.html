@@ -205,7 +205,8 @@ body{font-family:"Onest","Segoe UI",system-ui,sans-serif}
 :root[data-theme="dark"] .btn.primary{color:#1B1C12}
 .btn.on{border-color:var(--accent);color:var(--accent);background:var(--panel2)}
 .seg,.mini{background:var(--bg)}
-.seg button.on,.mini button.on{background:var(--fg);color:var(--bg)}
+.seg button.on,.mini button.on{background:var(--panel2);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.14)}
+:root[data-theme="dark"] .seg button.on,:root[data-theme="dark"] .mini button.on{background:#55564B;box-shadow:0 1px 2px rgba(0,0,0,.3)}
 .seg button.on small{color:var(--muted)}
 .stage{background:radial-gradient(circle at 50% 45%,#2b2b29,#151514)}
 .drop{background:var(--bg)}
@@ -259,6 +260,19 @@ details.grp h4.sub{margin:12px 16px 8px;font-size:.8rem;color:var(--muted);font-
 .splitlbl{color:#fff}
 .tilt.on{cursor:grab}
 .tilt.grab{cursor:grabbing;transition:none}
+</style>
+<style>
+/* InkMaiden 1.19.27: плавность - мягкие переходы кнопок, отклик на нажатие, появление вкладок; при «уменьшить движение» - без анимаций */
+button,.btn,.mini button,.seg button,.tabs button{transition:background-color .16s ease,color .16s ease,border-color .16s ease,box-shadow .16s ease,transform .12s ease}
+button:active:not(:disabled),.btn:active{transform:scale(.97)}
+.im-in,.pane.on{animation:im-in .24s cubic-bezier(.2,.8,.2,1)}
+@keyframes im-in{from{opacity:0;transform:translateY(6px)}}
+.drop{animation:im-fade .3s ease}
+@keyframes im-fade{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}}
+/* 1.19.28: без картинки настройки и строка вида неактивны, вверху панели - что сделать сначала */
+.no-img #panel > *, .no-img #rail button, .no-img .viewbar > :not(label):not(.info):not(.spacer){opacity:.42;pointer-events:none}
+.no-img #panel::before{content:"Сначала выберите картинку - настройки станут доступны.";display:block;margin:14px 16px 4px;padding:10px 12px;border-radius:10px;background:var(--bg);color:var(--fg);font-size:13px;line-height:1.4}
 </style>
 </head>
 <body>
@@ -820,6 +834,7 @@ function setView(v){
   hideLens();layoutAll();draw();
 }
 function info(){
+  document.body.classList.toggle("no-img",!st.src); // без картинки настройки неактивны - сначала выбрать картинку
   var el=$("info");if(!st.src){el.innerHTML="Откройте картинку, чтобы начать";return;}
   var d=D(),z=st.z,q=z>1.5?'<span class="warn">растянута ×'+z.toFixed(1)+', может быть мыльно</span>':z>1.001?'<span class="warn">немного растянута</span>':'<span class="ok">без потери качества</span>';
   el.innerHTML="<b>"+d.W+"×"+d.H+"</b> · масштаб "+Math.round(z*100)+"% · "+q;
@@ -931,12 +946,14 @@ function renderPanel(){
   }else if(st.tool==="export"){
     h='<div class="ph">Файл</div><div class="sec"><h4>Формат</h4>'+seg("data-fmt",[["bmp","BMP (для читалки)"],["png","PNG"]],st.fmt)+
       '<label class="sl" style="grid-template-columns:96px 1fr"><span>Имя файла</span><input id="prefix" value="'+esc(st.prefix)+'" style="background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:100%"></label></div>'+
-      '<div class="sec">'+DK.map(function(k){var d=DEV[k],on=IM.connected(k);return '<div class="expcard"><div class="t"><b>'+esc(d.name)+'</b><span>'+d.W+'×'+d.H+' · '+(isG(k)?"8 бит, серый":"24 бит, цвет")+'</span></div><div class="row2"><button class="btn primary" data-dl="'+k+'"'+(st.src?"":" disabled")+'>Сохранить</button><button class="btn" data-up="'+k+'"'+(st.src?"":" disabled")+' title="Добавить в «На читалку» (папка на читалке: '+esc(IM.folder("readerWallpapers"))+')">На читалку</button></div></div>';}).join("")+
+      '<div class="sec">'+DK.map(function(k){var d=DEV[k],on=IM.connected(k);return '<div class="expcard"><div class="t"><b>'+esc(d.name)+'</b><span>'+d.W+'×'+d.H+' · '+(isG(k)?"чёрно-белый экран":"цветной экран")+'</span></div><div class="row2"><button class="btn primary" data-dl="'+k+'"'+(st.src?"":" disabled")+'>Сохранить</button><button class="btn" data-up="'+k+'"'+(st.src?"":" disabled")+' title="Добавить в «Отправку» (папка на читалке: '+esc(IM.folder("readerWallpapers"))+')">На читалку</button></div></div>';}).join("")+
       '<p class="note">Работа сохраняется в «Мои работы» - папка '+esc(IM.folder("wallpapers"))+'. Папки меняются в «Настройках».</p>'+
       '<p class="note">Для второй читалки используется тот же кадр, фильтры и надписи, подогнанные под его размер.</p></div>'+
-      '<div class="sec"><h4>Как поставить на читалку</h4><ol class="steps"><li>Нажмите «На читалку» внизу - обои сохранятся и добавятся в раздел «На читалку»; запись на читалку - только оттуда.</li><li>Файл ляжет в <code>'+esc(IM.folder("readerWallpapers"))+'</code> на читалке (папка меняется в «Настройках»).</li><li>Выберите его на читалке как заставку. На читалке: <b>Настройки → Персонализация</b> → «Логотип выключения» или «Логотип загрузки».</li></ol><p class="note">Названия пунктов могут немного отличаться в разных прошивках. Если файла нет в списке, попробуйте положить его в подпапку <code>offlogo</code>.</p></div>';
+      '<div class="sec"><h4>Как поставить на читалку</h4><ol class="steps"><li>Нажмите «На читалку» внизу - обои сохранятся и добавятся в раздел «Отправка»; запись на читалку - только оттуда.</li><li>Файл ляжет в <code>'+esc(IM.folder("readerWallpapers"))+'</code> на читалке (папка меняется в «Настройках»).</li><li>Выберите его на читалке как заставку. На читалке: <b>Настройки → Персонализация</b> → «Логотип выключения» или «Логотип загрузки».</li></ol><p class="note">Названия пунктов могут немного отличаться в разных прошивках. Если файла нет в списке, попробуйте положить его в подпапку <code>offlogo</code>.</p></div>';
   }
   p.innerHTML=h;
+  // новая вкладка панели - мягко появляется (при движении ползунков панель перерисовывается без анимации)
+  if(p.dataset.t!==st.tool){p.dataset.t=st.tool;p.classList.remove("im-in");void p.offsetWidth;p.classList.add("im-in");}
   if(st.tool==="look")groupLook(p);
   if(st.tool==="filters"||st.tool==="look")thumbs();
 }
