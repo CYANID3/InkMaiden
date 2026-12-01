@@ -274,6 +274,19 @@ button:active:not(:disabled),.btn:active{transform:scale(.97)}
 .no-img #panel > *, .no-img #rail button, .no-img .viewbar > :not(label):not(.info):not(.spacer){opacity:.42;pointer-events:none}
 .no-img #panel::before{content:"Сначала выберите картинку - настройки станут доступны.";display:block;margin:14px 16px 4px;padding:10px 12px;border-radius:10px;background:var(--bg);color:var(--fg);font-size:13px;line-height:1.4}
 </style>
+<script>
+/* InkMaiden 1.19.28: раздел снова показали (окно было скрыто, размер 0) - не проигрывать анимации появления заново и не
+   перерисовывать картинку, если размер тот же: иначе при переходе в раздел всё мерцало */
+(function(){var lw=innerWidth,lh=innerHeight,h=document.documentElement;
+  window.__imSame=false;
+  addEventListener("resize",function(){var w=innerWidth,hh=innerHeight;
+    if(!lw||!lh){h.classList.add("im-quiet");setTimeout(function(){h.classList.remove("im-quiet");},450);window.__imSame=(w===window.__imW&&hh===window.__imH);}
+    else window.__imSame=false;
+    if(w&&hh){window.__imW=w;window.__imH=hh;} lw=w;lh=hh;},true);
+  window.__imW=innerWidth;window.__imH=innerHeight;})();
+</script>
+<style>html.im-quiet *,html.im-quiet *::before,html.im-quiet *::after{animation:none!important;transition:none!important}</style>
+
 </head>
 <body>
 <div class="app">
@@ -1133,7 +1146,7 @@ document.addEventListener("keydown",function(e){
   if(t&&st.tool==="text"&&/Arrow/.test(e.key)){var s=e.shiftKey?.02:.004;if(e.key==="ArrowLeft")t.x-=s;if(e.key==="ArrowRight")t.x+=s;if(e.key==="ArrowUp")t.y-=s;if(e.key==="ArrowDown")t.y+=s;e.preventDefault();invalidate();commit();}
   if(t&&st.tool==="text"&&(e.key==="Delete"||e.key==="Backspace")){st.texts.splice(st.sel,1);st.sel=st.texts.length-1;renderPanel();invalidate();}});
 
-var rt;window.addEventListener("resize",function(){clearTimeout(rt);rt=setTimeout(function(){invalidate(true);},120);});
+var rt;window.addEventListener("resize",function(){if(window.__imSame||!innerWidth)return;clearTimeout(rt);rt=setTimeout(function(){invalidate(true);},120);});
 window.__pbw={loadFile:loadFile,setSource:setSource,snap:snap,restore:restore,orig:function(){return st.orig;},fmt:function(){return st.fmt;},exportTo:function(up){doExport(DK[0],up);},st:st,pipe:pipe,hasWorker:function(){return !!worker;},ver:function(){return ver;},full:function(){return full;},compose:compose,makeBMP:makeBMP,demo:demo,setView:setView,setTool:setTool};
 /* ---- настройка экрана в превью ---- */
 function simKey(){return isG(st.dev)?"v":"i";}

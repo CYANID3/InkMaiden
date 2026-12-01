@@ -51,7 +51,7 @@ export function editorModule(opt) {
     api.applyBtn = Q.applyButton(api.C, () => opt.apply(api), { title: opt.applyTitle });
     fill(api.bar,
       outLine(api.cur().dirs[opt.kind]),
-      opt.help ? h('button', { class: 'btn icon-only flow-help', title: 'Как это работает', 'aria-label': 'Как это работает', onclick: () => GUIDE.about(api.C, opt.help) }, h('span', { html: icon('help') })) : null,
+      opt.help ? h('button', { class: 'btn icon-only flow-help', title: 'Как это работает', 'aria-label': 'Как это работает', onclick: () => GUIDE.about(api.C, typeof opt.help === 'function' ? opt.help() : opt.help) }, h('span', { html: icon('help') })) : null,
       api.name,
       h('button', { class: 'btn', title: `Сохранённые ${opt.what}${opt.tabs ? ', ' + opt.tabs(api).map(t => t.label.toLowerCase()).join(', ') : ''}`, onclick: () => works() }, h('span', { html: icon('folder') }), 'Мои работы'),
       h('button', { class: 'btn primary', onclick: () => opt.save(api) }, 'Сохранить'),

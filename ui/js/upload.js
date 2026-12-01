@@ -51,7 +51,12 @@ export function flowBar(ctx, o) {
     ].flat().filter(Boolean);
   }, { icon: 'folder', cls: 'icon-only', title: 'Папка со скачанным: обновить, открыть в проводнике, выбрать другую, добавить ещё' });
   const step = (id, ic, title, path, badge, tip, disabled) => h('button', { type: 'button', class: 'fstep' + (o.view === id ? ' on' : ''), 'aria-pressed': String(o.view === id),
-      disabled: !!disabled, title: tip, onclick: () => { if (o.view !== id) o.onView(id); } },
+      disabled: !!disabled, title: tip, onclick: e => { if (o.view === id) return;
+        // сначала сразу показать выбранный шаг, потом (после отрисовки) строить список - большой список не задерживает отклик
+        const me = e.currentTarget; me.parentNode.querySelectorAll('.fstep').forEach(x => { x.classList.toggle('on', x === me); x.setAttribute('aria-pressed', String(x === me)); });
+        const list = document.querySelector('.page-host:not([hidden]) .blist'); if (list) list.classList.add('switching');
+        requestAnimationFrame(() => setTimeout(() => { o.onView(id);
+          const nl = document.querySelector('.page-host:not([hidden]) .blist'); if (nl) { nl.classList.add('list-in'); setTimeout(() => nl.classList.remove('list-in'), 220); } }, 0)); } },
     h('span', { class: 'fic', html: icon(ic) }),
     h('span', { class: 'ftx' }, h('b', {}, title), h('small', {}, path)),
     badge ? h('span', { class: 'fn' + (badge[1] ? ' w' : '') }, badge[0]) : null);

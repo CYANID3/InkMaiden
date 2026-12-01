@@ -7,6 +7,7 @@ import { h, fill, icon, size, inch, date, dateTime, dialog, toast, plural, progr
 import { eject } from './uploads.js';
 import * as Q from '../queue.js';
 import * as GUIDE from '../guide.js';
+import { devAnim } from '../pathanim.js';
 
 let C, root, off, offQ, D = null, loadingNow = false, forId = null, stage = null, offP = null;
 const unk = (t = 'не видно по USB') => h('b', { class: 'unk' }, t);
@@ -124,7 +125,7 @@ function hero(d) {
         loadingNow ? h('span', { class: 'chip mute' }, 'читаю диск…') : null),
       // извлечь - рядом с именем: это действие с самой читалкой, его ищут здесь
       h('div', { class: 'hero-name' }, h('h2', {}, d.name),
-        h('button', { class: 'btn icon-only flow-help', title: 'Что показывает эта страница', 'aria-label': 'Что показывает эта страница', onclick: () => GUIDE.about(C, { title: 'Страница читалки', lines: [
+        h('button', { class: 'btn icon-only flow-help', title: 'Что показывает эта страница', 'aria-label': 'Что показывает эта страница', onclick: () => GUIDE.about(C, { title: 'Страница читалки', art: devAnim(d.name), lines: [
           'Память: что сколько места занимает - книги, манга, картинки и система.', 'Экран и корпус - по справочнику модели; процессор и прошивка - под «Подробнее».',
           '«На читалке сейчас» - библиотека, последние открытые книги и настройки самой читалки.', '«Безопасно извлечь» - перед тем как вынуть кабель.'] }) }, h('span', { html: icon('help') })),
         d.connected ? h('button', { class: 'btn', title: 'Сбросить записи на диск и отключить читалку - потом можно вынуть кабель', disabled: loadingNow, onclick: () => eject(C) }, h('span', { html: icon('usb') }), 'Безопасно извлечь') : null),

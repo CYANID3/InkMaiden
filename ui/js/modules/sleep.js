@@ -5,6 +5,7 @@
 import { call, openPath } from '../api.js';
 import { h, fill, toast, dateTime, plural, loading } from '../ui.js';
 import * as Q from '../queue.js';
+import { pathAnim } from '../pathanim.js';
 import { editorModule, thumbOf, canvasB64, toB64, dataUrl } from './editor.js';
 
 const sleepItem = (d, name) => ({ src: `${d.dirs.sleep}\\${name}`, dst: 'system/resources', kind: 'sleep', work: name, label: `Иконка сна «${name}»` });
@@ -59,9 +60,9 @@ export default editorModule({
   desc: 'Картинка, которую читалка показывает, когда спит. Прежняя сохранится на компьютере.',
   src: 'tools/sleep.html',
   applyTitle: 'Сохранить иконку и добавить установку в «Отправку»',
-  help: { title: 'Иконка сна: как это работает', chapter: 'sleep', lines: ['Выберите картинку - лучше всего чёрный рисунок на белом фоне. Однотонный фон уберётся сам.',
+  help: () => ({ title: 'Иконка сна: как это работает', chapter: 'sleep', art: pathAnim('sleep'), lines: ['Выберите картинку - лучше всего чёрный рисунок на белом фоне. Однотонный фон уберётся сам.',
     '«Подправить» - докрасить или стереть кистью, «Место» - где иконка будет на экране.', '«На читалку» сохраняет иконку и добавляет установку в «Отправку». Прежняя иконка сохранится на компьютере.',
-    'После записи перезагрузите читалку - тогда она покажет новую иконку.'] },
+    'После записи перезагрузите читалку - тогда она покажет новую иконку.'] }),
   extra: api => {
     const d = api.cur(), s = d.sleep || {};
     const q = Q.list(api.C).find(x => x.kind === 'sleep' || x.kind === 'sleep-restore');

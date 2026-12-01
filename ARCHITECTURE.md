@@ -898,4 +898,20 @@ main.js держит по контейнеру `.page-host` на раздел и
 - main.js navPill(): .nav-pill в #nav (MutationObserver на aria-current + ResizeObserver); «Отправка» (.nav-apply)
   и пункты справа - без плашки. Значок числа - класс .bump при росте (и у .btn.apply .n).
 - welcome.js: body.welcoming - верхняя панель pointer-events: none.
-- Снимки руководства переснят (s_guide_shots2.py): метки #C25B1B, не выходят за край кадра; .gd-steps - тот же цвет.
+- Снимки руководства переснят (s_guide_shots2.py): метки не выходят за край кадра; .gd-steps - тот же цвет (в 1.19.29 - графит #2A2B21 с цифрой #E3E49A).
+
+## 1.19.29 - подсказки во всех разделах, плавность переходов
+- pathanim.js: pathAnim('wall' | 'sleep') - та же сетка (картинка → редактор → «Мои работы» → читалка), обработка -
+  .pa-cv поверх исходной (серый вариант / белый фон с чёткой линией); devAnim(name) - компьютер ─ кабель ─ читалка
+  и карточка «Память»; deskAnim - курсор .pd-cursor, кнопка «Установить» (.pd-inst) в той же ячейке, что новая строка,
+  «Перезагрузка…» на экране. .pa-steps - две строки, отступ 150 px под кнопку «Пауза».
+- «?»: Обои/Иконка сна - opt.help() с art: pathAnim(kind); Читалка - devAnim. guide.js: главы «desk» и «reader»,
+  анимации в главах «wall» и «sleep».
+- upload.js flowBar: шаг подсвечивается сразу, список строится после отрисовки (rAF + setTimeout), .blist.switching /
+  .list-in - мягкая смена. tools/*.html: при показе окна после display:none (размер 0) - html.im-quiet (без анимаций
+  появления) и без перерисовки при том же размере (window.__imSame) - не мерцает.
+- .drop.with-maidy: колонка текста 520 px, страница появляется только прозрачностью.
+- .top .top-right .nav-item - круг 38 px, padding 0. update.greet() - body.welcoming, как приветствие.
+- ui.busy(el, text): вместо ::after-плашки - .busy-ov по центру блока: Мэйди (hug, mz-busy) + текст + полоса (если в тексте
+  «N из M») или три точки. Фаза анимации - от performance.now() (блок перестраивается на каждом шаге). .is-busy.quiet - без неё.
+- Разделители .ready-row - ::before с отступом 12 px (border-top со скруглением давал дуги), прячутся у :hover/.picked/.sel.

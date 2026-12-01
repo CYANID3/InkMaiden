@@ -5,6 +5,7 @@ import { call, pickFolder } from '../api.js';
 import { h, fill, toast, icon, plural, size, loading } from '../ui.js';
 import { editorModule, tileView, thumbOf, canvasB64, toB64, dataUrl } from './editor.js';
 import * as Q from '../queue.js';
+import { pathAnim } from '../pathanim.js';
 
 const B = () => window.inkmaidenBridge;
 
@@ -44,9 +45,9 @@ export default editorModule({
   desc: 'Картинка на экран читалки: обрежьте, поправьте и добавьте текст.',
   src: 'tools/wallpaper.html',
   applyTitle: 'Сохранить открытые обои и добавить в «Отправку»',
-  help: { title: 'Обои: как это работает', chapter: 'wall', lines: ['Откройте картинку - рамка показывает ровно то, что поместится на экран читалки.',
+  help: () => ({ title: 'Обои: как это работает', chapter: 'wall', art: pathAnim('wall'), lines: ['Откройте картинку - рамка показывает ровно то, что поместится на экран читалки.',
     'Подвиньте и увеличьте её мышью; справа - вид, надписи и формат файла.', '«Сохранить» кладёт обои в «Мои работы» на компьютере, «На читалку» - ещё и в «Отправку».',
-    'В «Отправке» нажмите «Проверить и записать». На читалке обои выбираются в её настройках.'] },
+    'В «Отправке» нажмите «Проверить и записать». На читалке обои выбираются в её настройках.'] }),
   // редактор отдаёт картинку через мост (onWallSave) - ждём, пока сохранится
   save: api => exportNow(api, false),
   apply: async api => { if (!ready(api)) return true; return exportNow(api, true); },

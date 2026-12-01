@@ -20,6 +20,18 @@ const STEPS = {
     'Готовый том ложится в «Готовое» и хранится там',
     'Копия готового тома уходит на читалку',
     'Итог: оригинал, готовый том и том на читалке - каждый на своём месте'],
+  wall: [
+    'Откройте картинку - любую, программа её не меняет',
+    'Рамка - ровно экран читалки; цвета подгоняются под e-ink',
+    'Готовые обои ложатся в «Мои работы» на компьютере',
+    '«На читалку» → «Отправка» - и обои на читалке',
+    'Итог: картинка точно по экрану, выбрать её можно в настройках читалки'],
+  sleep: [
+    'Выберите рисунок - лучше чёрный контур на белом',
+    'Фон убирается, линии становятся чёткими',
+    'Готовая иконка - в «Мои работы», прежняя сохранится на компьютере',
+    '«На читалку» → «Отправка» → записать и перезагрузить читалку',
+    'Итог: засыпая, читалка покажет вашу иконку'],
   inplace: [
     'Книга лежит на самой читалке - программа берёт её копию',
     'Добавляет обложку',
@@ -35,9 +47,11 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
  * names: { src, ready, reader } - подписи под остановками (папки), необязательно
  */
 export function pathAnim(kind = 'books', names = {}) {
-  const k = STEPS[kind] ? kind : 'books', manga = k === 'manga', inplace = k === 'inplace';
-  const cover = () => h('i', { class: 'pa-cv' }, h('b', {}, manga ? 'Том 1' : 'Солярис'), h('small', {}, manga ? '' : 'Станислав Лем'));
-  const item = (cls, withCover, label) => h('span', { class: `pa-item ${cls}${manga ? ' manga' : ''}`, 'aria-hidden': 'true' }, label || (manga ? 'CBZ' : 'FB2'), withCover ? cover() : null);
+  const k = STEPS[kind] ? kind : 'books', manga = k === 'manga', inplace = k === 'inplace', wall = k === 'wall', sleep = k === 'sleep', art = wall || sleep;
+  // обложка готовой книги; у обоев и иконки сна - обработанная картинка поверх исходной
+  const pic = () => sleep ? h('span', { class: 'pa-art', html: icon('moon') }) : null;
+  const cover = () => art ? h('i', { class: 'pa-cv' }, pic()) : h('i', { class: 'pa-cv' }, h('b', {}, manga ? 'Том 1' : 'Солярис'), h('small', {}, manga ? '' : 'С. Лем'));
+  const item = (cls, withCover, label) => h('span', { class: `pa-item ${cls}${manga ? ' manga' : ''}`, 'aria-hidden': 'true' }, art ? pic() : label || (manga ? 'CBZ' : 'FB2'), withCover ? cover() : null);
   const station = (cls, ic, n, title, sub) => [h('span', { class: `pa-tile ${cls}`, 'aria-hidden': 'true', html: ic ? icon(ic) : '' }),
     h('span', { class: `pa-cap ${cls}` }, h('b', {}, n ? h('i', { class: 'pa-n' }, String(n)) : null, title), h('small', {}, sub))];
   const fig = h('figure', { class: `pathanim pa-${k}`, role: 'img', 'aria-label': STEPS[k].join('. ') },
@@ -45,11 +59,12 @@ export function pathAnim(kind = 'books', names = {}) {
     h('div', { class: 'pa-stage' },
       h('span', { class: 'pa-road', 'aria-hidden': 'true' }),
       inplace ? h('span', { class: 'pa-back', 'aria-hidden': 'true' }) : null,
-      ...station('st1', inplace ? 'readers' : 'inbox', 1, 'Скачанное', names.src || (inplace ? 'на самой читалке' : 'оригинал не меняется')),
-      ...station('st2 bench', 'wand', 0, 'Обработка', '«Сохранить в папку»'),
-      ...station('st3', 'folder', 2, 'Готовое', names.ready || 'копия на компьютере'),
-      ...(inplace ? station('st4 bak', 'folder', 0, 'Бэкапы', 'исходная - на компьютере') : station('st4 reader', 'readers', 3, 'На читалке', names.reader || 'папка на читалке')),
-      h('span', { class: 'pa-tag', 'aria-hidden': 'true' }, manga ? 'легче на 58 %' : inplace ? '+ обложка' : '+ обложка и имя'),
+      ...(art ? station('st1', 'image', 0, wall ? 'Картинка' : 'Рисунок', 'ваш файл не меняется')
+        : station('st1', inplace ? 'readers' : 'inbox', 1, 'Скачанное', names.src || (inplace ? 'на самой читалке' : 'оригинал не меняется'))),
+      ...station('st2 bench', 'wand', 0, art ? 'Редактор' : 'Обработка', art ? 'раздел «' + (wall ? 'Обои' : 'Иконка сна') + '»' : '«Сохранить в папку»'),
+      ...(art ? station('st3', 'folder', 0, 'Мои работы', 'на компьютере') : station('st3', 'folder', 2, 'Готовое', names.ready || 'копия на компьютере')),
+      ...(inplace ? station('st4 bak', 'folder', 0, 'Бэкапы', 'исходная - на компьютере') : station('st4 reader', 'readers', art ? 0 : 3, 'На читалке', art ? (wall ? 'папка обоев' : 'экран сна') : names.reader || 'папка на читалке')),
+      h('span', { class: 'pa-tag', 'aria-hidden': 'true' }, manga ? 'легче на 58 %' : inplace ? '+ обложка' : wall ? 'точно под экран' : sleep ? 'фон убран' : '+ обложка и имя'),
       item('orig', false), item('a', true), item('b', true)));
   return reduced() ? fig : controls(fig, T);
 }
@@ -153,13 +168,41 @@ export function deskAnim() {
     h('div', { class: 'pa-stage', 'aria-hidden': 'true' },
       h('span', { class: 'pd-road' }),
       h('span', { class: 'pd-panel' }, h('span', { class: 'pd-h' }, h('span', { html: icon('grid') }), 'Рабочий стол'),
-        row('r1', 'Б', 'Браузер'), row('r2 shop', 'М', 'Магазин'), row('r3', 'С', 'Словарь'), row('r4', 'К', 'Калькулятор'), row('r5 add', 'Б', 'Блокнот')),
+        row('r1', 'Б', 'Браузер'), row('r2 shop', 'М', 'Магазин'), row('r3', 'С', 'Словарь'), row('r4', 'К', 'Калькулятор'),
+        h('span', { class: 'pd-slot' }, h('span', { class: 'pd-inst' }, h('span', { html: icon('plus') }), 'Установить приложение'), row('r5 add', 'Б', 'Блокнот'))),
       h('span', { class: 'pd-cap pd-pcap' }, h('b', {}, 'В программе'), h('small', {}, 'черновик - читалку пока не трогаем')),
       h('span', { class: 'pd-hub' }, h('span', { html: icon('apply') }), 'Отправка'),
       h('span', { class: 'pd-parcel' }),
       h('span', { class: 'pd-reader' }, h('span', { class: 'pd-screen' }, h('small', {}, 'Приложения'),
         h('span', { class: 'pd-grid' }, apps.map(([l, t, c]) => h('span', { class: 'pd-app' + (c ? ' ' + c : '') }, h('i', {}, l), h('small', {}, t)))),
-        h('span', { class: 'pd-flash' }))),
+        h('span', { class: 'pd-flash' }), h('span', { class: 'pd-boot' }, 'Перезагрузка…'))),
+      // курсор показывает, что нажимают: переключатель, «Установить», «Отправка»
+      h('span', { class: 'pd-cursor', html: '<svg viewBox="0 0 24 24"><path d="M5 3l14 8-6.2 1.6L10 19z" fill="#fff" stroke="#1B1B1A" stroke-width="1.6" stroke-linejoin="round"/></svg>' }),
       h('span', { class: 'pd-cap pd-rcap' }, h('b', {}, 'На читалке'), h('small', {}, 'после перезагрузки'))));
   return reduced() ? fig : controls(fig, T_SEND);
+}
+
+/* «Читалка»: подключили кабелем → программа прочитала память и библиотеку → «Безопасно извлечь» → можно вынуть кабель */
+const DEV = [
+  'Подключите читалку кабелем и выберите на ней «Связь с ПК»',
+  'Программа читает память, библиотеку и настройки читалки',
+  'Здесь видно, что занимает место и что читается сейчас',
+  '«Безопасно извлечь» - и кабель можно вынуть',
+  'Итог: всё о читалке на одной странице, извлечение - без риска для файлов'];
+export function devAnim(name = 'PocketBook') {
+  const fig = h('figure', { class: 'pathanim pa-dev', role: 'img', 'aria-label': DEV.join('. ') },
+    h('div', { class: 'pa-steps', 'aria-hidden': 'true' }, DEV.map((t, i) => h('span', { class: `pa-step s${i + 1}` }, i < 4 ? h('i', {}) : h('i', { class: 'ok', html: icon('check') }), t))),
+    h('div', { class: 'pa-stage', 'aria-hidden': 'true' },
+      h('span', { class: 'pv-cable' }, h('i')),
+      h('span', { class: 'pv-pc' }, h('i')),
+      h('span', { class: 'pa-cap pv-pccap' }, h('b', {}, 'Компьютер'), h('small', {}, 'InkMaiden')),
+      h('span', { class: 'pa-tile reader pv-rd' }),
+      h('span', { class: 'pv-chip on' }, 'подключена'), h('span', { class: 'pv-chip off' }, 'можно вынуть кабель'),
+      h('span', { class: 'pa-cap pv-rdcap' }, h('b', {}, name), h('small', {}, 'по USB')),
+      h('span', { class: 'pv-card' },
+        h('b', {}, 'Память'),
+        h('span', { class: 'pv-bar' }, ['b1', 'b2', 'b3', 'b4'].map(c => h('i', { class: c }))),
+        h('span', { class: 'pv-ln l1' }, h('i'), 'Книги · 1284'), h('span', { class: 'pv-ln l2' }, h('i'), 'Манга · 93'), h('span', { class: 'pv-ln l3' }, h('i'), 'Читается · 7'),
+        h('span', { class: 'pv-ej' }, h('span', { html: icon('usb') }), 'Безопасно извлечь'))));
+  return reduced() ? fig : controls(fig, T);
 }
