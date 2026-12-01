@@ -7,7 +7,7 @@ use base64::Engine;
 use pb_core::devices::now;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use pb_core::files::{clean_name, copy_checked, install, reader_rel as rel, write_checked};
+use pb_core::files::{clean_name, copy_checked, install, keep_copy, reader_rel as rel, write_checked};
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -439,7 +439,7 @@ pub fn sleep_restore(app: tauri::State<App>, device: String, stamp: String) -> R
 /* ================================================================ загрузки на читалку */
 
 #[derive(Deserialize)]
-pub struct QItem { src: PathBuf, dst: String }
+pub struct QItem { src: PathBuf, dst: String, #[serde(default)] name: Option<String> }
 
 /// Сколько весит то, что ждёт в «На читалку» (только на компьютере, читалку не трогает): по пункту - байты и файлы.
 /// Для сводки над списком; папки считаются целиком, системные и скрытые файлы - тоже (их скопирует запись).
@@ -464,38 +464,60 @@ pub async fn queue_check(h: AppHandle, device: String, items: Vec<QItem>) -> Res
     let app = h.state::<App>();
     let root = app.connected_root(&device).ok_or("Читалка не подключена.")?;
     for it in &items { rel(&it.dst).or_else(|e| if it.dst.trim_matches(['/', '\\']).is_empty() { Ok(PathBuf::new()) } else { Err(e) })?; }
-    let list: Vec<(PathBuf, String)> = items.into_iter().map(|i| (i.src, i.dst)).collect();
+    if items.iter().filter_map(|i| i.name.as_deref()).any(|n| !pb_books::scan::safe_name(n)) { return Err("Недопустимое имя файла.".into()) }
+    let list: Vec<(PathBuf, String, Option<String>)> = items.into_iter().map(|i| (i.src, i.dst, i.name)).collect();
     let r2 = root.clone();
-    let files = tauri::async_runtime::spawn_blocking(move || pb_core::files::plan(&list, &r2)).await.map_err(|e| e.to_string())?;
+    let files = tauri::async_runtime::spawn_blocking(move || pb_core::files::plan_named(&list, &r2)).await.map_err(|e| e.to_string())?;
     let free = crate::usb::space(&root).map(|s| s.0);
     Ok(json!({ "files": files, "free": free, "root": root }))
 }
 
 #[derive(Deserialize)]
-pub struct QFile { src: PathBuf, dst: String }
+pub struct QFile {
+    src: PathBuf, dst: String,
+    /// книга с самой читалки: прежний файл на этом месте сначала копируется в «Бэкапы\С читалки»
+    #[serde(default)] keep: bool,
+    /// исходная книга на читалке под другим именем (TXT стал FB2, имя «Автор — Название»): после записи - убрать, с копией
+    #[serde(default)] replaces: Option<String>,
+}
 #[derive(Serialize, Clone)]
 struct QProgress { done: usize, total: usize, name: String, bytes: u64, all: u64, secs: f64 }
 
+fn same_rel(a: &str, b: &str) -> bool { a.replace('\\', "/").trim_matches('/').to_lowercase() == b.replace('\\', "/").trim_matches('/').to_lowercase() }
+fn f_kept(files: &[QFile]) -> bool { files.iter().any(|f| f.keep || f.replaces.is_some()) }
 /// Скопировать файлы на читалку по одному, с проверкой размера. События «queue://progress».
 #[tauri::command]
 pub async fn queue_run(h: AppHandle, device: String, files: Vec<QFile>) -> Result<Value, String> {
     let root = h.state::<App>().connected_root(&device).ok_or("Читалка не подключена.")?;
-    for f in &files { rel(&f.dst)?; }
+    for f in &files { rel(&f.dst)?; if let Some(r) = &f.replaces { rel(r)?; } }
+    let bak = crate::backups::dir(&h.state::<App>(), &device).join(crate::backups::READER);
     let cancel = h.state::<App>().jobs.start("queue");
     tauri::async_runtime::spawn_blocking(move || {
         let all: u64 = files.iter().map(|f| std::fs::metadata(&f.src).map(|m| m.len()).unwrap_or(0)).sum();
         let t0 = std::time::Instant::now();
-        let (mut done, mut bytes, mut errors, mut ok, mut replaced) = (0, 0u64, vec![], vec![], vec![]);
+        let (mut done, mut bytes, mut errors, mut ok, mut replaced, mut removed) = (0, 0u64, vec![], vec![], vec![], vec![]);
         for f in &files {
             if cancel.is_cancelled() { break }
             let _ = h.emit("queue://progress", QProgress { done, total: files.len(), name: f.dst.clone(), bytes, all, secs: t0.elapsed().as_secs_f64() });
             let dst = root.join(rel(&f.dst).unwrap());
             let existed = dst.is_file();
+            // книга с читалки заменяется на месте: без копии прежней версии не трогать
+            if f.keep && existed { if let Err(e) = keep_copy(&root, &bak, &f.dst) { errors.push(format!("{}: {e}", f.dst)); done += 1; continue } }
             match copy_checked(&f.src, &dst) {
                 Ok(n) => {
                     bytes += n; ok.push(f.dst.clone());
                     let r = f.dst.replace('\\', "/").trim_start_matches('/').to_string();
                     if existed && pb_core::library::is_user_book(&r) { replaced.push(r) }
+                    // прежний файл под другим именем - убрать (сначала копия), иначе на читалке будет две книги
+                    if let Some(old) = f.replaces.as_ref().filter(|o| !same_rel(o, &f.dst)) {
+                        let gone = root.join(rel(old).unwrap());
+                        if gone.is_file() {
+                            match keep_copy(&root, &bak, old).and_then(|_| std::fs::remove_file(&gone).map_err(|e| e.to_string())) {
+                                Ok(()) => removed.push(old.replace('\\', "/")),
+                                Err(e) => errors.push(format!("{old}: не убрать прежний файл ({e})")),
+                            }
+                        }
+                    }
                 }
                 Err(e) => errors.push(format!("{}: {e}", f.dst)),
             }
@@ -516,6 +538,7 @@ pub async fn queue_run(h: AppHandle, device: String, files: Vec<QFile>) -> Resul
         let secs = t0.elapsed().as_secs_f64();
         let _ = h.emit("queue://progress", QProgress { done, total: files.len(), name: String::new(), bytes, all, secs });
         let real: serde_json::Map<String, Value> = ok.iter().map(|d: &String| (d.clone(), json!(pb_core::files::real_path(&root, d)))).collect();
-        Ok(json!({ "copied": ok, "real": real, "bytes": bytes, "secs": secs, "errors": errors, "cancelled": cancel.is_cancelled(), "replaced": replaced.len(), "covers": covers }))
+        Ok(json!({ "copied": ok, "real": real, "bytes": bytes, "secs": secs, "errors": errors, "cancelled": cancel.is_cancelled(), "replaced": replaced.len(), "covers": covers,
+            "removed": removed, "kept": if f_kept(&files) { Some(bak.display().to_string()) } else { None } }))
     }).await.map_err(|e| e.to_string())?
 }

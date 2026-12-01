@@ -18,6 +18,7 @@ import uploads from './modules/uploads.js';
 import * as Q from './queue.js';
 import { welcome } from './welcome.js';
 import * as UPD from './update.js';
+import * as GUIDE from './guide.js';
 const OFF_BY_DEFAULT = new Set(['openFolderAfterSave']);
 
 // «Моё устройство» открывается карточкой читалки над меню - отдельного пункта в меню нет
@@ -259,6 +260,8 @@ async function start() {
   const item = (m, cls = '') => h('button', { class: 'nav-item ' + cls, 'data-id': m.id, title: m.hint ? `${m.title}: ${m.hint}` : null, onclick: () => show(m.id) },
     h('span', { html: icon(m.icon) }), h('b', {}, m.title, m.id === 'uploads' ? h('i', { class: 'badge', id: 'up-badge', hidden: true }) : null), m.hint ? h('small', {}, m.hint) : null);
   $('#nav').append(h('div', { class: 'nav-cap' }, 'Подготовка'), ...NAV.map(m => item(m)), h('div', { class: 'nav-cap' }, 'Запись'), item(uploads, 'nav-apply'));
+  // «?» - руководство «Как пользоваться» (поверх раздела, закрывается крестиком или Esc)
+  $('#nav-foot').append(h('button', { class: 'nav-item', 'data-id': 'guide', title: 'Как пользоваться', onclick: () => GUIDE.open(ctx) }, h('span', { html: icon('help') }), h('b', {}, 'Как пользоваться')));
   FOOT.forEach(m => $('#nav-foot').append(item(m)));
   // карточка читалки ведёт на «Моё устройство»; её настройки - только в «Настройках»
   $('#cur').addEventListener('click', () => show(ctx.cur() ? 'device' : 'settings'));

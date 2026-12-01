@@ -132,6 +132,9 @@ export function toQueue(ctx, kind, opts = {}) {
     }
     // читалка подключена и готовое сверено - отправляем только то, чего на ней нет; иначе - папку целиком
     // (при проверке в «На читалку» одинаковые файлы всё равно пропустятся)
+    // свои пункты раздела (книги лежат на самой читалке - каждая встаёт на место исходной)
+    const own = opts.items ? opts.items() : null;
+    if (own) { if (!own.length) { toast('Готового пока нет'); return; } await Q.add(ctx, own, { quiet: true }); return; }
     const miss = opts.missing ? opts.missing() : null;
     if (miss && !miss.length) { toast('Всё готовое уже на читалке'); return; }
     await Q.add(ctx, miss ? miss.map(f => { const r = String(f.rel).replace(/\\/g, '/'), dr = r.split('/').slice(0, -1).join('/'), k = f.kind || kind;
@@ -213,7 +216,8 @@ export function readyView(S, opts) {
   const dirs = (opts.dirs || [dir]).map(x => nrm(x).toLowerCase());
   const q = Q.list(ctx), dirQueued = q.some(x => dirs.includes(nrm(x.src).toLowerCase()));
   const queued = new Set(q.map(x => nrm(x.src).toLowerCase()));
-  const where = f => f.onReader === 'same' ? 'on' : (dirQueued || queued.has(nrm(f.path).toLowerCase())) ? 'wait' : f.onReader == null ? 'unknown' : 'off';
+  // opts.inPlace - готовое заменит исходные на самой читалке: сверка с папкой книг на читалке тут ни при чём
+  const where = f => opts.inPlace ? (dirQueued || queued.has(nrm(f.path).toLowerCase()) ? 'wait' : 'unknown') : f.onReader === 'same' ? 'on' : (dirQueued || queued.has(nrm(f.path).toLowerCase())) ? 'wait' : f.onReader == null ? 'unknown' : 'off';
   const st = all.map(f => [f, where(f)]);
   const n = k => st.filter(([, w]) => w === k).length;
   // opts.skip(f) - готовое, которое не отправлять (например, старая копия после смены вида серии)
@@ -221,8 +225,8 @@ export function readyView(S, opts) {
   const total = all.reduce((a, f) => a + (f.size || 0), 0), missBytes = missing.reduce((a, f) => a + (f.size || 0), 0);
   const F = opts.only || S.readyFilter || 'all';
   const shown = st.filter(([, w]) => F === 'all' || (F === 'off' ? w === 'off' || w === 'unknown' : F === w));
-  const item = f => { const dirRel = nrm(f.rel).split('/').slice(0, -1).join('/'), k = f.kind || kind;
-    return { src: f.path, dst: [d.readerDirs[k], dirRel].filter(Boolean).join('/'), kind: k, label: nrm(f.rel).split('/').pop() }; };
+  const item = opts.item || (f => { const dirRel = nrm(f.rel).split('/').slice(0, -1).join('/'), k = f.kind || kind;
+    return { src: f.path, dst: [d.readerDirs[k], dirRel].filter(Boolean).join('/'), kind: k, label: nrm(f.rel).split('/').pop() }; });
   const send = list => Q.addAndGo(ctx, list.map(item));
   // выбор: щелчок по строке; действия с выбранным - в полосе над списком
   const sel = S.readySel = S.readySel || new Set();
@@ -311,7 +315,7 @@ export function readyView(S, opts) {
   return h('div', { class: 'ready', title: `Папка ${short}: сюда «Сохранить в папку» кладёт обработанное, отсюда оно уходит на читалку.` },
     // строка над списком - та же, что в «Ваших файлах»: фильтр, поиск, «Выбрать несколько»
     listTools({ key: 'ready',
-      filters: d.connected && !opts.only ? [['all', `Все ${all.length}`], n('off') || F === 'off' ? ['off', `Не на читалке ${n('off')}`] : null, n('on') || F === 'on' ? ['on', `На читалке ${n('on')}`] : null, n('wait') ? ['wait', `Ждут ${n('wait')}`] : null].filter(Boolean) : null,
+      filters: d.connected && !opts.only && !opts.inPlace ? [['all', `Все ${all.length}`], n('off') || F === 'off' ? ['off', `Не на читалке ${n('off')}`] : null, n('on') || F === 'on' ? ['on', `На читалке ${n('on')}`] : null, n('wait') ? ['wait', `Ждут ${n('wait')}`] : null].filter(Boolean) : null,
       value: F, onFilter: id => { S.readyFilter = id; opts.rerender(); },
       note: d.connected ? null : h('small', { class: 'hint', style: { margin: 0 }, title: 'Подключите читалку - покажу, что уже на ней' }, 'читалка не подключена'),
       q: S.readyQ || '', onQ: v => { S.readyQ = v; opts.rerender(); },

@@ -35,6 +35,8 @@ let config = scene === 'badcfg' ? { welcomed: true, comics: 'oops', books: [1, 2
   : scene === 'welcome' || scene === 'fresh' ? {} : scene === 'manga' ? { welcomed: true, comics: { root: D.mainItems[0].root } } : scene === 'tree' ? { welcomed: true }
   // старые проверки щёлкают по книгам простым списком; вид по папкам - ?scene=tree
   : { welcomed: true, books: { groupBy: 'list' } };
+// ?onreader - «Скачанное» книг лежит на самой читалке (F:\Загруженное), как у тестировщицы с Dropbox
+if (location.search.includes('onreader')) config.books = { groupBy: 'list', root: 'F:\\Загруженное' };
 const cancelled = {};
 const MODE = ['safe', 'balanced', 'max'];
 const famKey = id => id === 'Local' ? (/629/.test(localCode()) ? 'verse' : 'color3') : /629|verse/i.test(id) ? 'verse' : 'color3';
@@ -148,9 +150,10 @@ export async function pickFolder() { await wait(150); return window.__mockPick |
 
 export async function call(cmd, a = {}) {
   (globalThis.__mockCalls ||= []).push(cmd); // для проверок: какие команды вызывались
+  (globalThis.__mockArgs ||= []).push([cmd, a]);
   await wait(30);
   switch (cmd) {
-    case 'app_info': return { version: '1.19.24', models: MODELS, modelsSource: 'встроенный справочник', modelErrors: [], modes: D.info.modes, templates: D.info.templates,
+    case 'app_info': return { version: '1.19.25', models: MODELS, modelsSource: 'встроенный справочник', modelErrors: [], modes: D.info.modes, templates: D.info.templates,
       config: structuredClone(config), root: ROOT, beside: true, firstRun: scene === 'welcome' || scene === 'fresh', configBroken: null };
     case 'config_set': config[a.key] = structuredClone(a.value); return null;
     case 'config_reset': config = {}; return null;
@@ -195,22 +198,23 @@ export async function call(cmd, a = {}) {
     case 'window_ready': return null;
     case 'update_done': return location.search.includes('updated');
     case 'update_check': { await wait(300); const newer = location.search.includes('upd');
-      return { current: '1.19.24', latest: newer ? '1.19.25' : '1.19.24', newer, title: newer ? '1.19.25' : '1.19.24', page: 'https://github.com/CYANID3/InkMaiden/releases',
-        notes: newer ? '<img width="3200" height="1800" alt="image"\nsrc="https://github.com/user-attachments/assets/x" />\n\n![InkMaiden](https://example.com/a.png)\n\n## Главное с версии 1.19.24\n\n- **Быстрее** списки манги.\n- Новая сводка в «На читалку».\n\n**Как поставить:** скачайте `InkMaiden.exe` ниже и запустите.' : '',
+      return { current: '1.19.25', latest: newer ? '1.19.26' : '1.19.25', newer, title: newer ? '1.19.26' : '1.19.25', page: 'https://github.com/CYANID3/InkMaiden/releases',
+        notes: newer ? '<img width="3200" height="1800" alt="image"\nsrc="https://github.com/user-attachments/assets/x" />\n\n![InkMaiden](https://example.com/a.png)\n\n## Главное с версии 1.19.25\n\n- **Быстрее** списки манги.\n- Новая сводка в «На читалку».\n\n**Как поставить:** скачайте `InkMaiden.exe` ниже и запустите.' : '',
         asset: { name: 'InkMaiden.exe', size: 17082880, url: 'https://github.com/CYANID3/InkMaiden/releases/download/1.19.23/InkMaiden.exe', digest: null } }; }
     case 'update_install': { for (let i = 1; i <= 10; i++) { await wait(120); emit('update://progress', { done: a.asset.size * i / 10, total: a.asset.size }); } throw 'Тестовый режим: файл программы не заменяется.'; }
     case 'queue_sizes': { await wait(150); return a.srcs.map((s, i) => /\.[a-z0-9]+$/i.test(s) ? { bytes: 2e5 + (i * 37 % 9) * 9e4, files: 1, missing: false } : { bytes: 4.2e7 + (i % 5) * 1.1e7, files: 4, missing: false }); }
     case 'queue_check': { const d = json(dev(a.device)); if (!d.connected) throw new Error('Читалка не подключена.');
       const files = []; a.items.forEach((it, k) => { const n = /\.[a-z0-9]+$/i.test(it.src) ? 1 : 4;
         for (let i = 0; i < n; i++) { const name = n === 1 ? it.src.split(/[\\/]/).pop() : `${it.src.split(/[\\/]/).pop()}\\том ${i + 1}.cbz`;
-          files.push({ item: k, src: n === 1 ? it.src : `${it.src}\\том ${i + 1}.cbz`, dst: `${it.dst.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')}/${name.split('\\').pop()}`, size: 1.5e6 + ((k * 7 + i * 3) % 9) * 2.1e6, state: i === 1 ? 'changed' : (k + i) % 5 === 4 || (n === 1 && (onReader.has(name) || it.force)) ? 'same' : 'new' }); } });
+          files.push({ item: k, src: n === 1 ? it.src : `${it.src}\\том ${i + 1}.cbz`, dst: `${it.dst.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')}/${n === 1 && it.name ? it.name : name.split('\\').pop()}`, size: 1.5e6 + ((k * 7 + i * 3) % 9) * 2.1e6, state: i === 1 ? 'changed' : (k + i) % 5 === 4 || (n === 1 && (onReader.has(name) || it.force)) ? 'same' : 'new' }); } });
       await wait(300); return { files, free: d.seen.free, root: d.connected }; }
     case 'queue_run': {
       cancelled.queue = false; const n = a.files.length, all = a.files.reduce((x, f) => x + (f.size || 2e6), 0); let bytes = 0;
       for (let i = 0; i < n; i++) { if (cancelled.queue) break; bytes += a.files[i].size || 2e6; emit('queue://progress', { done: i, total: n, name: a.files[i].dst, bytes: bytes - (a.files[i].size || 2e6), all, secs: (i + 1) * 0.2 }); await wait(200); }
       const rep = a.files.slice(0, cancelled.queue ? 3 : n).filter(f => onReader.has(String(f.dst).split('/').pop()) && /\.(epub|fb2|pdf|mobi)$/i.test(f.dst)).length;
       a.files.slice(0, cancelled.queue ? 3 : n).forEach(f => onReader.add(String(f.dst).split('/').pop()));
-      return { replaced: rep, covers: { covers: rep, titles: rep, error: null }, copied: a.files.slice(0, cancelled.queue ? 3 : n).map(f => f.dst), real: Object.fromEntries(a.files.map(f => [f.dst, 'E:\\' + f.dst.replace(/\//g, '\\')])), bytes, secs: n * 0.2, errors: [], cancelled: !!cancelled.queue };
+      const removed = a.files.filter(f => f.replaces).map(f => f.replaces), kept = a.files.some(f => f.keep || f.replaces) ? 'C:\\InkMaiden\\PB743K3\\Бэкапы\\С читалки' : null;
+      return { removed, kept, replaced: rep, covers: { covers: rep, titles: rep, error: null }, copied: a.files.slice(0, cancelled.queue ? 3 : n).map(f => f.dst), real: Object.fromEntries(a.files.map(f => [f.dst, 'E:\\' + f.dst.replace(/\//g, '\\')])), bytes, secs: n * 0.2, errors: [], cancelled: !!cancelled.queue };
     }
     case 'device_eject': { const d = dev(a.id); if (!d.on) throw new Error('Читалка не подключена.'); await wait(500); d.on = false; d.offAt = now(); d.ejected = true; emit('devices://changed'); return null; }
     case 'diag_install': if (!dev(a.id).on) throw new Error('Читалка не подключена.'); diagInstalled = true; return null;

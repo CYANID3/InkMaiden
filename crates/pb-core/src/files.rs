@@ -166,19 +166,34 @@ pub fn merge_dirs(from: &Path, into: &Path) -> std::io::Result<(usize, usize)> {
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq)]
 pub struct Planned { pub item: usize, pub src: PathBuf, pub dst: String, pub size: u64, pub state: String }
 
+/// Копия файла с читалки (путь `r` от корня) в папку `bak` по тому же пути - перед заменой книги на месте.
+/// Хранится самая первая копия: она и есть исходная книга, повторная замена её не трогает.
+pub fn keep_copy(root: &Path, bak: &Path, r: &str) -> Result<(), String> {
+    let from = root.join(reader_rel(r)?);
+    let to = bak.join(reader_rel(r)?);
+    if !from.is_file() || to.is_file() { return Ok(()) }
+    if let Some(d) = to.parent() { std::fs::create_dir_all(d).map_err(|e| format!("не сохранить копию: {e}"))? }
+    copy_checked(&from, &to).map(|_| ()).map_err(|e| format!("не сохранить копию: {e}"))
+}
+
 /// Список загрузок → файлы. Пункт - файл (ляжет в папку dst) или папка (её содержимое ляжет в dst с подпапками).
 /// state: new - на читалке нет, same - такой же размер, changed - есть, но другой, missing - исходника нет.
 pub fn plan(items: &[(PathBuf, String)], root: &Path) -> Vec<Planned> {
+    plan_named(&items.iter().map(|(s, d)| (s.clone(), d.clone(), None)).collect::<Vec<_>>(), root)
+}
+/// То же, но у файла может быть своё имя на читалке (книга с читалки заменяется на месте под прежним именем)
+pub fn plan_named(items: &[(PathBuf, String, Option<String>)], root: &Path) -> Vec<Planned> {
     let mut out = vec![];
-    for (i, (src, dir)) in items.iter().enumerate() {
+    for (i, (src, dir, name)) in items.iter().enumerate() {
+        let own = |n: String| name.clone().filter(|_| !src.is_dir()).unwrap_or(n);
         let dir = dir.replace('\\', "/").trim_matches('/').to_string();
         let join = |r: &str| if dir.is_empty() { r.replace('\\', "/") } else { format!("{dir}/{}", r.replace('\\', "/")) };
         let files: Vec<(PathBuf, String, u64)> = if src.is_dir() {
             walk(src).into_iter().map(|(r, size)| (src.join(&r), join(&r), size)).collect()
         } else if let Ok(m) = std::fs::metadata(src) {
-            vec![(src.clone(), join(&src.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()), m.len())]
+            vec![(src.clone(), join(&own(src.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default())), m.len())]
         } else { // нет ни файла, ни папки: для файла - куда бы он лёг, для папки (ещё не создана) - сама папка на читалке
-            let dst = if src.extension().is_some() { join(&src.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()) } else { dir.clone() };
+            let dst = if src.extension().is_some() { join(&own(src.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default())) } else { dir.clone() };
             out.push(Planned { item: i, src: src.clone(), dst, size: 0, state: "missing".into() }); continue };
         for (f, dst, size) in files {
             // одинаковый размер ещё не значит тот же файл (обои и иконки одного разрешения всегда одного размера) - сверяем куски
@@ -269,6 +284,17 @@ mod tests {
         let mut big = vec![7u8; 500 * 1024]; std::fs::write(d.join("pc/c.epub"), &big).unwrap(); big[250 * 1024 + 100] = 8;
         std::fs::write(d.join("rd/W/c.epub"), &big).unwrap();
         assert_eq!(plan(&[(d.join("pc/c.epub"), "W".into())], &d.join("rd"))[0].state, "changed");
+        // своё имя на читалке: файл ляжет под ним и сравнится с тем, что там уже лежит
+        std::fs::write(d.join("rd/W/Старое имя.fb2"), b"aaa").unwrap(); std::fs::write(d.join("pc/new.fb2"), b"aaa").unwrap();
+        let n = plan_named(&[(d.join("pc/new.fb2"), "W".into(), Some("Старое имя.fb2".into()))], &d.join("rd"));
+        assert_eq!((n[0].dst.as_str(), n[0].state.as_str()), ("W/Старое имя.fb2", "same"));
+        // копия перед заменой на месте: первая сохраняется, повторная её не перезаписывает
+        let bak = d.join("bak");
+        keep_copy(&d.join("rd"), &bak, "W/Старое имя.fb2").unwrap();
+        std::fs::write(d.join("rd/W/Старое имя.fb2"), b"bbb").unwrap();
+        keep_copy(&d.join("rd"), &bak, "W/Старое имя.fb2").unwrap();
+        assert_eq!(std::fs::read(bak.join("W/Старое имя.fb2")).unwrap(), b"aaa");
+        assert!(keep_copy(&d.join("rd"), &bak, "../x").is_err());
         // маленький файл (значок 64×64) - такой же считается «уже есть», другой - нет
         std::fs::write(d.join("pc/i.bmp"), vec![3u8; 5_000]).unwrap(); std::fs::write(d.join("rd/W/i.bmp"), vec![3u8; 5_000]).unwrap();
         assert_eq!(plan(&[(d.join("pc/i.bmp"), "W".into())], &d.join("rd"))[0].state, "same");
