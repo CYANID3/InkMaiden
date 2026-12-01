@@ -13,6 +13,8 @@ export function welcome(ctx, done) {
   if (el) return;
   el = h('section', { class: 'welcome-page', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': 'wl-title' });
   host.append(el);
+  // пока открыто приветствие, верхняя панель неактивна: её нажатия ничего бы не дали
+  document.body.classList.add('welcoming');
   const pick = { books: (ctx.config.books || {}).root || '', comics: (ctx.config.comics || {}).root || '' };
   const short = p => String(p).split(/[\\/]/).filter(Boolean).slice(-2).join('\\');
   const off = ctx.onDevices(() => el.isConnected && draw());
@@ -20,7 +22,7 @@ export function welcome(ctx, done) {
   const close = async finish => {
     off();
     try { await ctx.set('welcomed', true); } catch (e) { toast('Не удалось записать настройки: ' + (e.message || e)); }
-    el.remove();
+    el.remove(); document.body.classList.remove('welcoming');
     if (done) done(finish ? pick : {});
   };
   const choose = async kind => {

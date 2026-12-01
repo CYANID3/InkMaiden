@@ -32,7 +32,7 @@ function render() {
     h('div', { class: 'settings' },
       h('nav', { class: 'snav', 'aria-label': 'Подразделы настроек' },
         nav('general', 'Общие'), nav('paths', 'Папки'), nav('data', 'Сброс'),
-        h('button', { class: 'snav-guide', onclick: () => GUIDE.open(C) }, h('span', { html: icon('help') }), 'Как пользоваться'),
+        h('button', { class: 'snav-guide', title: 'Открыть руководство с картинками', onclick: () => GUIDE.open(C) }, 'Как пользоваться', h('span', { class: 'go', html: icon('arrow') })),
         C.dev.devices.length ? h('div', { class: 'sep' }, 'Читалки') : null,
         C.dev.devices.map(d => nav(`dev:${d.id}`, C.dev.devices.filter(o => o.name === d.name).length > 1 ? `${d.name} · ${d.id}` : d.name, d.photo ? h('img', { src: d.photo, alt: '' }) : h('span', { html: icon('readers'), style: { width: '18px' } })))),
       h('div', { class: 'sbody' }, tab === 'paths' ? paths() : tab === 'data' ? data() : tab.startsWith('dev:') ? device(C.device(tab.slice(4))) : general())));
@@ -156,23 +156,22 @@ function flowTable() {
   const srcRow = (sec, val, title) => pathRow(val, `выберите папку ${title}`, v => setRoot(sec, v), { label: `Скачанное: ${title}` });
   const both = (a, b) => h('div', { class: 'ft-two' }, a, b);
   const mangaOnReader = onReader(comics, d);
-  const anim = pathAnimSwitch([
+  // анимация пути - по «?» в заголовке, в окне (на самой странице - только таблица)
+  const anim = () => pathAnimSwitch([
     { id: 'books', label: 'Книги', kind: onReader(books, d) ? 'inplace' : 'books', names: { src: books ? short(books) : null, ready: d ? short(d.dirs.books) : null, reader: d ? d.readerDirs.books : null } },
     { id: 'manga', label: 'Манга и комиксы', kind: 'manga', names: { src: comics ? short(comics) : null, ready: d ? short(d.dirs.manga) : null, reader: d ? d.readerDirs.manga : null } },
   ], animKind, id => { animKind = id; });
-  // столбец таблицы под курсором или в фокусе подсвечивает свою плитку на картинке (те же номера 1-2-3)
-  const hl = n => { const f = anim.querySelector('.pathanim'); if (f) { if (n) f.dataset.hl = n; else delete f.dataset.hl; } };
-  const col = e => { const c = e.target.closest('[data-col]'); hl(c ? c.dataset.col : 0); };
-  const table = h('div', { class: 'ft-t', onmouseover: col, onfocusin: col, onmouseleave: () => hl(0), onfocusout: () => hl(0) },
+  const help = () => GUIDE.about(C, { title: 'Откуда и куда идут файлы', art: anim(), lines: ['«Скачанное» - папка, куда вы скачиваете. Программа её не меняет.', '«Готовое» - готовые копии на компьютере.', '«На читалке» - папка на самой читалке, куда пишет «Отправка».'], chapter: 'paths' });
+  const table = h('div', { class: 'ft-t' },
       h('div', { class: 'ft-r ft-hr' }, h('span'), head(1, 'inbox', 'Скачанное', 'куда вы скачиваете'), head(2, 'folder', 'Готовое', 'на компьютере'), head(3, 'readers', 'На читалке', 'папка на самой читалке')),
       row('Книги', srcRow('books', books, 'с книгами'), ready('books'), onReader(books, d) ? h('div', { class: 'ft-two' }, inPlace, h('small', { class: 'hint' }, `на место исходных, в ${short(books)}`)) : rd('books')),
       row('Манга и комиксы', srcRow('comics', comics, 'с мангой и комиксами'), both(ready('manga'), ready('comics')), both(rd('manga'), rd('comics'))),
       row('Обои', h('span', { class: 'hint ft-none' }, 'картинки выбираете в разделе «Обои»'), ready('wallpapers'), rd('wallpapers'))
   );
   return h('section', { class: 'panel ft' },
-    h('h2', {}, 'Откуда и куда'),
+    h('div', { class: 'ft-head' }, h('h2', {}, 'Откуда и куда'),
+      h('button', { class: 'btn icon-only flow-help', title: 'Как это работает: анимация пути файла', 'aria-label': 'Как это работает', onclick: help }, h('span', { html: icon('help') }))),
     h('p', { class: 'hint', style: { margin: 0 } }, d ? `Для «${d.name}». Ваши файлы не меняются: программа берёт копию, готовое хранит на компьютере, а на читалку отправляет ещё одну копию.` : 'Подключите читалку - тогда появятся её папки.'),
-    anim,
     table,
     mangaOnReader ? h('p', { class: 'hint ft-warn' }, 'Папка с мангой - на самой читалке. Для манги замена на месте пока не сделана: готовые тома лягут в папку манги рядом с исходными. Лучше выбрать папку на компьютере.') : null,
     h('p', { class: 'hint', style: { margin: 0 } }, 'Пустое поле - папка по умолчанию, она видна бледным курсивом.'));

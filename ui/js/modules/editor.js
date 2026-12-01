@@ -6,6 +6,7 @@ import { h, fill, icon, toast, dialog, dateTime, loading, plural } from '../ui.j
 import '../bridge.js';
 import { outLine } from '../upload.js';
 import * as Q from '../queue.js';
+import * as GUIDE from '../guide.js';
 
 const toB64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
 const canvasB64 = cv => cv.toDataURL('image/png').split(',')[1];
@@ -50,6 +51,7 @@ export function editorModule(opt) {
     api.applyBtn = Q.applyButton(api.C, () => opt.apply(api), { title: opt.applyTitle });
     fill(api.bar,
       outLine(api.cur().dirs[opt.kind]),
+      opt.help ? h('button', { class: 'btn icon-only flow-help', title: 'Как это работает', 'aria-label': 'Как это работает', onclick: () => GUIDE.about(api.C, opt.help) }, h('span', { html: icon('help') })) : null,
       api.name,
       h('button', { class: 'btn', title: `Сохранённые ${opt.what}${opt.tabs ? ', ' + opt.tabs(api).map(t => t.label.toLowerCase()).join(', ') : ''}`, onclick: () => works() }, h('span', { html: icon('folder') }), 'Мои работы'),
       h('button', { class: 'btn primary', onclick: () => opt.save(api) }, 'Сохранить'),

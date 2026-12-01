@@ -6,6 +6,8 @@ import { call, on, pickFolder, pickFiles } from '../api.js';
 import { $, h, fill, icon, size, plural, toast, progress, busy, dialog, lock, menuButton, maidy, mzEmpty, dateTime } from '../ui.js';
 import * as Q from '../queue.js';
 import { confirm } from './editor.js';
+import { sendAnim } from '../pathanim.js';
+import * as GUIDE from '../guide.js';
 
 let C, root, offs = [], P = null, R = null; // P - проверка, R - идёт запись
 const open = new Set(); // группы, показанные целиком (не только первые SHOW строк)
@@ -38,7 +40,7 @@ function render() {
   const d = C.cur(), items = Q.list(C);
   const acts = items.filter(x => Q.ACTIONS.has(x.kind)), files = items.filter(x => !Q.ACTIONS.has(x.kind));
   fill(root,
-    h('header', { class: 'page-head' }, h('div', {}, h('h1', {}, 'На читалку'),
+    h('header', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Отправка'),
       h('p', {}, `Всё, что нужно записать на «${d.name}». Проверьте список и нажмите «Проверить и записать».`))),
     h('section', { class: 'panel up-bar' + (d.connected ? '' : ' off') },
       h('div', { class: 'up-dev' }, d.photo ? h('img', { src: d.photo, alt: '' }) : h('span', { html: icon('readers') }),
@@ -46,6 +48,7 @@ function render() {
       h('span', { class: 'grow' }),
       groupKeys(items).length > 1 ? h('button', { class: 'btn quiet', onclick: () => { const all = groupKeys(items), was = all.every(k => shut.has(k)); all.forEach(k => was ? shut.delete(k) : shut.add(k)); render(); } },
         groupKeys(items).every(k => shut.has(k)) ? 'Развернуть все' : 'Свернуть все') : null,
+      h('button', { class: 'btn icon-only flow-help', title: 'Как это работает: из разделов - сюда, отсюда - на читалку', 'aria-label': 'Как это работает', onclick: howItWorks }, h('span', { html: icon('help') })),
       lock(menuButton('Добавить', [{ label: 'Файлы…', onClick: addFiles }, { label: 'Папку…', onClick: addFolder }], { icon: 'folder' }), !!R),
       d.connected ? h('button', { class: 'btn quiet', disabled: !!R, title: 'Отключить читалку от компьютера безопасно', onclick: () => eject(C) }, 'Безопасно извлечь') : null),
     // что ждёт - сводкой: по видам, объём, хватит ли места, сколько займёт, что дальше (пока не идёт проверка или запись)
@@ -105,7 +108,18 @@ function summary(d, items) {
       : `Подключите «${d.name}» кабелем и выберите на ней «Связь с ПК» - тогда можно будет записать всё сразу. Список сохранится.`));
 }
 
-/** пусто: Мэйди спит на стопке книг, во всю свободную высоту */
+/** «?»: из разных разделов всё собирается здесь, а отсюда одной записью - на читалку */
+function howItWorks() {
+  return dialog(close => h('div', { class: 'dlg gd-hint' },
+    h('h2', {}, 'Как файлы попадают на читалку'), sendAnim({ reader: readerNames() }),
+    h('div', { class: 'dlg-foot' },
+      h('button', { class: 'btn quiet', onclick: () => { close(); GUIDE.open(C, 'upload'); } }, 'Подробнее в «Как пользоваться»'),
+      h('span', { class: 'grow' }),
+      h('button', { class: 'btn primary', autofocus: true, onclick: () => close() }, 'Понятно'))));
+}
+const readerNames = () => { const d = C.cur(); return d ? [d.readerDirs.books, d.readerDirs.manga, d.readerDirs.wallpapers].filter(Boolean).join(', ') : null; };
+
+/** пусто: Мэйди спит на стопке книг, во всю свободную высоту (как сюда попадают файлы - по «?» вверху) */
 function emptyView(d) {
   const when = d.lastOff || d.lastSeen;
   return h('section', { class: 'drop up-empty' },

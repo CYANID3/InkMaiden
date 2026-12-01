@@ -27,7 +27,7 @@ const STEPS = {
     'Готовая встаёт на место исходной, исходная - в «Бэкапы» на компьютере',
     'Итог: на читалке одна книга - готовая, без второй копии'],
 };
-const LOOPS = 3, T = 12000, END = 0.9; // круги, длина круга (как --pa-t), где остановиться: итоговая картинка
+const LOOPS = 3, T = 12000, T_SEND = 14000, END = 0.9; // круги, длина круга (как --pa-t), где остановиться: итоговая картинка
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
@@ -51,21 +51,7 @@ export function pathAnim(kind = 'books', names = {}) {
       ...(inplace ? station('st4 bak', 'folder', 0, 'Бэкапы', 'исходная - на компьютере') : station('st4 reader', 'readers', 3, 'На читалке', names.reader || 'папка на читалке')),
       h('span', { class: 'pa-tag', 'aria-hidden': 'true' }, manga ? 'легче на 58 %' : inplace ? '+ обложка' : '+ обложка и имя'),
       item('orig', false), item('a', true), item('b', true)));
-  if (reduced()) return fig;
-  // пауза / смотреть снова; после LOOPS кругов - стоп на итоге
-  let timer = 0;
-  const anims = () => fig.getAnimations({ subtree: true });
-  const btn = h('button', { class: 'pa-ctl', type: 'button' });
-  const draw = paused => { btn.replaceChildren(h('span', { html: icon(paused ? 'play' : 'pause') }), paused ? 'Смотреть снова' : 'Пауза');
-    btn.setAttribute('aria-label', paused ? 'Показать анимацию снова' : 'Остановить анимацию'); fig.classList.toggle('paused', paused); };
-  const stop = () => { clearTimeout(timer); draw(true); anims().forEach(a => { try { a.pause(); a.currentTime = END * T; } catch (e) {} }); };
-  const play = () => { draw(false); anims().forEach(a => { try { a.currentTime = 0; a.play(); } catch (e) {} }); clearTimeout(timer); timer = setTimeout(stop, (LOOPS - 1 + END) * T); };
-  btn.addEventListener('click', () => fig.classList.contains('paused') ? play() : stop());
-  fig.append(btn); draw(false);
-  // круги считаются с момента, когда картинку видно (вкладка «Папки» могла открыться не сразу)
-  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); requestAnimationFrame(play); } });
-  requestAnimationFrame(() => fig.isConnected ? io.observe(fig) : setTimeout(() => io.observe(fig), 100));
-  return fig;
+  return reduced() ? fig : controls(fig, T);
 }
 
 /**
@@ -83,4 +69,97 @@ export function pathAnimSwitch(variants, value, onPick) {
   };
   draw();
   return h('div', { class: 'pa-switch' }, variants.length > 1 ? seg : null, slot);
+}
+
+
+/** «Пауза / Продолжить / Ещё раз» у картинки fig; T - длина круга (как --pa-t в CSS), мс */
+function controls(fig, T) {
+  // Кнопка: «Пауза» → «Продолжить»; после LOOPS кругов - «Ещё раз». Остановка и запуск - плавные:
+  // скорость всех анимаций картинки мягко сходит к нулю (или растёт от нуля), а не обрывается.
+  // Кольцо вокруг значка - ход круга, это такая же CSS-анимация и тормозит вместе с картинкой.
+  const ring = h('span', { class: 'pa-ring', html: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle class="trk" cx="12" cy="12" r="10.5"/><circle class="prg" cx="12" cy="12" r="10.5" pathLength="100"/></svg>' });
+  const ics = ['pause', 'play', 'replay'].map(n => h('span', { class: `pa-i i-${n}`, html: icon(n) }));
+  const lbl = h('span', { class: 'pa-lbl' }, 'Пауза');
+  const btn = h('button', { class: 'pa-ctl', type: 'button', 'aria-label': 'Остановить анимацию' }, h('span', { class: 'pa-ic' }, ring, ...ics), lbl);
+  fig.append(btn);
+  const anims = () => fig.getAnimations({ subtree: true }).filter(a => typeof CSSAnimation === 'undefined' || a instanceof CSSAnimation);
+  const target = (LOOPS - 1 + END) * T, SLOW = 700; // где остановиться (мс от начала) и за сколько затормозить
+  let state = 'play', rate = 1, raf = 0, timer = 0;
+  const say = (text, aria) => { btn.setAttribute('aria-label', aria);
+    if (lbl.textContent === text) return;
+    lbl.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-5px)' }], { duration: 110, easing: 'ease-in' })
+      .onfinish = () => { lbl.textContent = text; lbl.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.22,1,.36,1)' }); }; };
+  const setState = st => { state = st; fig.dataset.st = st;
+    say(st === 'play' ? 'Пауза' : st === 'paused' ? 'Продолжить' : 'Ещё раз', st === 'play' ? 'Остановить анимацию' : st === 'paused' ? 'Продолжить анимацию' : 'Показать анимацию ещё раз'); };
+  // плавно сменить скорость: ease-out (быстро в начале, мягко в конце); done - по окончании
+  const ramp = (to, ms, done) => { cancelAnimationFrame(raf); const from = rate, t0 = performance.now();
+    const step = now => { const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3); rate = from + (to - from) * e;
+      anims().forEach(a => { a.playbackRate = rate; }); if (k < 1) raf = requestAnimationFrame(step); else if (done) done(); };
+    raf = requestAnimationFrame(step); };
+  const now = () => { const a = anims()[0]; return a ? +a.currentTime || 0 : 0; };
+  // остановка на итоге: тормозить начинаем заранее - за время торможения при ease-out картинка проходит SLOW/4
+  const arm = () => { clearTimeout(timer); const left = target - now() - SLOW / 4; timer = setTimeout(() => {
+    ramp(0, SLOW, () => { anims().forEach(a => { a.pause(); a.playbackRate = 1; a.currentTime = target; }); rate = 0; setState('done'); }); setState('done'); }, Math.max(0, left)); };
+  const pause = () => { clearTimeout(timer); setState('paused'); ramp(0, 420, () => { anims().forEach(a => { a.pause(); a.playbackRate = 1; }); rate = 0; }); };
+  const resume = () => { setState('play'); anims().forEach(a => { a.playbackRate = rate || 0; a.play(); }); ramp(1, 480); arm(); };
+  const again = () => { setState('play'); fig.classList.add('rewind');
+    setTimeout(() => { anims().forEach(a => { a.pause(); a.currentTime = 0; a.playbackRate = 1; a.play(); }); rate = 1; fig.classList.remove('rewind'); arm(); }, 240); };
+  btn.addEventListener('click', () => state === 'play' ? pause() : state === 'paused' ? resume() : again());
+  fig.dataset.st = 'play';
+  // круги считаются с момента, когда картинку видно (вкладка «Папки» могла открыться не сразу)
+  anims().forEach(a => a.pause());
+  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); anims().forEach(a => { a.currentTime = 0; a.play(); }); arm(); } });
+  requestAnimationFrame(() => io.observe(fig));
+  return fig;
+}
+
+/* «Отправка»: из разных разделов всё собирается в одном месте, а оттуда одной записью - на читалку */
+const SEND = [
+  'Разделы готовят файлы, а «На читалку» добавляет их в «Отправку»',
+  'Всё ждёт здесь: видно, что новое, что уже есть и что заменится',
+  '«Проверить и записать» - и всё уходит на читалку одной записью',
+  'Итог: на читалке всё сразу, её можно безопасно извлечь'];
+const SOURCES = [['books', 'Книги', 'bk'], ['comics', 'Комиксы', 'mg'], ['wallpaper', 'Обои', 'wp'], ['moon', 'Иконка сна', 'sl']];
+export function sendAnim(names = {}) {
+  const fig = h('figure', { class: 'pathanim pa-send', role: 'img', 'aria-label': SEND.join('. ') },
+    h('div', { class: 'pa-steps', 'aria-hidden': 'true' }, SEND.map((t, i) => h('span', { class: `pa-step s${i + 1}` }, i < 3 ? h('i', {}) : h('i', { class: 'ok', html: icon('check') }), t))),
+    h('div', { class: 'pa-stage', 'aria-hidden': 'true' },
+      h('span', { class: 'ps-road' }),
+      // от каждого раздела - пунктир в «Отправку»
+      h('span', { class: 'ps-fan', html: '<svg viewBox="0 0 100 250" preserveAspectRatio="none">' + [22, 74, 126, 178].map(y => `<path d="M0 ${y} C55 ${y} 45 100 100 100"/>`).join('') + '</svg>' }),
+      SOURCES.map(([ic, t], i) => h('span', { class: `ps-src r${i + 1}` }, h('span', { html: icon(ic) }), t)),
+      h('span', { class: 'pa-tile ps-hub', html: icon('apply') }),
+      h('span', { class: 'ps-badge' }, [1, 2, 3, 4].map(n => h('i', { class: `n${n}` }, String(n)))),
+      h('span', { class: 'pa-cap ps-hubcap' }, h('b', {}, 'Отправка'), h('small', {}, 'всё, что ждёт записи')),
+      h('span', { class: 'pa-tile reader ps-rd', html: icon('readers') }),
+      h('span', { class: 'pa-cap ps-rdcap' }, h('b', {}, 'На читалке'), h('small', {}, names.reader || 'Books, Manga, Wallpapers…')),
+      SOURCES.map(([, , c], i) => h('span', { class: `ps-it ${c} f${i + 1}` }))));
+  return reduced() ? fig : controls(fig, T_SEND);
+}
+
+/* «Рабочий стол»: что программа меняет в «Приложениях» читалки. Слева - список в программе,
+   справа - экран «Приложения» на читалке; изменения попадают туда только после записи и перезагрузки. */
+const DESK = [
+  'Слева - приложения читалки, как в её разделе «Приложения»',
+  'Выключили переключатель - значок спрячется. Само приложение не удаляется',
+  '«Установить» добавляет своё приложение - у него тоже будет значок',
+  '«На читалку» → «Отправка» → записать и перезагрузить читалку',
+  'Итог: на читалке «Магазина» не видно, а «Блокнот» появился'];
+export function deskAnim() {
+  const row = (cls, l, t, on = true) => h('span', { class: `pd-row ${cls}` }, h('i', {}, l), h('b', {}, t), h('span', { class: 'pd-tg' + (on ? ' on' : '') }, h('i', {})));
+  const apps = [['Б', 'Библиотека'], ['Б', 'Браузер'], ['М', 'Магазин', 'gone'], ['С', 'Словарь'], ['К', 'Калькулятор'], ['Ч', 'Часы'], ['Г', 'Галерея'], ['Н', 'Настройки'], ['Б', 'Блокнот', 'new']];
+  const fig = h('figure', { class: 'pathanim pa-desk', role: 'img', 'aria-label': DESK.join('. ') },
+    h('div', { class: 'pa-steps', 'aria-hidden': 'true' }, DESK.map((t, i) => h('span', { class: `pa-step s${i + 1}` }, i < 4 ? h('i', {}) : h('i', { class: 'ok', html: icon('check') }), t))),
+    h('div', { class: 'pa-stage', 'aria-hidden': 'true' },
+      h('span', { class: 'pd-road' }),
+      h('span', { class: 'pd-panel' }, h('span', { class: 'pd-h' }, h('span', { html: icon('grid') }), 'Рабочий стол'),
+        row('r1', 'Б', 'Браузер'), row('r2 shop', 'М', 'Магазин'), row('r3', 'С', 'Словарь'), row('r4', 'К', 'Калькулятор'), row('r5 add', 'Б', 'Блокнот')),
+      h('span', { class: 'pd-cap pd-pcap' }, h('b', {}, 'В программе'), h('small', {}, 'черновик - читалку пока не трогаем')),
+      h('span', { class: 'pd-hub' }, h('span', { html: icon('apply') }), 'Отправка'),
+      h('span', { class: 'pd-parcel' }),
+      h('span', { class: 'pd-reader' }, h('span', { class: 'pd-screen' }, h('small', {}, 'Приложения'),
+        h('span', { class: 'pd-grid' }, apps.map(([l, t, c]) => h('span', { class: 'pd-app' + (c ? ' ' + c : '') }, h('i', {}, l), h('small', {}, t)))),
+        h('span', { class: 'pd-flash' }))),
+      h('span', { class: 'pd-cap pd-rcap' }, h('b', {}, 'На читалке'), h('small', {}, 'после перезагрузки'))));
+  return reduced() ? fig : controls(fig, T_SEND);
 }

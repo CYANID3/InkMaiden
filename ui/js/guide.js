@@ -4,7 +4,7 @@
 // Цифры на снимках совпадают с номерами шагов. Открывается из приветствия, значком «?» вверху и из «Настройки» → «Как пользоваться»;
 // закрывается кнопкой «Закрыть» (она всегда на виду) или Esc - и возвращает туда, где человек был.
 import { h, icon, maidy, dialog } from './ui.js';
-import { pathAnim } from './pathanim.js';
+import { pathAnim, sendAnim } from './pathanim.js';
 
 const shot = (name, alt) => h('button', { class: 'gd-shot', type: 'button', title: 'Открыть крупнее', onclick: () => zoom(name, alt) },
   h('img', { src: `img/guide/${name}.jpg`, alt, loading: 'lazy', decoding: 'async' }), h('span', { class: 'gd-zoom', html: icon('search') }));
@@ -53,8 +53,8 @@ const CHAPTERS = [
   ['manga', 'Манга и комиксы', () => [
     lead('Страницы подгоняются под экран вашей читалки - тома становятся в 2-3 раза легче, а читать их так же удобно.'),
     pathAnim('manga'),
-    shot('comics', 'Раздел «Комиксы»: серия и сколько места освободится'),
-    steps(['Выберите папку с мангой или комиксами.', 'Справа - сколько места освободится.', '«Посмотреть на читалке» - как будет выглядеть страница до записи.', '«Сохранить» - готовые тома лягут в «Готовое».'])]],
+    shot('comics', 'Раздел «Комиксы»: серия и насколько сжимать'),
+    steps(['Выберите папку с мангой или комиксами.', 'Справа - выбранный том или серия: манга это или комикс и куда ляжет на читалке.', '«Насколько сжимать» - выберите режим: у каждого видно, сколько будет весить том. Ниже - «Сравнить режимы» и сколько места освободится.', '«Сохранить в папку» - готовые тома лягут в «Готовое».'])]],
   ['wall', 'Обои', () => [
     lead('Своя картинка на экран выключенной читалки - точно по размеру экрана.'),
     shot('wallpapers', 'Раздел «Обои»: картинка в рамке экрана и масштаб'),
@@ -68,7 +68,8 @@ const CHAPTERS = [
       '«Место» - куда на экране поставить иконку.']),
     tip('«Сохранить», затем «На читалку». Чтобы читалка показала новую иконку, перезагрузите её.', 'moon')]],
   ['upload', 'Запись на читалку', () => [
-    lead('Всё, что вы отправили из разделов, ждёт здесь. Перед записью программа показывает, что новое, что уже есть и что заменится.'),
+    lead('Кнопка «На читалку» в любом разделе складывает готовое в «Отправку». Всё ждёт здесь, а перед записью программа показывает, что новое, что уже есть и что заменится.'),
+    sendAnim(),
     shot('uploads', 'Раздел «Отправка»: сводка и список'),
     steps(['Сверху - сколько это весит и хватит ли места на читалке.', 'Список - что и в какую папку запишется.']),
     shot('uploads-bottom', 'Низ окна: «Проверить и записать»'),
@@ -85,36 +86,58 @@ const CHAPTERS = [
 ];
 
 /** открыть руководство (chapter - id главы) */
+// «Как пользоваться» ведёт себя как раздел: щелчок по любому разделу сверху его закрывает,
+// а пока он открыт - подсвечен значок «?», а не раздел под ним
+let closeNow = null;
+export const close = () => { if (closeNow) closeNow(true); };
+/** значок «?» сверху: открыть руководство или, если открыто, вернуться в раздел */
+export const toggle = ctx => { if (closeNow) closeNow(); else open(ctx); };
 export function open(ctx, chapter = 'start') {
   const host = document.querySelector('#main') ? document.querySelector('#main').parentNode : document.body;
+  if (closeNow) closeNow();
   const old = document.querySelector('.guide-page'); if (old) old.remove();
   let cur = Math.max(0, CHAPTERS.findIndex(c => c[0] === chapter));
   const el = h('section', { class: 'guide-page', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Как пользоваться' });
   // закрытие - коротким растворением (при «уменьшить движение» - сразу)
-  const close = () => { document.removeEventListener('keydown', key);
+  const marked = [...document.querySelectorAll('.nav-item[aria-current], #cur[aria-current]')];
+  marked.forEach(x => x.removeAttribute('aria-current'));
+  const qBtn = document.querySelector('.nav-item[data-id="guide"]'); if (qBtn) qBtn.setAttribute('aria-current', 'page');
+  const close = (keepNav) => { if (closeNow !== close) return; closeNow = null; document.removeEventListener('keydown', key); ro.disconnect();
+    if (qBtn) qBtn.removeAttribute('aria-current'); if (keepNav !== true) marked.forEach(x => x.isConnected && x.setAttribute('aria-current', 'page'));
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { el.remove(); return; }
     el.classList.add('closing'); setTimeout(() => el.remove(), 160); };
   const key = e => { if (e.key === 'Escape') close(); };
   const go = i => { cur = i; draw(); };
+  // шапка и список глав строятся один раз: при смене главы меняется только текст справа,
+  // а подсветка текущей главы плавно переезжает (.gd-pill)
+  const pill = h('span', { class: 'gd-pill', 'aria-hidden': 'true' });
+  const btns = CHAPTERS.map(([, t], i) => h('button', { onclick: () => go(i) }, h('i', {}, String(i + 1)), t));
+  const nav = h('nav', { class: 'gd-nav', 'aria-label': 'Главы' }, pill, btns);
+  const body = h('article', { class: 'gd-body' });
+  const movePill = () => { const b = btns[cur]; if (!b || !b.offsetHeight) return;
+    Object.assign(pill.style, { transform: `translate(${b.offsetLeft}px, ${b.offsetTop}px)`, width: `${b.offsetWidth}px`, height: `${b.offsetHeight}px` }); };
+  el.append(
+    h('header', { class: 'gd-head' }, maidy('read', 'gd-mz'),
+      h('div', {}, h('h1', {}, 'Как пользоваться'), h('p', {}, 'Коротко и с картинками: откуда берутся файлы, куда сохраняются и как попадают на читалку.')),
+      h('button', { class: 'btn gd-close', title: 'Закрыть (Esc)', onclick: close }, h('span', { html: '×' }), 'Закрыть')),
+    h('div', { class: 'gd-wrap' }, nav, body));
   const draw = () => {
-    const [, title, body] = CHAPTERS[cur], prev = CHAPTERS[cur - 1], next = CHAPTERS[cur + 1];
-    el.replaceChildren(
-      h('header', { class: 'gd-head' }, maidy('read', 'gd-mz'),
-        h('div', {}, h('h1', {}, 'Как пользоваться'), h('p', {}, 'Коротко и с картинками: откуда берутся файлы, куда сохраняются и как попадают на читалку.')),
-        h('button', { class: 'btn gd-close', title: 'Закрыть (Esc)', onclick: close }, h('span', { html: '×' }), 'Закрыть')),
-      h('div', { class: 'gd-wrap' },
-        h('nav', { class: 'gd-nav', 'aria-label': 'Главы' },
-          CHAPTERS.map(([, t], i) => h('button', { 'aria-current': i === cur ? 'true' : null, onclick: () => go(i) }, h('i', {}, String(i + 1)), t))),
-        h('article', { class: 'gd-body' },
+    const [, title, chapter] = CHAPTERS[cur], prev = CHAPTERS[cur - 1], next = CHAPTERS[cur + 1];
+    btns.forEach((b, i) => { if (i === cur) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+    movePill();
+    body.replaceChildren(
           h('div', { class: 'gd-inner' },
-            h('h2', {}, h('span', {}, `${cur + 1}`), title), ...body(ctx),
+            h('h2', {}, h('span', {}, `${cur + 1}`), title), ...chapter(ctx),
             h('div', { class: 'gd-foot' },
               prev ? h('button', { class: 'btn', onclick: () => go(cur - 1) }, `← ${prev[1]}`) : h('span'),
               next ? h('button', { class: 'btn primary', onclick: () => go(cur + 1) }, `Дальше: ${next[1]} →`)
-                : h('button', { class: 'btn primary', onclick: close }, 'Понятно, закрыть'))))));
-    const b = el.querySelector('.gd-body'); if (b) b.scrollTop = 0;
+                : h('button', { class: 'btn primary', onclick: close }, 'Понятно, закрыть'))));
+    body.scrollTop = 0;
   };
+  const ro = new ResizeObserver(() => { pill.classList.add('still'); movePill(); requestAnimationFrame(() => pill.classList.remove('still')); }); ro.observe(nav);
+  closeNow = close;
   draw(); host.append(el); document.addEventListener('keydown', key);
+  pill.classList.add('still'); movePill(); requestAnimationFrame(() => pill.classList.remove('still'));
 }
 
 /** подсказка прямо в разделе: тот же путь файла анимацией и пара строк; «Подробнее» - глава руководства */
@@ -130,6 +153,16 @@ export function hint(ctx, kind = 'books', names = {}, more = null) {
     h('div', { class: 'dlg-foot' },
       h('button', { class: 'btn quiet', onclick: () => { close(); open(ctx, chapter); } }, 'Подробнее в «Как пользоваться»'),
       more ? h('button', { class: 'btn quiet', onclick: () => { close(); more(); } }, 'Что во что превращается') : null,
+      h('span', { class: 'grow' }),
+      h('button', { class: 'btn primary', autofocus: true, onclick: () => close() }, 'Понятно'))));
+}
+
+/** «?» раздела без своей анимации пути (обои, иконка сна, читалка, папки): заголовок, картинка (если есть), пара строк, «Подробнее» */
+export function about(ctx, { title, lines = [], chapter = null, art = null, more = null }) {
+  return dialog(close => h('div', { class: 'dlg gd-hint' },
+    h('h2', {}, title), art, lines.length ? steps(lines) : null, more,
+    h('div', { class: 'dlg-foot' },
+      chapter ? h('button', { class: 'btn quiet', onclick: () => { close(); open(ctx, chapter); } }, 'Подробнее в «Как пользоваться»') : null,
       h('span', { class: 'grow' }),
       h('button', { class: 'btn primary', autofocus: true, onclick: () => close() }, 'Понятно'))));
 }

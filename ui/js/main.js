@@ -213,6 +213,7 @@ let current = null;
 const pages = new Map(); let pagesFor = null;
 function dropPages() { for (const [id, el] of pages) { const m = ALL.find(x => x.id === id); try { m && m.unmount && m.unmount(); } catch (e) { console.error(e); } el.remove(); } pages.clear(); }
 function show(id) {
+  GUIDE.close(); // руководство открыто как отдельный раздел - уходим из него
   const m = ALL.find(x => x.id === id) || MODULES[0];
   $$('.nav-item, #cur').forEach(b => b.removeAttribute('aria-current'));
   const navEl = m.id === 'device' ? $('#cur') : $(`.nav-item[data-id="${m.id}"]`); if (navEl) navEl.setAttribute('aria-current', 'page');
@@ -260,8 +261,9 @@ async function start() {
   const item = (m, cls = '') => h('button', { class: 'nav-item ' + cls, 'data-id': m.id, title: m.hint ? `${m.title}: ${m.hint}` : m.title, onclick: () => show(m.id) },
     h('span', { html: icon(m.icon) }), h('b', {}, m.title, m.id === 'uploads' ? h('i', { class: 'badge', id: 'up-badge', hidden: true }) : null), m.hint ? h('small', {}, m.hint) : null);
   $('#nav').append(h('div', { class: 'nav-cap' }, 'Подготовка'), ...NAV.map(m => item(m)), h('div', { class: 'nav-cap' }, 'Запись'), item(uploads, 'nav-apply'));
+  navPill();
   // «?» - руководство «Как пользоваться» (поверх раздела, закрывается крестиком или Esc)
-  $('#nav-foot').append(h('button', { class: 'nav-item', 'data-id': 'guide', title: 'Как пользоваться', onclick: () => GUIDE.open(ctx) }, h('span', { html: icon('help') }), h('b', {}, 'Как пользоваться')));
+  $('#nav-foot').append(h('button', { class: 'nav-item', 'data-id': 'guide', title: 'Как пользоваться', onclick: () => GUIDE.toggle(ctx) }, h('span', { html: icon('help') }), h('b', {}, 'Как пользоваться')));
   FOOT.forEach(m => $('#nav-foot').append(item(m)));
   // карточка читалки ведёт на «Моё устройство»; её настройки - только в «Настройках»
   $('#cur').addEventListener('click', () => show(ctx.cur() ? 'device' : 'settings'));
@@ -270,7 +272,10 @@ async function start() {
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (ctx.config.theme === 'auto') setTheme('auto'); });
   await ctx.refreshDevices();
   // сколько ждёт переноса на текущую читалку - значок у «Загрузок»
-  const badge = () => { const b = $('#up-badge'); if (!b) return; const n = ctx.cur() ? Q.list(ctx).length : 0; b.hidden = !n; b.textContent = n; };
+  // число выросло - значок коротко «подпрыгивает»: видно, что добавилось (подтверждение действия)
+  let lastN = 0;
+  const badge = () => { const b = $('#up-badge'); if (!b) return; const n = ctx.cur() ? Q.list(ctx).length : 0; b.hidden = !n; b.textContent = n;
+    if (n > lastN) { b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); } lastN = n; };
   Q.onChange(badge); ctx.onDevices(badge); badge();
   onDrop(paths => current && current.drop && current.drop(paths), hot => current && current.hover && current.hover(hot));
   on('devices://changed', () => ctx.refreshDevices().catch(e => toast(String(e))));
@@ -293,6 +298,25 @@ async function start() {
   else ctx.set('lastVersion', ctx.info.version).catch(() => {});
   UPD.auto(ctx); // новая версия на GitHub - кнопка «Обновить до …» в верхней панели
 }
+/* ---------- подсветка открытого раздела в верхнем меню - одна плашка, плавно переезжает к выбранному разделу.
+   Для «Отправки», настроек, читалки и руководства (они не в ряду разделов) плашка гаснет на месте. */
+function navPill() {
+  const nav = $('#nav'); if (!nav || $('.nav-pill', nav)) return;
+  const pill = h('span', { class: 'nav-pill', 'aria-hidden': 'true' }); nav.prepend(pill);
+  let shown = false;
+  const place = () => {
+    const a = $('.nav-item[aria-current]:not(.nav-apply)', nav);
+    if (!a) { pill.classList.remove('on'); return; }
+    if (!shown) pill.classList.add('still');
+    Object.assign(pill.style, { transform: `translate(${a.offsetLeft}px, ${a.offsetTop}px)`, width: `${a.offsetWidth}px`, height: `${a.offsetHeight}px` });
+    pill.classList.add('on'); nav.classList.add('has-pill');
+    if (!shown) { shown = true; requestAnimationFrame(() => requestAnimationFrame(() => pill.classList.remove('still'))); }
+  };
+  new MutationObserver(place).observe(nav, { subtree: true, attributes: true, attributeFilter: ['aria-current'] });
+  new ResizeObserver(() => { pill.classList.add('still'); place(); requestAnimationFrame(() => pill.classList.remove('still')); }).observe(nav);
+  place();
+}
+
 /** приветствие; выбранные папки - сразу в разделы (книги открываются, если папка выбрана) */
 ctx.welcome = () => welcome(ctx, async picked => {
   for (const kind of ['comics', 'books']) {
