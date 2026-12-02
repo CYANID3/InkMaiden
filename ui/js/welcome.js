@@ -35,7 +35,7 @@ export function welcome(ctx, done) {
     action);
   const theme = () => { const t = ctx.config.theme || document.documentElement.dataset.theme || 'light';
     return h('div', { class: 'seg', role: 'group', 'aria-label': 'Тема' }, [['light', 'Светлая'], ['dark', 'Тёмная'], ['auto', 'Как в Windows']].map(([v, l]) =>
-      h('button', { type: 'button', 'aria-pressed': t === v, onclick: async () => { await ctx.set('theme', v); ctx.setTheme(v); draw(); } }, l))); };
+      h('button', { type: 'button', 'aria-pressed': t === v, onclick: () => { ctx.setTheme(v); ctx.config.theme = v; draw(); ctx.set('theme', v).catch(() => {}); } }, l))); };
 
   function draw() {
     const d = ctx.cur(), conn = d && d.connected;

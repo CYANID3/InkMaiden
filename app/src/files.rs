@@ -341,7 +341,7 @@ pub fn sleep_plan(app: tauri::State<App>, device: String, name: String) -> Resul
 }
 
 /// Иконка, ждавшая подключения в прежних версиях: снять отметку (пункт уже переложен в «На читалку»)
-#[tauri::command]
+#[tauri::command(async)]
 pub fn sleep_unpend(app: tauri::State<App>, device: String) -> Result<(), String> {
     let mut d = app.device(&device)?;
     d.sleep.pending = None;

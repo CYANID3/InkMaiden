@@ -436,7 +436,7 @@ function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;
 function loadFile(f){
   if(!f||!/^image\//.test(f.type)){toast("Это не картинка");return;}
   var url=URL.createObjectURL(f),im=new Image();
-  im.onload=function(){setSource(im);URL.revokeObjectURL(url);};
+  im.onload=function(){setSource(im);st.srcName=String(f.name||"").replace(/\.[^.]+$/,"");URL.revokeObjectURL(url);};
   im.onerror=function(){toast("Не удалось открыть картинку");};
   im.src=url;
 }
@@ -1147,7 +1147,7 @@ document.addEventListener("keydown",function(e){
   if(t&&st.tool==="text"&&(e.key==="Delete"||e.key==="Backspace")){st.texts.splice(st.sel,1);st.sel=st.texts.length-1;renderPanel();invalidate();}});
 
 var rt;window.addEventListener("resize",function(){if(window.__imSame||!innerWidth)return;clearTimeout(rt);rt=setTimeout(function(){invalidate(true);},120);});
-window.__pbw={loadFile:loadFile,setSource:setSource,snap:snap,restore:restore,orig:function(){return st.orig;},fmt:function(){return st.fmt;},exportTo:function(up){doExport(DK[0],up);},st:st,pipe:pipe,hasWorker:function(){return !!worker;},ver:function(){return ver;},full:function(){return full;},compose:compose,makeBMP:makeBMP,demo:demo,setView:setView,setTool:setTool};
+window.__pbw={srcName:function(){return st.srcName||"";},srcRef:function(){return st.src;},loadFile:loadFile,setSource:setSource,snap:snap,restore:restore,orig:function(){return st.orig;},fmt:function(){return st.fmt;},exportTo:function(up){doExport(DK[0],up);},st:st,pipe:pipe,hasWorker:function(){return !!worker;},ver:function(){return ver;},full:function(){return full;},compose:compose,makeBMP:makeBMP,demo:demo,setView:setView,setTool:setTool};
 /* ---- настройка экрана в превью ---- */
 function simKey(){return isG(st.dev)?"v":"i";}
 function syncSimUI(){var s=SIM[simKey()];["white","black","chroma","warm"].forEach(function(k){var id="sim"+k[0].toUpperCase()+k.slice(1);$(id).value=s[k];$(id+"V").textContent=k==="chroma"?s[k]+"%":s[k];});

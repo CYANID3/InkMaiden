@@ -40,18 +40,39 @@ export function editorModule(opt) {
   api.cur = () => api.C.cur();
   api.workName = () => (api.name.value || '').trim();
   api.setName = n => { api.name.value = n || ''; };
+
+  // ---- название работы: без названия - предложить своё (с подтверждением), занятое чужой работой - не затирать молча.
+  // api.current - работа, которая сейчас открыта в редакторе (открыли из «Моих работ» или уже сохранили); её
+  // пересохранение под тем же именем - обычное «Сохранить», без вопросов. Новая картинка - уже новая работа.
+  api.current = null; api.currentRef = null;
+  api.markSaved = name => { api.current = name; api.currentRef = srcRef(); api.setName(name); };
+  const srcRef = () => { try { return opt.srcRef ? opt.srcRef(api) : null; } catch (e) { return null; } };
+  api.resolveName = async () => {
+    // в редакторе уже другая картинка: это новая работа; имя в поле осталось от прежней - его не считаем введённым
+    let stale = false;
+    if (api.current && api.currentRef && api.currentRef !== srcRef()) { stale = clean(api.workName()) === api.current; api.current = null; }
+    const works = await api.list().catch(() => []);
+    const taken = new Set(works.map(w => String(w.name || '').toLowerCase()));
+    const has = n => taken.has(n.toLowerCase());
+    const free = n => { if (!has(n)) return n; for (let i = 2; ; i++) { const c = `${n} (${i})`; if (!has(c)) return c; } };
+    const typed = stale ? '' : clean(api.workName());
+    if (typed && (!has(typed) || (api.current && typed.toLowerCase() === api.current.toLowerCase()))) return typed;
+    const base = typed || clean(opt.autoName ? opt.autoName(api) : '') || `${opt.workWord || 'Работа'} ${new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}`;
+    return askName({ suggest: free(base), clash: typed || null, has });
+  };
+  const clean = n => String(n || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
   api.refreshBar = () => drawBar();
   api.list = () => call('works_list', { device: api.cur().id, kind: opt.kind });
 
   // как во всех разделах: заголовок с описанием сверху, все кнопки - в нижней строке, главная - справа
   function drawBar() {
     if (!api.bar) return;
-    fill(api.head, h('div', {}, h('h1', {}, opt.title), h('p', {}, opt.desc)), ...(opt.extra ? opt.extra(api) : []));
+    fill(api.head, h('div', {}, h('h1', {}, api.module ? api.module.title : opt.title), h('p', {}, opt.desc)), ...(opt.extra ? opt.extra(api) : []));
     if (api.applyBtn && api.applyBtn._off) api.applyBtn._off();
     api.applyBtn = Q.applyButton(api.C, () => opt.apply(api), { title: opt.applyTitle });
     fill(api.bar,
       outLine(api.cur().dirs[opt.kind]),
-      opt.help ? h('button', { class: 'btn icon-only flow-help', title: 'Как это работает', 'aria-label': 'Как это работает', onclick: () => GUIDE.about(api.C, typeof opt.help === 'function' ? opt.help() : opt.help) }, h('span', { html: icon('help') })) : null,
+      opt.help ? h('button', { class: 'btn icon-only flow-help', title: 'Как это работает', 'aria-label': 'Как это работает', onclick: () => GUIDE.about(api.C, typeof opt.help === 'function' ? opt.help(api) : opt.help) }, h('span', { html: icon('help') })) : null,
       api.name,
       h('button', { class: 'btn', title: `Сохранённые ${opt.what}${opt.tabs ? ', ' + opt.tabs(api).map(t => t.label.toLowerCase()).join(', ') : ''}`, onclick: () => works() }, h('span', { html: icon('folder') }), 'Мои работы'),
       h('button', { class: 'btn primary', onclick: () => opt.save(api) }, 'Сохранить'),
@@ -61,13 +82,13 @@ export function editorModule(opt) {
   // одна выдвижная панель на раздел: «Мои работы» и вкладки раздела (у обоев - «Из папки», у иконки - «Резервные копии»)
   function works(tabId = 'works') {
     const tabs = [{ id: 'works', label: 'Мои работы', render: worksTab }, ...(opt.tabs ? opt.tabs(api) : [])];
-    const D = drawer(opt.title, [], tabs);
+    const D = drawer(api.module ? api.module.title : opt.title, [], tabs);
     D.show(tabId);
   }
 
   function worksTab(body, D) {
     const picked = new Set(); let list = [];
-    const open = async w => { try { const r = await call('works_load', { device: api.cur().id, kind: opt.kind, name: w.name }); await opt.open(api, w, r); api.setName(w.name); D.close(); } catch (e) { toast(String(e)); } };
+    const open = async w => { try { const r = await call('works_load', { device: api.cur().id, kind: opt.kind, name: w.name }); await opt.open(api, w, r); api.setName(w.name); D.close(); api.current = w.name; api.currentRef = null; setTimeout(() => { api.currentRef = srcRef(); }, 1500); } catch (e) { toast(String(e)); } };
     const remove = async ws => {
       const one = ws.length === 1;
       const ok = await confirm(one ? `Удалить «${ws[0].name}»?` : `Удалить выбранные (${ws.length})?`,
@@ -99,6 +120,7 @@ export function editorModule(opt) {
 
   const mod = {
     id: opt.id, title: opt.title, hint: opt.hint, icon: opt.icon, full: true,
+    refresh: () => api.refreshBar(),
     mount(main, ctx) {
       api.C = ctx;
       api.name = h('input', { class: 'input', placeholder: 'Название работы', 'aria-label': 'Название работы', style: { width: '200px' } });
@@ -107,7 +129,9 @@ export function editorModule(opt) {
       api.bar = h('div', { class: 'actions tool-actions' });
       main.append(h('div', { class: 'tool-page' }, api.head, api.frame, api.bar));
       drawBar();
-      api.off.push(ctx.onDevices(() => { drawBar(); try { api.frame.contentDocument.documentElement.dataset.theme = ctx.theme(); } catch (e) {} }));
+      api.off.push(ctx.onDevices(() => drawBar()));
+      // тема - сразу во встроенный редактор (без перестройки нижней строки)
+      api.off.push(ctx.onTheme(t => { try { api.frame.contentDocument.documentElement.dataset.theme = t; } catch (e) {} }));
       if (opt.mount) opt.mount(api);
     },
     async drop(paths) {
@@ -176,3 +200,31 @@ export const confirm = (title, text, yes) => dialog(close => h('div', { class: '
   h('div', { class: 'dlg-foot' }, h('button', { class: 'btn', autofocus: true, onclick: () => close(false) }, 'Отмена'),
     h('button', { class: DANGER.test(String(yes)) ? 'btn danger-solid' : 'btn primary', onclick: () => close(true) }, yes))));
 
+
+
+/** окно «Как назвать работу»: своё имя предложено и выделено; если введённое имя уже занято - предупреждение и
+ *  кнопка «Заменить». clash - имя, которое ввели, но оно занято другой работой (тогда есть «Заменить «…»»).
+ *  Возвращает имя или null (отмена). */
+function askName({ suggest, clash, has }) {
+  return dialog(close => {
+    const inp = h('input', { class: 'input', value: suggest, 'aria-label': 'Название работы', maxlength: 80 });
+    const note = h('p', { class: 'sub name-note' });
+    const ok = h('button', { class: 'btn primary' }, 'Сохранить');
+    const sync = () => { const v = inp.value.trim(), busy = v && has(v);
+      ok.disabled = !v; ok.textContent = busy ? 'Заменить' : 'Сохранить'; ok.classList.toggle('danger-solid', !!busy);
+      note.textContent = !v ? 'Введите название.' : busy ? `Работа «${v}» уже есть - сохранение заменит её.` : 'Под этим именем работа появится в «Моих работах».'; };
+    const go = () => { const v = inp.value.trim(); if (v) close(v); };
+    inp.addEventListener('input', sync); inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+    ok.addEventListener('click', go); sync();
+    setTimeout(() => { inp.focus(); inp.select(); }, 30);
+    return h('div', { class: 'dlg name-dlg' },
+      h('h2', {}, clash ? `Работа «${clash}» уже есть` : 'Как назвать работу?'),
+      h('p', {}, clash ? 'Можно сохранить под другим именем - его я уже подобрала - или заменить старую работу.' : 'Название пустое - я предложила своё. Можно оставить или поменять.'),
+      inp, note,
+      h('div', { class: 'dlg-foot' },
+        h('button', { class: 'btn quiet', onclick: () => close(null) }, 'Отмена'),
+        h('span', { class: 'grow' }),
+        clash ? h('button', { class: 'btn', onclick: () => close(clash) }, `Заменить «${clash.length > 24 ? clash.slice(0, 23) + '…' : clash}»`) : null,
+        ok));
+  });
+}

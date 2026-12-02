@@ -51,7 +51,12 @@ function general() {
         : h('p', { class: 'hint', style: { margin: 0 } }, 'Читалок пока нет - подключите PocketBook по USB.')),
     h('section', { class: 'panel' }, h('h2', {}, 'Тема'),
       h('div', { class: 'seg', role: 'group', 'aria-label': 'Тема' },
-        [['light', 'Светлая'], ['dark', 'Тёмная'], ['auto', 'Как в Windows']].map(([v, t]) => h('button', { 'aria-pressed': theme === v, onclick: async () => { C.setTheme(v); await C.set('theme', v); render(); } }, t)))),
+        [['light', 'Светлая'], ['dark', 'Тёмная'], ['auto', 'Как в Windows']].map(([v, t]) => h('button', { 'aria-pressed': theme === v, onclick: () => { C.setTheme(v); C.config.theme = v; render(); C.set('theme', v).catch(() => {}); } }, t)))),
+    // как называть раздел картинок на экран сна: кто-то привык к «обоям», кто-то - к «заставкам»
+    h('section', { class: 'panel' }, h('h2', {}, 'Раздел картинок'),
+      h('p', { class: 'hint', style: { margin: '0 0 10px' } }, 'Как называть раздел с картинками на экран выключенной читалки.'),
+      h('div', { class: 'seg', role: 'group', 'aria-label': 'Название раздела картинок' },
+        [['wall', 'Обои'], ['screens', 'Заставки']].map(([v, t]) => h('button', { 'aria-pressed': (C.config.wallLabel || 'wall') === v, onclick: () => { C.config.wallLabel = v; C.wallLabel(v).catch(() => {}); render(); } }, t)))),
     h('section', { class: 'panel' }, h('h2', {}, 'Удобства'),
       toggle('autoSave', 'Запоминать новые читалки', 'Подключили новую читалку - программа её запомнит и узнает в следующий раз.'),
       toggle('backup', 'Сохранять прежнюю иконку сна', 'Перед заменой старая иконка копируется на компьютер - её можно вернуть.'),

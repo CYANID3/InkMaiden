@@ -30,6 +30,11 @@ const ALL = [...MODULES, ...FOOT];
 
 // подписчик с ошибкой не должен ломать остальных
 const notify = () => ctx.subs.forEach(f => { try { f(ctx.dev); } catch (e) { console.error(e); } });
+// скрытые разделы не перестраиваются на каждое изменение читалок: отметка «устарело», а работа - когда раздел откроют
+// (раньше смена темы или настройка папки заставляли все открывавшиеся разделы перечитывать диски и перерисовываться)
+const PENDING = new Map(); // page-host → Set обработчиков (каждый - один раз)
+const hostOf = el => el && el.closest ? el.closest('.page-host') : null;
+const themeSubs = new Set();
 
 const ctx = {
   info: null, dev: { devices: [], unknown: [] }, subs: new Set(),
@@ -46,6 +51,12 @@ const ctx = {
     return ctx.dev;
   },
   onDevices(f) { ctx.subs.add(f); return () => ctx.subs.delete(f); },
+  /** как onDevices, но для раздела: пока он скрыт - только запомнить, выполнить при показе */
+  onDevicesLive(root, f) { const sub = ctx.live(root, f); ctx.subs.add(sub); return () => ctx.subs.delete(sub); },
+  /** обёртка обработчика раздела: пока раздел скрыт - отложить до показа (повторы схлопываются) */
+  live(root, f) { return () => { const host = hostOf(root); if (host && host.hidden) { if (!PENDING.has(host)) PENDING.set(host, new Set()); PENDING.get(host).add(f); } else f(ctx.dev); }; },
+  /** смена темы - только тем, кому она нужна (встроенные редакторы), без перестройки разделов */
+  onTheme(f) { themeSubs.add(f); return () => themeSubs.delete(f); },
   /** текущая читалка (сохранённая) или null */
   cur() { return ctx.dev.devices.find(d => d.id === ctx.config.current) || null; },
   device: id => ctx.dev.devices.find(d => d.id === id) || (ctx.dev.local && ctx.dev.local.id === id ? ctx.dev.local : null),
@@ -79,7 +90,7 @@ window.inkmaidenCtx = ctx; // для встроенных редакторов (
 function setTheme(t) {
   try { localStorage.setItem('inkmaiden-theme', t); } catch (e) {}
   document.documentElement.dataset.theme = t === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t;
-  notify();
+  themeSubs.forEach(f => { try { f(ctx.theme()); } catch (e) { console.error(e); } });
 }
 
 /* ---------- читалка без метки, а такая модель уже сохранена: после сброса или форматирования метка пропадает.
@@ -231,7 +242,9 @@ function show(id) {
   main.classList.toggle('full', !!m.full);
   current = m; gate();
   let el = pages.get(m.id);
-  if (el) { el.hidden = false; main.scrollTop = +el.dataset.scroll || 0; if (m.show) m.show(); }
+  if (el) { el.hidden = false; main.scrollTop = +el.dataset.scroll || 0;
+    const p = PENDING.get(el); if (p) { PENDING.delete(el); p.forEach(f => { try { f(ctx.dev); } catch (e) { console.error(e); } }); }
+    if (m.show) m.show(); }
   else if (m.id === 'settings' || ctx.cur() || (LOCAL_OK.has(m.id) && ctx.work())) {
     el = h('div', { class: 'page-host' }); main.append(el); pages.set(m.id, el); main.scrollTop = 0;
     m.mount(el, ctx);
@@ -255,8 +268,19 @@ function sanitize(cfg) {
   if (cfg.books && 'root' in cfg.books && typeof cfg.books.root !== 'string') delete cfg.books.root;
   if (cfg.history) for (const k of Object.keys(cfg.history)) if (!Array.isArray(cfg.history[k])) delete cfg.history[k];
 }
+/* «Обои» или «Заставки» - как называть раздел картинок на экран выключенной читалки (Настройки → Общие) */
+const WALL = { wall: ['Обои', 'заставки под экран'], screens: ['Заставки', 'картинки на экран сна'] };
+function wallLabel() {
+  const m = ALL.find(x => x.id === 'wallpapers'); if (!m) return;
+  const [t, hint] = WALL[ctx.config.wallLabel] || WALL.wall; m.title = t; m.hint = hint;
+  const b = document.querySelector('.nav-item[data-id="wallpapers"]');
+  if (b) { b.title = `${t}: ${hint}`; const bb = b.querySelector('b'); if (bb) bb.textContent = t; const sm = b.querySelector('small'); if (sm) sm.textContent = hint; }
+  if (m.refresh) m.refresh(); // заголовок открытого раздела
+}
+ctx.wallLabel = v => { ctx.config.wallLabel = v; wallLabel(); return ctx.set('wallLabel', v); }; // сразу на экране, запись - следом
 async function start() {
   await ctx.refresh();
+  wallLabel();
   $('#ver').textContent = `Версия ${ctx.info.version}`;
   const item = (m, cls = '') => h('button', { class: 'nav-item ' + cls, 'data-id': m.id, title: m.hint ? `${m.title}: ${m.hint}` : m.title, onclick: () => show(m.id) },
     h('span', { html: icon(m.icon) }), h('b', {}, m.title, m.id === 'uploads' ? h('i', { class: 'badge', id: 'up-badge', hidden: true }) : null), m.hint ? h('small', {}, m.hint) : null);

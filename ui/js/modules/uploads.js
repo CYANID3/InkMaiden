@@ -22,7 +22,7 @@ export default {
   id: 'uploads', title: 'Отправка', hint: 'всё, что запишется на читалку', icon: 'apply',
   mount(main, ctx) {
     C = ctx; root = h('div', { class: 'page' }); main.append(root);
-    offs.push(ctx.onDevices(() => { if (root.isConnected && !R) { P = null; render(); } }), Q.onChange(() => { if (root.isConnected && !R) { P = null; render(); } }));
+    offs.push(ctx.onDevicesLive(root, () => { if (root.isConnected && !R) { P = null; render(); } }), Q.onChange(ctx.live(root, () => { if (root.isConnected && !R) { P = null; render(); } })));
     on('queue://progress', p => { if (R) { R.p = p; drawRun(); } }).then(u => offs.push(u));
     render();
   },
