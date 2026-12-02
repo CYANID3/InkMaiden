@@ -962,3 +962,20 @@ main.js держит по контейнеру `.page-host` на раздел и
 - comics setMode: aria-pressed сразу, comics_mode_opt кэшируется по reader|mode, пересчёт через later() (rAF + setTimeout).
 - upload.js flowBar: o.heavy (больше 200 строк) - карточка «Собираю…» без задержки появления.
 - Rust: app_info, config_set, config_reset, config_delete_all, sleep_unpend → #[tauri::command(async)] (не главный поток).
+
+## 1.19.34 - защита от случайностей и плавность
+- Закрытие посреди записи: api.js call() считает команды записи (WRITES) и сообщает app_busy(true/false)
+  (снятие - через 1,5 с тишины: книги и тома пишутся по одной). main.rs on_window_event CloseRequested: если BUSY или
+  идут jobs «queue»/«run» - prevent_close + событие app://close-ask; окно спрашивает: app_exit (отмена задач, 400 мс,
+  exit) или app_close_keep. Второй крестик в течение 10 с закрывает без вопросов - на случай, если окно не отвечает.
+- Клавиши браузера: ICoreWebView2Settings3::SetAreBrowserAcceleratorKeysEnabled(false) в setup (webview2-com 0.39,
+  windows 0.62 - те же версии, что у Tauri); в main.js тот же отсев keydown для проверки в браузере.
+- files.rs queue_run: sweep_tmp(папка) - перед первой записью в папку удаляются «*.inkmaiden-tmp» (обрывки прошлых
+  записей). Пропала корневая папка читалки - одна ошибка «Читалку отключили…» и выход из цикла.
+- editor.js: opt.has(api) - «Сохранить» неактивна без картинки; редакторы зовут bridge.srcChanged() (событие im-src),
+  когда картинка появилась (wallpaper.html - вместе с классом no-img, sleep.html - когда найден рисунок S.bbox).
+- books.js select(): быстрый путь - класс .picked и замена .inspector, без render() списка (строки с data-i).
+  S.picked: подсветка только после выбора щелчком. Первое сканирование - busy() на пустом .panel.scan-wait.
+- sleep.html: пример разбирается после первого кадра (было ~200 мс подвисания при первом открытии).
+- theme.css: правые колонки - mask-image с --fade-end, анимация по scroll(self): затухание, пока есть что листать.
+

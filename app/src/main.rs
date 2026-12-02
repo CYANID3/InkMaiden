@@ -122,6 +122,29 @@ fn config_delete_all(app: tauri::State<App>) -> Result<(), String> {
 #[tauri::command]
 fn window_ready(w: tauri::WebviewWindow) { let _ = w.show(); let _ = w.set_focus(); }
 
+/// Защита от закрытия посреди записи. Окно сообщает «идёт запись» (app_busy), и тогда крестик не закрывает
+/// программу сразу, а спрашивает. Второй крестик в течение 10 секунд закрывает без вопросов - на случай,
+/// если окно почему-то не отвечает.
+static BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static ASKED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+fn now_ms() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0) }
+
+#[tauri::command]
+fn app_busy(on: bool) { BUSY.store(on, std::sync::atomic::Ordering::SeqCst) }
+
+/// «Продолжить запись»: следующий крестик снова спросит
+#[tauri::command]
+fn app_close_keep() { ASKED.store(0, std::sync::atomic::Ordering::SeqCst) }
+
+/// «Остановить и закрыть»: отменить фоновые задачи, дать им дописать текущий файл, выйти
+#[tauri::command(async)]
+fn app_exit(h: tauri::AppHandle) {
+    let app = h.state::<App>();
+    for id in app.jobs.active() { app.jobs.cancel(&id) }
+    std::thread::sleep(std::time::Duration::from_millis(400));
+    h.exit(0);
+}
+
 #[tauri::command]
 fn job_cancel(app: tauri::State<App>, id: String) { app.jobs.cancel(&id) }
 
@@ -158,13 +181,37 @@ fn main() {
                 usb: Mutex::new(devices::UsbState::default()),
             });
             devices::watch(a.handle().clone());
+            // клавиши браузера (F5 / Ctrl+R перезагружают окно - теряются правки, Ctrl+P печать, Ctrl+F поиск) - выключить,
+            // в том числе внутри редакторов обоев и иконок. Копировать/вставить остаются
+            #[cfg(windows)]
+            if let Some(w) = a.get_webview_window("main") {
+                let _ = w.with_webview(|wv| unsafe {
+                    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings3;
+                    use windows::core::Interface;
+                    if let Ok(s) = wv.controller().CoreWebView2().and_then(|c| c.Settings()) {
+                        if let Ok(s3) = s.cast::<ICoreWebView2Settings3>() { let _ = s3.SetAreBrowserAcceleratorKeysEnabled(false); }
+                    }
+                });
+            }
             // запасной путь: если интерфейс почему-то не сообщил о готовности - окно всё равно появится
             let hw = a.handle().clone();
             std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_millis(2500)); if let Some(w) = hw.get_webview_window("main") { if !w.is_visible().unwrap_or(true) { let _ = w.show(); } } });
             Ok(())
         })
+        .on_window_event(|w, e| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = e {
+                use std::sync::atomic::Ordering::SeqCst;
+                let busy = BUSY.load(SeqCst) || w.state::<App>().jobs.active().iter().any(|j| j == "queue" || j == "run");
+                if busy && now_ms().saturating_sub(ASKED.load(SeqCst)) > 10_000 {
+                    api.prevent_close();
+                    ASKED.store(now_ms(), SeqCst);
+                    use tauri::Emitter;
+                    let _ = w.emit("app://close-ask", ());
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
-            app_info, config_set, config_reset, config_delete_all, job_cancel, window_ready,
+            app_info, config_set, config_reset, config_delete_all, job_cancel, window_ready, app_busy, app_close_keep, app_exit,
             devices::devices_state, devices::local_ready, devices::local_adopt, devices::device_update, devices::device_forget, devices::device_claim, devices::device_merge, devices::device_orphans, devices::device_rename, devices::device_diag_load, devices::devices_forget_all, devices::device_details, devices::diag_install, devices::diag_remove, devices::device_eject,
             files::read_image, books::books_cover_keep, books::books_file_info, books::books_file_parts, books::books_file_part, apps::apps_list, apps::apps_import, apps::apps_forget,
             files::works_save, files::works_list, files::works_load, files::works_delete,

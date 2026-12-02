@@ -26,4 +26,7 @@ sha2 = "0.10"
 image = { version = "0.25", default-features = false, features = ["png", "ico", "bmp", "jpeg", "gif", "webp"] }
 
 [target.'cfg(windows)'.dependencies]
+# отключить клавиши браузера в окне (F5, Ctrl+R, Ctrl+P, Ctrl+F): те же версии, что у Tauri
+webview2-com = "0.39"
+windows = "0.62"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Ioctl", "Win32_System_IO", "Win32_Security", "Win32_System_WindowsProgramming", "Win32_UI_Shell"] }

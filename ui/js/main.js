@@ -303,6 +303,17 @@ async function start() {
   Q.onChange(badge); ctx.onDevices(badge); badge();
   onDrop(paths => current && current.drop && current.drop(paths), hot => current && current.hover && current.hover(hot));
   on('devices://changed', () => ctx.refreshDevices().catch(e => toast(String(e))));
+  // крестик посреди записи: Rust не закрыл окно и спрашивает здесь
+  let asking = false;
+  on('app://close-ask', async () => {
+    if (asking) return; asking = true;
+    const stop = await dialog(close => h('div', { class: 'dlg' }, h('h2', {}, 'Идёт запись'),
+      h('p', { style: { margin: 0 } }, 'Файлы сейчас записываются на читалку или в папку. Если закрыть программу, запись остановится: уже записанное останется, остальное - нет.'),
+      h('div', { class: 'dlg-foot' }, h('button', { class: 'btn primary', autofocus: true, onclick: () => close(false) }, 'Продолжить запись'),
+        h('button', { class: 'btn danger-solid', onclick: () => close(true) }, 'Остановить и закрыть'))));
+    asking = false;
+    if (stop) call('app_exit').catch(() => {}); else call('app_close_keep').catch(() => {});
+  });
   // иконка сна, ждавшая подключения в прежних версиях, - пунктом в «Отправку» (сама больше ничего не ставится)
   const unpend = async () => { const d = ctx.cur(); if (!d || !d.sleep || !d.sleep.pending) return;
     await Q.add(ctx, [{ src: `${d.dirs.sleep}\\${d.sleep.pending}`, dst: 'system/resources', kind: 'sleep', work: d.sleep.pending, label: `Иконка сна «${d.sleep.pending}»` }], { quiet: true });
@@ -363,5 +374,15 @@ addEventListener('contextmenu', e => {
   const b = row && row.querySelector('.hist > .btn[aria-haspopup]');
   if (b && b.getAttribute('aria-expanded') !== 'true') b.click();
 });
+// клавиши браузера, которые в программе только мешают: F5 / Ctrl+R (перезагрузка - теряются правки и выбор),
+// Ctrl+P (печать), Ctrl+F (поиск браузера), Ctrl+колесо и Ctrl +/- (масштаб окна), Ctrl+S, Ctrl+U, F7 (каретка)
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase(), c = e.ctrlKey || e.metaKey;
+  if (k === 'f5' || k === 'f7' || k === 'browserrefresh' || (c && ['r', 'p', 'f', 's', 'u', 'g', 'j', 'h', '+', '=', '-', '0'].includes(k) && !e.altKey)) {
+    if (c && k === 'f' && e.target.closest && e.target.closest('input, textarea')) return;
+    e.preventDefault();
+  }
+}, true);
+addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
 // двойной щелчок по строке открывает её - без выделения слов
 addEventListener('mousedown', e => { if (e.detail > 1 && !e.target.closest('input, textarea, [contenteditable], .selectable')) e.preventDefault(); });

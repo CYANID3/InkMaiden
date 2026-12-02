@@ -8,6 +8,8 @@ const cur = () => ctx().cur();
 
 window.inkmaidenBridge = {
   toast,
+  /** редактор: картинка выбрана или сменилась */
+  srcChanged: () => dispatchEvent(new Event('im-src')),
   theme: () => document.documentElement.dataset.theme,
   // подписки редактора снимаются, когда раздел закрывается (iframe удалён) - см. drop()
   subs: [],

@@ -52,6 +52,7 @@ export default editorModule({
   srcRef: api => api.win().__pbw.srcRef(),
   autoName: api => api.win().__pbw.srcName(),
   workWord: 'Обои',
+  has: api => !!ready(api),
   save: api => exportNow(api, false),
   apply: async api => { if (!ready(api)) return true; return exportNow(api, true); },
   queueWork: (api, w) => Q.add(api.C, items(api, [w]), { quiet: true }),

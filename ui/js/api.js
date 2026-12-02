@@ -6,11 +6,26 @@ async function getMock() { if (!mock) mock = await import('../../dev/mock.js'); 
 
 
 export async function call(cmd, args = {}) {
+  const w = WRITES.has(cmd); if (w) writing(1);
   try {
     if (T) return await T.core.invoke(cmd, args);
     return await (await getMock()).call(cmd, args);
   } catch (e) { throw human(e); }
+  finally { if (w) writing(-1); }
 }
+
+/* Защита от закрытия посреди записи: пока идёт запись на читалку или в папки, программа знает об этом,
+ * и крестик спрашивает «Остановить и закрыть?». Отметка снимается через 1,5 с тишины - книги и тома
+ * пишутся по одной, и между ними окно не должно «забывать», что работа идёт. */
+const WRITES = new Set(['queue_run', 'books_process', 'comics_run', 'desktop_apply', 'desktop_restore', 'desktop_icon_save',
+  'sleep_install', 'sleep_restore', 'works_save', 'apps_import', 'backups_restore_book', 'copy_files', 'ready_remove', 'diag_install', 'diag_remove', 'update_install']);
+let inFlight = 0, busyOn = false, offT = 0;
+function writing(d) {
+  inFlight += d; clearTimeout(offT);
+  if (inFlight > 0 && !busyOn) { busyOn = true; if (T) T.core.invoke('app_busy', { on: true }).catch(() => {}); }
+  if (inFlight === 0 && busyOn) offT = setTimeout(() => { busyOn = false; if (T) T.core.invoke('app_busy', { on: false }).catch(() => {}); }, 1500);
+}
+export const isWriting = () => busyOn;
 
 /* Ошибки системы - человеческими словами: что случилось и что делать. Подробности (код Windows) - только в консоль.
  * Своё начало сообщения («Не удалось записать книгу.pdf») остаётся, меняется только системная часть. */

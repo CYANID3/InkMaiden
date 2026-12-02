@@ -75,7 +75,9 @@ export function editorModule(opt) {
       opt.help ? h('button', { class: 'btn icon-only flow-help', title: 'Как это работает', 'aria-label': 'Как это работает', onclick: () => GUIDE.about(api.C, typeof opt.help === 'function' ? opt.help(api) : opt.help) }, h('span', { html: icon('help') })) : null,
       api.name,
       h('button', { class: 'btn', title: `Сохранённые ${opt.what}${opt.tabs ? ', ' + opt.tabs(api).map(t => t.label.toLowerCase()).join(', ') : ''}`, onclick: () => works() }, h('span', { html: icon('folder') }), 'Мои работы'),
-      h('button', { class: 'btn primary', onclick: () => opt.save(api) }, 'Сохранить'),
+      // без картинки сохранять нечего: кнопка неактивна, подсказка - что сделать
+      (() => { let none = false; if (opt.has) { try { none = !opt.has(api); } catch (e) { none = true; } }
+        return h('button', { class: 'btn primary', disabled: none, title: none ? 'Сначала выберите картинку' : null, onclick: () => opt.save(api) }, 'Сохранить'); })(),
       api.applyBtn);
   }
 
@@ -130,6 +132,8 @@ export function editorModule(opt) {
       main.append(h('div', { class: 'tool-page' }, api.head, api.frame, api.bar));
       drawBar();
       api.off.push(ctx.onDevices(() => drawBar()));
+      // редактор сообщает, что картинка выбрана или сменилась - «Сохранить» становится доступной
+      const onSrc = () => drawBar(); addEventListener('im-src', onSrc); api.off.push(() => removeEventListener('im-src', onSrc));
       // тема - сразу во встроенный редактор (без перестройки нижней строки)
       api.off.push(ctx.onTheme(t => { try { api.frame.contentDocument.documentElement.dataset.theme = t; } catch (e) {} }));
       if (opt.mount) opt.mount(api);

@@ -271,7 +271,9 @@ button:active:not(:disabled),.btn:active{transform:scale(.97)}
 @keyframes im-fade{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}}
 /* 1.19.28: без картинки настройки и строка вида неактивны, вверху панели - что сделать сначала */
-.no-img #panel > *, .no-img #rail button, .no-img .viewbar > :not(label):not(.info):not(.spacer){opacity:.42;pointer-events:none}
+/* 1.19.34: настройки без картинки не показываются вовсе (раньше - колонка серых кнопок), остаётся одна строка подсказки */
+.no-img #panel > *{display:none}
+.no-img #rail button, .no-img .viewbar > :not(label):not(.info):not(.spacer){opacity:.42;pointer-events:none}
 .no-img #panel::before{content:"Сначала выберите картинку - настройки станут доступны.";display:block;margin:14px 16px 4px;padding:10px 12px;border-radius:10px;background:var(--bg);color:var(--fg);font-size:13px;line-height:1.4}
 </style>
 <script>
@@ -847,7 +849,7 @@ function setView(v){
   hideLens();layoutAll();draw();
 }
 function info(){
-  document.body.classList.toggle("no-img",!st.src); // без картинки настройки неактивны - сначала выбрать картинку
+  document.body.classList.toggle("no-img",!st.src); if(!!st.src!==st._had){st._had=!!st.src;if(IM&&IM.srcChanged)IM.srcChanged();} // окно: «Сохранить» доступна, когда картинка есть // без картинки настройки неактивны - сначала выбрать картинку
   var el=$("info");if(!st.src){el.innerHTML="Откройте картинку, чтобы начать";return;}
   var d=D(),z=st.z,q=z>1.5?'<span class="warn">растянута ×'+z.toFixed(1)+', может быть мыльно</span>':z>1.001?'<span class="warn">немного растянута</span>':'<span class="ok">без потери качества</span>';
   el.innerHTML="<b>"+d.W+"×"+d.H+"</b> · масштаб "+Math.round(z*100)+"% · "+q;
