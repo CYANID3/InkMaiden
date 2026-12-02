@@ -1195,3 +1195,9 @@ body.welcoming .top #nav, body.welcoming .top #nav-foot, body.welcoming .top #cu
    и без тёмного текста на тёмной панели */
 .nav-pill { transition-duration: .32s, .32s, .32s, .2s; }
 .top #nav.has-pill .nav-item[aria-current="page"]:not(.nav-apply) { transition: color .14s ease .07s; }
+/* окно «Как назвать работу» */
+.name-dlg { display: grid; gap: 10px; width: min(460px, 86vw); }
+.name-dlg h2 { margin: 0; } .name-dlg > p { margin: 0; color: var(--ink-2); }
+.name-dlg .input { width: 100%; box-sizing: border-box; font-size: 15px; height: 42px; }
+.name-dlg .name-note { margin: -4px 0 4px; font-size: 13px; color: var(--muted); }
+dialog:has(.name-dlg) { width: min(500px, 92vw); } .name-dlg { width: auto; }

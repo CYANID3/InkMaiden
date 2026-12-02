@@ -59,6 +59,9 @@ export default editorModule({
   id: 'sleep', title: 'Иконка сна', hint: 'картинка на экране сна', icon: 'moon', kind: 'sleep', what: 'иконки',
   desc: 'Картинка, которую читалка показывает, когда спит. Прежняя сохранится на компьютере.',
   src: 'tools/sleep.html',
+  srcRef: api => api.win().__pbs.srcRef(),
+  autoName: api => api.win().__pbs.srcName(),
+  workWord: 'Иконка',
   applyTitle: 'Сохранить иконку и добавить установку в «Отправку»',
   help: () => ({ title: 'Иконка сна: как это работает', chapter: 'sleep', art: pathAnim('sleep'), lines: ['Выберите картинку - лучше всего чёрный рисунок на белом фоне. Однотонный фон уберётся сам.',
     '«Подправить» - докрасить или стереть кистью, «Место» - где иконка будет на экране.', '«На читалку» сохраняет иконку и добавляет установку в «Отправку». Прежняя иконка сохранится на компьютере.',
@@ -81,13 +84,14 @@ export default editorModule({
 async function save(api, up) {
   const w = api.win().__pbs;
   if (!w || !w.has()) { toast('Сначала откройте картинку'); return false; }
-  let name = api.workName();
-  if (!name) { name = `Иконка ${new Date().toLocaleDateString('ru-RU')}`; api.setName(name); }
+  const name = await api.resolveName();
+  if (!name) return false; // отменили - ничего не сохраняем
   try {
     const files = w.files();
     await call('works_save', { device: api.cur().id, kind: 'sleep', name,
       files: await Promise.all(files.map(async ([n, b]) => ({ name: n, data: await toB64(b) }))),
       project: await w.state(), source: canvasB64(w.source()), thumb: await thumbOf(files[0][1], 240) });
+    api.markSaved(name);
     if (up) { await Q.add(api.C, [sleepItem(api.cur(), name)], { quiet: true }); return true; }
     toast(`Сохранено в «Мои работы»: ${name}`);
   } catch (e) { toast(String(e.message || e)); }

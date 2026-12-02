@@ -108,11 +108,14 @@ export default {
   id: 'desktop', title: 'Рабочий стол', hint: 'приложения на читалке', icon: 'grid',
   async mount(main, ctx) {
     C = ctx; root = h('div', { class: 'page' }); main.append(root);
+    // рабочий стол перечитывать с читалки, только если сменилась читалка или её подключение
+    const devKey = () => { const w = C.cur(); return w ? `${w.id}|${w.connected || ''}` : ''; }; let seenDev = devKey();
     S = { data: null, loading: true, group: '@General', draft: structuredClone(draftAll()[ctx.cur().id] || blankDraft()) };
-    offs.push(ctx.onDevices(() => { if (root.isConnected) load(); }), Q.onChange(() => { if (root.isConnected) render(); }));
+    offs.push(ctx.onDevicesLive(root, () => { if (!root.isConnected) return; const k = devKey(); if (k !== seenDev) { seenDev = k; load(); } else render(); }), Q.onChange(ctx.live(root, () => { if (root.isConnected) render(); })));
     render(); load();
   },
-  show() { load(); },
+  // при возврате в раздел - не перечитывать читалку каждый раз (это чтение с USB): только если прошло больше минуты
+  show() { if (!S || !S.loadedAt || Date.now() - S.loadedAt > 60000) load(); },
   unmount() { offs.forEach(f => f && f()); offs = []; },
 };
 
@@ -123,7 +126,7 @@ async function load() {
   try {
     S.data = await Promise.race([call('desktop_read', { device: C.cur().id }),
       new Promise((_, rej) => setTimeout(() => rej(new Error('Читалка долго не отвечает - нажмите «Обновить» ещё раз или переподключите её.')), 20000))]);
-    S.err = null;
+    S.err = null; S.loadedAt = Date.now();
   } catch (e) { S.err = String(e.message || e); if (!S.data) S.data = { source: 'none' }; }
   S.loading = false;
   try { prune(); } catch (e) { console.error(e); }

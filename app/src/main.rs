@@ -86,7 +86,7 @@ fn writable(dir: &Path) -> bool {
     ok
 }
 
-#[tauri::command]
+#[tauri::command(async)] // не в главном потоке: запись на диск не подвешивает окно
 fn app_info(app: tauri::State<App>) -> Value {
     json!({
         "version": env!("CARGO_PKG_VERSION"),
@@ -102,15 +102,15 @@ fn app_info(app: tauri::State<App>) -> Value {
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)] // не в главном потоке: запись на диск не подвешивает окно
 fn config_set(app: tauri::State<App>, key: String, value: Value) -> Result<(), String> { app.config.set(&key, value).map_err(|e| e.to_string()) }
 
 /// Сбросить общие настройки (Config.json). Читалки и готовые файлы остаются.
-#[tauri::command]
+#[tauri::command(async)] // не в главном потоке: запись на диск не подвешивает окно
 fn config_reset(app: tauri::State<App>) -> Result<(), String> { app.config.reset().map_err(|e| e.to_string()) }
 
 /// Удалить все файлы настроек: Config.json и папку Readers. Готовые файлы остаются.
-#[tauri::command]
+#[tauri::command(async)] // не в главном потоке: запись на диск не подвешивает окно
 fn config_delete_all(app: tauri::State<App>) -> Result<(), String> {
     app.config.reset().map_err(|e| e.to_string())?;
     app.store().forget_all().map_err(|e| e.to_string())?;

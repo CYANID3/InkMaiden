@@ -23,6 +23,7 @@ const screen = () => { const sc = C.work().reader.screen; return { W: sc.width, 
 const outDir = () => C.work().dirs.books;
 const ed = i => { const e = S.ed[i] || (S.ed[i] = { meta: {}, parts: {}, image: null }); if (!e.drop) e.drop = {}; return e; };
 // своя картинка-обложка: файл на компьютере (переживает «Обновить» и перезапуск) - ключ по папке и пути книги
+const devKey = () => { const w = C.work(); return w ? `${w.code}|${w.id}|${w.connected || ''}|${JSON.stringify(w.dirs || {})}|${JSON.stringify(w.readerDirs || {})}` : ''; };
 const imgKey = it => `${S.root}|${String(it.rel).replace(/\\/g, '/')}`;
 const imgPath = it => (S.images || {})[imgKey(it)] || null;
 const hash = t => { let a = 5381, b = 52711; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = (a * 33) ^ c; b = (b * 33) ^ c; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); };
@@ -84,7 +85,8 @@ export default {
     // папку поменяли в «Настройки» → «Папки» - открыть её
     const want = (C.config.books || {}).root;
     if (S && !S.busy && want && want !== S.root) { scan(want); return; }
-    if (S && S.items.length && !S.busy) refreshReady();
+    // готовое на диске сверяем не чаще раза в 15 с: частые переходы между разделами не гоняют диск
+    if (S && S.items.length && !S.busy && Date.now() - (S.readyCheckedAt || 0) > 15000) refreshReady();
   },
   async mount(main, ctx) {
     C = ctx;
@@ -94,9 +96,14 @@ export default {
     root = h('div', { class: 'page' }); main.append(root);
     unsub.push(await on('books://scan', p => { S.scanP = p; later(); }));
     // другая текущая читалка - другой размер экрана, обложки перерисовать
-    unsub.push(ctx.onDevices(() => { if (root.isConnected) { S.thumbs.clear(); render(); if (S.items.length && !S.busy) refreshReady(); } }));
+    // обложки зависят от модели читалки (размер экрана) - сбрасывать их, только если модель сменилась;
+    // готовое перечитывать, только если сменилась читалка или её папки (а не на каждое обновление списка читалок)
+    let seen = devKey();
+    unsub.push(ctx.onDevicesLive(root, () => { if (!root.isConnected) return; const k = devKey();
+      if (k.split('|')[0] !== seen.split('|')[0]) S.thumbs.clear();
+      const again = k !== seen; seen = k; render(); if (again && S.items.length && !S.busy) refreshReady(); }));
     // «ждёт отправки» у готовых - по списку «На читалку»
-    unsub.push(Q.onChange(() => { if (root.isConnected && S.view !== 'src') render(); }));
+    unsub.push(Q.onChange(ctx.live(root, () => { if (root.isConnected && S.view !== 'src') render(); })));
     await CV.ready();
     render();
     if (S.root) scan(S.root, true);
@@ -164,7 +171,7 @@ function summary() {
 function flow() {
   const d = C.work(), conn = !!d.connected, checked = conn && S.ready.length && S.ready.every(f => f.onReader != null);
   const on = S.ready.filter(f => f.onReader === 'same').length;
-  return flowBar(C, { kind: 'books', title: 'Папка с книгами', view: S.view, onView: v => { S.view = v; S.readyCur = null; render(); },
+  return flowBar(C, { kind: 'books', title: 'Папка с книгами', view: S.view, heavy: S.items.length + (S.ready || []).length > 200, onView: v => { S.view = v; S.readyCur = null; render(); },
     src: { path: S.root, count: scoped().length, fresh: S.ready.length ? fresh().length : 0, tip: `${S.root}\n${summary()}` },
     ready: { path: outDir(), count: S.ready.length, wait: checked ? S.ready.length - on : 0 },
     reader: onReaderRoot() != null ? { where: S.root.replace(/^[A-Za-z]:\\?/, '') || 'корень', count: null } : { where: d.readerDirs.books, count: conn ? on : null },
@@ -830,6 +837,7 @@ async function scan(path, quiet) {
 }
 /** что уже сохранено и что лежит в папке готового */
 async function refreshReady() {
+  S.readyCheckedAt = Date.now();
   // сначала что лежит в готовом - от этого зависят имена готовых файлов, по ним - что уже сохранено
   const out = outDir(), items = S.items;
   const [ready] = await Promise.all([call('ready_list', { dir: out, exts: [], reader: readerPath(C, 'books') }).catch(() => []), loadBackups()]);

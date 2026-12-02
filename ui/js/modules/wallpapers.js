@@ -45,10 +45,13 @@ export default editorModule({
   desc: 'Картинка на экран читалки: обрежьте, поправьте и добавьте текст.',
   src: 'tools/wallpaper.html',
   applyTitle: 'Сохранить открытые обои и добавить в «Отправку»',
-  help: () => ({ title: 'Обои: как это работает', chapter: 'wall', art: pathAnim('wall'), lines: ['Откройте картинку - рамка показывает ровно то, что поместится на экран читалки.',
+  help: api => ({ title: `${api.module.title}: как это работает`, chapter: 'wall', art: pathAnim('wall'), lines: ['Откройте картинку - рамка показывает ровно то, что поместится на экран читалки.',
     'Подвиньте и увеличьте её мышью; справа - вид, надписи и формат файла.', '«Сохранить» кладёт обои в «Мои работы» на компьютере, «На читалку» - ещё и в «Отправку».',
     'В «Отправке» нажмите «Проверить и записать». На читалке обои выбираются в её настройках.'] }),
   // редактор отдаёт картинку через мост (onWallSave) - ждём, пока сохранится
+  srcRef: api => api.win().__pbw.srcRef(),
+  autoName: api => api.win().__pbw.srcName(),
+  workWord: 'Обои',
   save: api => exportNow(api, false),
   apply: async api => { if (!ready(api)) return true; return exportNow(api, true); },
   queueWork: (api, w) => Q.add(api.C, items(api, [w]), { quiet: true }),
@@ -56,12 +59,13 @@ export default editorModule({
   mount(api) {
     B().onWallSave = async (fileName, blob, up) => {
       const w = api.win().__pbw, ext = fileName.split('.').pop();
-      const name = api.workName() || fileName.replace(/\.[^.]+$/, '');
-      api.setName(name);
+      const name = await api.resolveName();
+      if (!name) { if (api.waiting) api.waiting(false); return; } // отменили - ничего не сохраняем
       try {
         const r = await call('works_save', { device: api.cur().id, kind: 'wallpapers', name,
           files: [{ name: `${name}.${ext}`, data: await toB64(blob) }],
           project: { snap: JSON.parse(w.snap()), fmt: w.fmt() }, source: canvasB64(w.orig()), thumb: await thumbOf(blob) });
+        api.markSaved(r.name);
         if (up) await Q.add(api.C, [{ src: fileOf(api.cur(), `${name}.${ext}`), dst: api.cur().readerDirs.wallpapers, kind: 'wallpapers', label: `Обои «${r.name}»` }], { quiet: true });
         else toast(`Сохранено в «Мои работы»: ${r.name}`);
         if (api.waiting) api.waiting(true);

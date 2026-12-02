@@ -21,14 +21,14 @@ export default {
   mount(main, ctx) {
     C = ctx; root = h('div', { class: 'page' }); main.append(root);
     const d = ctx.cur(); D = d.details || null; forId = d.id;
-    off = ctx.onDevices(() => {
+    off = ctx.onDevicesLive(root, () => {
       if (!root.isConnected) return;
       const c = ctx.cur();
       if (c && (c.id !== forId || (c.connected && !loadingNow && !fresh()))) { forId = c.id; D = c.details || null; load(); }
       render();
     });
     on('details://progress', p => { stage = p; if (root.isConnected && loadingNow) { const el = root.querySelector('#det-op'); if (el) fill(el, opLine()); } }).then(u => { offP = u; });
-    offQ = Q.onChange(() => { if (root.isConnected && D) render(); });
+    offQ = Q.onChange(ctx.live(root, () => { if (root.isConnected && D) render(); }));
     render(); load();
   },
   unmount() { off && off(); offP && offP(); offQ && offQ(); },

@@ -941,3 +941,24 @@ main.js держит по контейнеру `.page-host` на раздел и
   flowBar: карточка «Собираю…» снимается и при ошибке перестройки (try/finally).
 - CSS: удалены мёртвые правила (.rail - старое боковое меню, .gd-open, .help-list, .rst, .pd-inst/.pd-slot, .up-empty-anim,
   .upd-btn, data-hl у анимации) и перекрытые дубли у анимаций обоев/иконки сна.
+
+## 1.19.33 - хотфикс названий работ
+- editor.js: api.resolveName() перед works_save. Пустое имя → окно askName с предложением (opt.autoName - имя файла
+  картинки из редактора, иначе «<opt.workWord> <дата>»), занятое - окно «уже есть» с free-именем «X (2)» и кнопкой
+  «Заменить «X»». api.current/currentRef - открытая или сохранённая работа и её картинка (opt.srcRef): пересохранение
+  той же работы без вопросов; новая картинка - новая работа, оставшееся в поле старое имя не считается введённым.
+  tools: __pbw/__pbs.srcName() и srcRef().
+- Раньше works_save молча перезаписывал работу с тем же именем (файлы и project.json).
+- main.js wallLabel(): config.wallLabel 'wall' | 'screens' → заголовок/подсказка модуля «wallpapers» в меню,
+  в заголовке раздела и в «?»; переключатель - «Настройки» → «Общие» → «Раздел картинок».
+
+### 1.19.33 - скорость
+- main.js: тема больше не вызывает notify() (раньше setTheme → все подписчики onDevices во всех смонтированных
+  разделах: books refreshReady + сброс обложек, comics refreshReady, desktop_read с читалки). Тема - ctx.onTheme(f).
+- ctx.live(root, f) / ctx.onDevicesLive(root, f): если .page-host раздела скрыт, f откладывается в PENDING
+  (host → Set, каждая один раз) и вызывается в show(). Так подписаны books, comics, desktop, uploads, device, Queue.onChange.
+- books/comics/desktop: devKey() (модель, id, connected, dirs, readerDirs) - refreshReady/load только при реальной смене.
+  books/comics show(): refreshReady не чаще раза в 15 с (S.readyCheckedAt). desktop show(): load() если старше 60 с.
+- comics setMode: aria-pressed сразу, comics_mode_opt кэшируется по reader|mode, пересчёт через later() (rAF + setTimeout).
+- upload.js flowBar: o.heavy (больше 200 строк) - карточка «Собираю…» без задержки появления.
+- Rust: app_info, config_set, config_reset, config_delete_all, sleep_unpend → #[tauri::command(async)] (не главный поток).

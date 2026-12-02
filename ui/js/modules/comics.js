@@ -123,7 +123,8 @@ export default {
     // папку поменяли в «Настройки» → «Папки» - открыть её
     const want = (C.config.comics || {}).root;
     if (S && !S.busy && want && want !== S.root) { scan(want); return; }
-    if (S && S.items.length && !S.busy) refreshReady();
+    // готовое на диске сверяем не чаще раза в 15 с: частые переходы между разделами не гоняют диск
+    if (S && S.items.length && !S.busy && Date.now() - (S.readyCheckedAt || 0) > 15000) refreshReady();
   },
   async mount(main, ctx) {
     C = ctx;
@@ -145,10 +146,14 @@ export default {
     if (!S.opt || S.opt.reader !== S.reader) S.opt = await call('comics_mode_opt', { reader: S.reader, mode: S.mode === 'custom' ? 'balanced' : S.mode });
     // сменилась текущая читалка - пересчитать под неё; подключили/отключили - обновить кнопки
     S.code = ctx.work().code;
-    unsub.push(ctx.onDevices(async () => { if (!root || !root.isConnected) return; const w = ctx.work();
-      if (w && (w.id !== S.reader || w.code !== S.code)) { S.code = w.code; await setReader(w.id); } else { render(); if (S.items.length && !S.busy) refreshReady(); } }));
-    unsub.push(Queue.onChange(() => { if (root && root.isConnected && S.view !== 'src') render(); }));
     root = h('div', { class: 'page' }); main.append(root);
+    // готовое перечитывать, только если сменились читалка или папки - не на каждое обновление списка читалок
+    const devKey = () => { const w = ctx.work(); return w ? `${w.id}|${w.connected || ''}|${JSON.stringify(w.dirs || {})}|${JSON.stringify(w.readerDirs || {})}` : ''; };
+    let seen = devKey();
+    unsub.push(ctx.onDevicesLive(root, async () => { if (!root || !root.isConnected) return; const w = ctx.work();
+      if (w && (w.id !== S.reader || w.code !== S.code)) { S.code = w.code; seen = devKey(); await setReader(w.id); return; }
+      const k = devKey(), again = k !== seen; seen = k; render(); if (again && S.items.length && !S.busy) refreshReady(); }));
+    unsub.push(Queue.onChange(ctx.live(root, () => { if (root && root.isConnected && S.view !== 'src') render(); })));
     unsub.push(await on('comics://estimate', onEstimate), await on('comics://progress', onProgress));
     render();
     if (S.root) scan(S.root, true);
@@ -188,7 +193,7 @@ function flow() {
     (S.scope && S.tplByDir && S.tplByDir[S.scope] != null ? 'своё: ' : '') + (t ? tplHuman(t) : 'как в файле'), '…');
   const n = seriesList().length;
   const parent = p => String(p || '').split(/[\\/]/).slice(0, -1).join('\\');
-  return flowBar(C, { kind: 'comics', title: 'Папка с мангой и комиксами', view: S.view, onView: v => { S.view = v; S.readyCur = null; render(); },
+  return flowBar(C, { kind: 'comics', title: 'Папка с мангой и комиксами', view: S.view, heavy: S.items.length + (S.ready || []).length > 200, onView: v => { S.view = v; S.readyCur = null; render(); },
     src: { path: S.root, label: srcLabel(), count: S.items.length, fresh: S.ready.length ? freshIdx().length : 0,
       tip: S.items.length ? `${S.root}\n${n} ${plural(n, 'серия', 'серии', 'серий')}, ${S.items.length} ${plural(S.items.length, 'том', 'тома', 'томов')}, ${size(S.total)}${renamedCount() ? `, у ${renamedCount()} поменяется название` : ''}` : S.root },
     // обе папки готового рядом (обычно PB743K3\\Manga и PB743K3\\Comics) - показать короче
@@ -252,7 +257,7 @@ function modePanel() {
     h('h2', {}, 'Насколько сжимать'),
     h('p', { class: 'hint' }, S.staleModes ? 'Вес по режимам посчитается после «Пересчитать».' : est ? `Вес тома «${shortName(S.items[S.sel])}» в каждом режиме.` : 'Считаю вес выбранного тома…'),
     h('div', { class: 'modes', role: 'group', 'aria-label': 'Режим' }, C.info.modes.map(m =>
-      h('button', { class: 'mode', 'aria-pressed': S.opt.mode === m.id, onclick: () => setMode(m.id) },
+      h('button', { class: 'mode', 'data-mode': m.id, 'aria-pressed': S.opt.mode === m.id, onclick: () => setMode(m.id) },
         h('div', { class: 'mode-top' }, h('b', {}, m.name),
           h('span', { class: 'est' }, est && est[m.id] ? `${size(est[m.id].bytes)} · ${pct(S.modeEst.size, est[m.id].bytes)}` : ''), h('small', {}, m.note)),
         // подробности - только у выбранного режима: остальные компактной строкой
@@ -264,8 +269,8 @@ function modePanel() {
 
 function fine() {
   const o = S.opt, rd = reader();
-  const set = (k, v) => { S.opt[k] = v; S.opt.mode = 'custom'; S.mode = 'custom'; changed(); };
-  const seg = (k, items) => h('div', { class: 'seg' }, items.map(([v, t]) => h('button', { 'aria-pressed': o[k] === v, onclick: () => set(k, v) }, t)));
+  const set = (k, v) => { S.opt[k] = v; S.opt.mode = 'custom'; S.mode = 'custom'; root.querySelectorAll('.mode[data-mode]').forEach(b => b.setAttribute('aria-pressed', 'false')); later(changed); };
+  const seg = (k, items) => h('div', { class: 'seg' }, items.map(([v, t]) => h('button', { 'aria-pressed': o[k] === v, onclick: e => { e.currentTarget.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === e.currentTarget))); set(k, v); } }, t)));
   const range = (k, min, max, unit = '') => h('div', { class: 'range' },
     h('input', { type: 'range', min, max, value: o[k], oninput: e => { e.target.nextSibling.value = e.target.value + unit }, onchange: e => set(k, +e.target.value) }),
     h('output', {}, o[k] + unit));
@@ -650,7 +655,19 @@ async function setReader(id) {
   if (S.opt.mode === 'custom') S.opt.reader = id; else S.opt = await call('comics_mode_opt', { reader: id, mode: S.opt.mode });
   changed(true);
 }
-async function setMode(m) { S.mode = m; S.opt = await call('comics_mode_opt', { reader: S.reader, mode: m }); changed(); }
+// выбор режима: карточка подсвечивается сразу, а перестройка страницы (на сотнях томов - заметная) - кадром позже;
+// настройки режима для читалки запоминаются - второй раз без обращения к программе
+async function setMode(m) {
+  if (S.opt && S.opt.mode === m && S.mode === m) return;
+  root.querySelectorAll('.mode[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
+  S.mode = m;
+  const key = `${S.reader}|${m}`; S._modeOpt = S._modeOpt || {};
+  const opt = S._modeOpt[key] || (S._modeOpt[key] = await call('comics_mode_opt', { reader: S.reader, mode: m }));
+  if (S.mode !== m) return; // пока ждали, выбрали другой
+  S.opt = { ...opt }; later(changed);
+}
+/** тяжёлая перерисовка после того, как браузер показал отклик на нажатие */
+const later = fn => requestAnimationFrame(() => setTimeout(fn, 0));
 function select(i) { if (S.sel === i && !S.selDir) return; S.selDir = null; S.sel = i; S.modeEst = null; render(); modeEstimates(); }
 
 // смена режима, настроек или читалки сама ничего не пересчитывает: оценка всех томов долгая и грузит процессор.
@@ -695,6 +712,7 @@ function scheduleRender() {
 
 /** что уже сохранено и что лежит в папке готового (у манги и комиксов - свои папки) */
 async function refreshReady() {
+  S.readyCheckedAt = Date.now();
   const items = S.items;
   const res = await Promise.all(KINDS.map(k => Promise.all([call('comics_done', { out: folders(k).out_dir }).catch(() => []),
     call('ready_list', { dir: folders(k).out_dir, exts: [], reader: readerPath(C, k) }).catch(() => [])])));
