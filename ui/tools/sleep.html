@@ -658,6 +658,7 @@ function buildSprite(){
   x.putImageData(id,0,0);
   S.sprite=c;
   S.bbox = x1<0 ? null : {x:x0,y:y0,w:x1-x0+1,h:y1-y0+1};
+  if((!!S.bbox)!==S._had){ S._had=!!S.bbox; if(IM&&IM.srcChanged) IM.srcChanged(); }
 }
 
 /* ---------- placement ---------- */
@@ -1181,7 +1182,8 @@ try{ setLog(localStorage.getItem("pb_log")==="1"); }catch(e){}
 renderChips();
 
 addEventListener("focus",renderChips);
-if(DEMO.startsWith("data:")) loadURL(DEMO,"пример");
+// пример разбирается после первого кадра: раздел сначала показывается, потом думает (без подвисания при открытии)
+if(DEMO.startsWith("data:")) requestAnimationFrame(()=>setTimeout(()=>{ if(!S.img) loadURL(DEMO,"пример"); },0));
 if(document.fonts) document.fonts.ready.then(()=>render(true));
 
 document.getElementById("openOther").addEventListener("click",()=>document.getElementById("file").click());

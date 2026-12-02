@@ -862,7 +862,7 @@ td.name b .chip { margin-left: 8px; vertical-align: 1px; }
 .blist .item, .dk-row { user-select: none; -webkit-user-select: none; }
 
 /* готовое: строка, которая сейчас открыта справа */
-.ready-row.picked { background: var(--olive-wash); }
+
 .ready-row .rck { cursor: pointer; }
 
 /* кружки выбора - только в режиме «Выбрать несколько» */
@@ -1168,7 +1168,6 @@ input, textarea, select, [contenteditable], .selectable, .src-edit, dialog p { u
 .ready-row .rck.none { visibility: hidden; }
 .ready-row:hover .rck, .ready-row:focus-visible .rck, .ready-row.multi .rck, .ready-row.sel .rck { opacity: 1; }
 .ready-row:hover { background: var(--fill); }
-.ready-row.picked { background: color-mix(in srgb, var(--olive-wash) 55%, transparent); box-shadow: inset 3px 0 0 var(--olive); }
 .ready-row.sel { background: color-mix(in srgb, var(--olive) 12%, transparent); }
 .ready-row .nm b { font-weight: 500; }
 .ready-sel { background: var(--olive-wash); border: 0; border-radius: var(--r-m); }

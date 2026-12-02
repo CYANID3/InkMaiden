@@ -6,7 +6,7 @@
 // По умолчанию рисуется только книгам без обложки (или всем, если включено «Заменять свои»);
 // выбор для отдельной книги или серии сильнее общих настроек.
 import { call, on, pickFolder, openPath } from '../api.js';
-import { $, h, fill, icon, size, plural, toast, dialog, busy, lock, progress as opProgress, loading, menuButton, selectMenu, mzEmpty } from '../ui.js';
+import { $, h, fill, icon, size, plural, toast, dialog, busy, lock, loading, menuButton, selectMenu, mzEmpty } from '../ui.js';
 import * as CV from '../covers.js';
 import * as GUIDE from '../guide.js';
 import { trail as trailView, moreRows, listLimit, LIST_STEP, flowBar, modelReady, outLine, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, stateChip, shortDate, buildTree, treeRows, treeTwisty, soft } from '../upload.js';
@@ -137,7 +137,8 @@ function render() {
     S.root ? inPlaceBar() : null,
     S.root ? null
       : drop('Перетащите папку с книгами', 'FB2, FB2.ZIP, EPUB, FB3 и TXT, вложенные папки тоже', choose, C.srcFor('books'), p => scan(p)),
-    S.busy === 'scan' && !S.items.length ? h('section', { class: 'panel' }, opProgress({ stage: 'Сканирование', value: progress(), detail: S.scanP && S.scanP.total ? `${S.scanP.done} из ${S.scanP.total}` : S.root })) : null,
+    // первое сканирование - та же карточка с Мэйди, что при сохранении (с полосой «N из M», когда число книг известно)
+    S.busy === 'scan' && !S.items.length ? busy(h('section', { class: 'panel scan-wait' }), scanMsg()) : null,
     // одна плашка на весь блок: при сканировании размыто всё, при сохранении - всё, кроме нижней строки с ходом и «Остановить»
     S.items.length ? busy(h('div', { class: 'stack busy-block' }, h('div', { class: 'split' }, listPanel(), S.view !== 'src' && S.readyCur ? readyInspector() : inspector()), S.busy === 'scan' ? actions() : null),
       scanMsg() || (S.busy === 'run' ? runMsg() : null)) : null,
@@ -207,7 +208,7 @@ const dirOf = i => i.rel.replace(/\\/g, '/').split('/').slice(0, -1).join('/');
 // книги выбранной подпапки - одна выборка на список книг и подпапку (её спрашивают много раз за перерисовку)
 const scoped = () => { if (S._scOf !== S.items || S._scS !== S.scope) { S._scOf = S.items; S._scS = S.scope; S._sc = S.items.filter(i => inScope(dirOf(i), S.scope)); } return S._sc; };
 function setScope(v) {
-  S.scope = v; S.sel = -1; save(); render();
+  S.scope = v; S.sel = -1; S.picked = false; save(); render();
 }
 function visible() {
   const q = S.q.trim().toLowerCase();
@@ -398,7 +399,7 @@ function listPanel() {
           : mzEmpty('ask', 'Под этот отбор книг нет', 'Покажите все книги - или выберите другой отбор над списком.', [h('button', { class: 'btn', onclick: () => { S.filter = 'all'; render(); } }, 'Показать все')]),
       !dirsOn() && rows.length > lim ? moreRows(() => { RL.n += LIST_STEP * 2; render(); }) : null));
   function bookRow(it) { const b = book(it);
-        return rowEl({ multi, checked: sel.has(it.index), picked: it.index === S.sel, tip: it.rel,
+        const el = rowEl({ multi, checked: sel.has(it.index), picked: S.picked && it.index === S.sel, tip: it.rel,
           cover: coverEl(it, 120, 'cov'), title: b.title,
           sub: [[b.author, b.series ? `${b.series}${b.number ? ' #' + b.number : ''}` : null].filter(Boolean).join(', '), size(it.size)].filter(Boolean).join(' · '),
           tags: [...tags(it).childNodes],
@@ -406,7 +407,8 @@ function listPanel() {
             { label: 'Показать в папке', hint: 'ваш файл в проводнике', onClick: () => openPath(`${S.root}/${it.rel}`.replace(/\//g, '\\')).catch(e => toast(String(e))) },
             it.error ? null : { label: 'Сохранить только её', hint: 'в папку готового, даже если уже готова', onClick: () => run({ list: [it] }) }].filter(Boolean),
           onToggle: () => { sel.has(it.index) ? sel.delete(it.index) : sel.add(it.index); render(); },
-          onClick: () => select(it.index), onOpen: () => openBook(it.index) }); }
+          onClick: () => select(it.index), onOpen: () => openBook(it.index) });
+        el.dataset.i = it.index; return el; }
 }
 /** книги лежат по подпапкам - показывать папками (как комиксы); все в одной папке - простым списком */
 const hasDirs = () => S.items.some(it => String(it.rel).replace(/\\/g, '/').includes('/'));
@@ -599,7 +601,7 @@ let B = null; // { index, tab, parts, part, view, editing, draft, err }
 // там же, где вы были (вместе с недописанной правкой).
 function openBook(index, tab) {
   const it = S.items[index]; if (!it) return;
-  S.sel = index; render();
+  S.sel = index; S.picked = true; render();
   if (!B) {
     const sheet = h('section', { class: 'book-ws', role: 'region', 'aria-label': 'Книга' });
     (root.parentElement || document.body).append(sheet);
@@ -827,7 +829,7 @@ async function scan(path, quiet) {
   S.thumbs.clear(); render();
   try {
     const r = await call('books_scan', { args: { path, txt: S.txt } });
-    S.items = r.items; S.skipped = r.skipped; S.total = r.total; S.sel = r.items.length ? 0 : -1;
+    S.items = r.items; S.skipped = r.skipped; S.total = r.total; S.sel = r.items.length ? 0 : -1; S.picked = false;
     for (const it of S.items) { const e = keep.get(it.rel); if (e) S.ed[it.index] = e; if (selRel && it.rel === selRel) S.sel = it.index; }
     save(); C.remember('books', path);
   } catch (e) { if (!quiet) toast(String(e)); S.items = []; S.sel = -1; }
@@ -876,7 +878,22 @@ const byOut = () => { const p = outPlan(); if (S._outOf !== p) { S._outOf = p; S
 const missingNow = () => C.work().connected && S.ready.length && S.ready.every(f => f.onReader != null) ? S.ready.filter(f => f.onReader !== 'same' && (!S.scope || inScope(String(f.rel).replace(/\\/g, '/').split('/').slice(0, -1).join('/'), S.scope))) : null;
 const fresh = () => scoped().filter(i => !i.error && !S.done.has(i.index));
 
-function select(i) { if (S.sel === i) return; S.sel = i; render(); }
+// строка подсвечивается, только когда книгу выбрали сами: первая книга справа показывается без выделения
+function select(i) {
+  const was = S.picked; S.picked = true;
+  if (S.sel === i && was) return;
+  S.sel = i;
+  // быстрый путь: в списке «Скачанное» меняются только подсветка строки и панель справа - весь список
+  // (до сотни строк с обложками) заново не строится
+  const ins = root && root.isConnected && $('.inspector', root), row = ins && root.querySelector(`.blist .ready-row[data-i="${i}"]`);
+  if (ins && row && S.view === 'src' && !S.readyCur && !S.busy) {
+    root.querySelectorAll('.blist .ready-row.picked').forEach(r => { r.classList.remove('picked'); if (!r.classList.contains('multi')) r.setAttribute('aria-selected', 'false'); });
+    row.classList.add('picked'); if (!row.classList.contains('multi')) row.setAttribute('aria-selected', 'true');
+    ins.replaceWith(inspector());
+    return;
+  }
+  render();
+}
 
 /** своя картинка → JPEG ровно того размера, в каком загружена (без обрезки и уменьшения); JPEG без изменений - как есть */
 const b64Of = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode(...u8.subarray(i, i + 32768)); return btoa(s); };

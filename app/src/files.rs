@@ -485,6 +485,15 @@ struct QProgress { done: usize, total: usize, name: String, bytes: u64, all: u64
 
 fn same_rel(a: &str, b: &str) -> bool { a.replace('\\', "/").trim_matches('/').to_lowercase() == b.replace('\\', "/").trim_matches('/').to_lowercase() }
 fn f_kept(files: &[QFile]) -> bool { files.iter().any(|f| f.keep || f.replaces.is_some()) }
+/// удалить в папке файлы «*.inkmaiden-tmp»: так файл пишется до проверки размера, и если такой остался - запись
+/// тогда оборвалась (выдернули кабель, выключили компьютер). Пока идёт эта запись, других записей в папку нет
+fn sweep_tmp(dir: &std::path::Path) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        if e.file_name().to_string_lossy().ends_with(".inkmaiden-tmp") && e.file_type().map(|t| t.is_file()).unwrap_or(false) { let _ = std::fs::remove_file(e.path()); }
+    }
+}
+
 /// Скопировать файлы на читалку по одному, с проверкой размера. События «queue://progress».
 #[tauri::command]
 pub async fn queue_run(h: AppHandle, device: String, files: Vec<QFile>) -> Result<Value, String> {
@@ -496,10 +505,13 @@ pub async fn queue_run(h: AppHandle, device: String, files: Vec<QFile>) -> Resul
         let all: u64 = files.iter().map(|f| std::fs::metadata(&f.src).map(|m| m.len()).unwrap_or(0)).sum();
         let t0 = std::time::Instant::now();
         let (mut done, mut bytes, mut errors, mut ok, mut replaced, mut removed) = (0, 0u64, vec![], vec![], vec![], vec![]);
+        let mut swept = std::collections::HashSet::new();
         for f in &files {
             if cancel.is_cancelled() { break }
             let _ = h.emit("queue://progress", QProgress { done, total: files.len(), name: f.dst.clone(), bytes, all, secs: t0.elapsed().as_secs_f64() });
             let dst = root.join(rel(&f.dst).unwrap());
+            // обрывки прошлой записи (выдернули кабель, выключили компьютер) в этой папке - убрать, они только занимают место
+            if let Some(dir) = dst.parent() { if swept.insert(dir.to_path_buf()) { sweep_tmp(dir) } }
             let existed = dst.is_file();
             // книга с читалки заменяется на месте: без копии прежней версии не трогать
             if f.keep && existed { if let Err(e) = keep_copy(&root, &bak, &f.dst) { errors.push(format!("{}: {e}", f.dst)); done += 1; continue } }
@@ -519,7 +531,15 @@ pub async fn queue_run(h: AppHandle, device: String, files: Vec<QFile>) -> Resul
                         }
                     }
                 }
-                Err(e) => errors.push(format!("{}: {e}", f.dst)),
+                Err(e) => {
+                    // читалку отключили посреди записи: дальше пробовать бессмысленно - одна понятная строка вместо
+                    // десятков одинаковых ошибок
+                    if !root.exists() {
+                        errors.push(format!("Читалку отключили во время записи. Не записано: {} из {}. Подключите её и нажмите «На читалку» ещё раз - записанное повторно не отправится.", files.len() - done, files.len()));
+                        break;
+                    }
+                    errors.push(format!("{}: {e}", f.dst))
+                }
             }
             done += 1;
         }

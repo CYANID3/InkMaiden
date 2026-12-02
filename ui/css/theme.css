@@ -93,9 +93,9 @@ body { background: var(--paper); }
 .ready-row { padding: 7px 8px; border-radius: 12px; }
 .ready-row .cov, .ready-row > .ic { border-radius: 5px; box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 2px 6px -3px rgba(0,0,0,.3); }
 .ready-row .nm small { color: var(--muted); }
-.ready-row.picked { background: var(--olive-wash); box-shadow: none; }
-.ready-row.picked .nm b { color: var(--olive-strong); }
-:root[data-theme="dark"] .ready-row.picked .nm b { color: var(--ink); }
+/* строка, открытая справа (её выбрали щелчком), - нейтральный фон: не путать с отмеченной галочкой (.sel) */
+.ready-row.picked { background: color-mix(in srgb, var(--ink) 5%, transparent); box-shadow: none; }
+.ready-row.picked.sel { background: var(--olive-wash); }
 
 /* ---------------------------------------------------------------- вкладки над списком */
 .vtab { height: 50px; padding: 0 12px; font-size: 14.5px; }
@@ -1201,3 +1201,18 @@ body.welcoming .top #nav, body.welcoming .top #nav-foot, body.welcoming .top #cu
 .name-dlg .input { width: 100%; box-sizing: border-box; font-size: 15px; height: 42px; }
 .name-dlg .name-note { margin: -4px 0 4px; font-size: 13px; color: var(--muted); }
 dialog:has(.name-dlg) { width: min(500px, 92vw); } .name-dlg { width: auto; }
+
+/* первое сканирование папки: пустой блок на всю высоту, по центру - карточка с Мэйди */
+.panel.scan-wait { flex: 1 1 0; min-height: 280px; }
+
+/* правые колонки «Книг» и «Комиксов»: если внизу есть ещё (плитки обложек, режимы сжатия), край мягко гаснет -
+   видно, что колонку можно прокрутить. Долистали до конца - край снова чёткий. Без прокрутки - без затухания */
+@property --fade-end { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@supports (animation-timeline: scroll()) {
+  .split > .inspector, .split > .side:not(:has(> .dk-maidy)) {
+    -webkit-mask-image: linear-gradient(#000 calc(100% - var(--fade-end)), transparent);
+    mask-image: linear-gradient(#000 calc(100% - var(--fade-end)), transparent);
+    animation: fade-end linear both; animation-timeline: scroll(self);
+  }
+  @keyframes fade-end { 0%, 92% { --fade-end: 36px; } 100% { --fade-end: 0px; } }
+}

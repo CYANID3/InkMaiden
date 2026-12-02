@@ -73,6 +73,7 @@ export default editorModule({
   },
   tabs: api => [{ id: 'backups', label: 'Резервные копии', render: backups(api) }],
   single: true,
+  has: api => { const w = api.win && api.win() && api.win().__pbs; return !!(w && w.has()); },
   save: api => save(api, false),
   apply: async api => { const w = api.win().__pbs; if (!w || !w.has()) return true; return save(api, true); },
   queueWork: (api, w) => Q.add(api.C, [sleepItem(api.cur(), w.name)], { quiet: true }),

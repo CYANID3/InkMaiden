@@ -2,7 +2,7 @@
 // Манга и комиксы - в одном списке, по сериям. Что серия - манга или комикс, видно по её папке («Манга», «Comics»…)
 // или по отметке; готовое ложится в папку читалки Manga или Comics (PB743K3\Manga), оттуда - на читалку в Manga/Comics.
 import { call, on, pickFolder, openPath } from '../api.js';
-import { $, $$, h, fill, inch, size, plural, pct, toast, dialog, icon, busy, lock, menuButton, selectMenu, progress, loading, mzEmpty } from '../ui.js';
+import { $, $$, h, fill, inch, size, plural, pct, toast, dialog, icon, busy, lock, menuButton, selectMenu, loading, mzEmpty } from '../ui.js';
 import * as GUIDE from '../guide.js';
 import { trail as trailView, moreRows, listLimit, LIST_STEP, flowBar, modelReady, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, stateChip, treeTwisty, buildTree, treeRows, soft } from '../upload.js';
 import { whereDrawer } from '../where.js';
@@ -31,7 +31,7 @@ function tplNow(dir = S.scope) {
   return k != null ? m[k] : S.template;
 }
 const inScopeIdx = () => S.items.map((it, i) => [it, i]).filter(([it]) => inScope(it.rel, S.scope)).map(([, i]) => i);
-function setScope(v) { S.scope = v; const ids = inScopeIdx(); if (!ids.includes(S.sel)) S.sel = ids[0] ?? 0; save(); render(); }
+function setScope(v) { S.scope = v; const ids = inScopeIdx(); if (!ids.includes(S.sel)) { S.sel = ids[0] ?? 0; S.picked = false; } save(); render(); }
 // готовое - в папку читалки (Comics или Manga), оригиналы при замене на месте - в папку из настроек или «_backup»
 const folders = (k = 'manga') => ({ out_dir: C.work().dirs[k], backup_dir: ((C.config.paths || {}).comicsBackup || '') });
 
@@ -172,7 +172,7 @@ function render() {
   const keep = ['.blist', '.side'].map(sel => [sel, $(sel, root) ? $(sel, root).scrollTop : 0]);
   fill(root,
     S.items.length || S.root ? flow() : drop('Перетащите папку с мангой и комиксами', 'Или выберите её - вложенные папки тоже найдутся. Манга и комиксы в разных папках? Начните с одной, вторую добавьте через «Папка → Добавить ещё папку».', choose, C.srcFor('comics') || C.srcFor('manga'), p => scan(p)),
-    S.busy === 'scan' && !S.items.length ? h('section', { class: 'panel' }, progress({ stage: 'Сканирование', detail: S.root || '' })) : null,
+    S.busy === 'scan' && !S.items.length ? busy(h('section', { class: 'panel scan-wait' }), 'Сканирование…') : null,
     // при сканировании - одна плашка на весь блок вместе с кнопками
     S.items.length ? busy(h('div', { class: 'stack busy-block' }, work(), S.busy === 'scan' ? actions() : null),
       S.busy === 'scan' ? 'Сканирование…' : null) : null,
@@ -359,7 +359,7 @@ function serState(g) {
   return { st, prog, saved, onR };
 }
 const twisty = (key, open) => treeTwisty(open, () => { open ? S.open.delete(key) : S.open.add(key); render(); });
-function selectSeries(g) { if (!g.idx.includes(S.sel)) select(g.idx[0]); }
+function selectSeries(g) { select(g.idx.includes(S.sel) ? S.sel : g.idx[0]); }
 
 function listPanel() {
   if (S.view !== 'src') {
@@ -405,7 +405,7 @@ function listPanel() {
   const volRow = (i, deep) => { const it = S.items[i], st = S.status[i], est = S.perItem[i];
     const state = stateChip({ saving: st && !st.done, err: st && st.done && !st.ok ? st.text : null, savedNow: st && st.done && st.ok,
       note: st && st.done && st.ok ? (st.out ? `теперь ${size(st.out)}` : st.text) : '', ready: readyOf(i), connected: conn, fresh: S.ready.length > 0 || S.done.size > 0 });
-    return rowEl({ multi, checked: sel.has(i), picked: i === S.sel, cls: 'vol' + (deep === true ? ' deep' : deep === 'tree' ? ' in-tree' : ''), tip: it.rel ? `${it.rel}/${it.name}` : it.name,
+    return rowEl({ multi, checked: sel.has(i), picked: S.picked && i === S.sel, cls: 'vol' + (deep === true ? ' deep' : deep === 'tree' ? ' in-tree' : ''), tip: it.rel ? `${it.rel}/${it.name}` : it.name,
       cover: h('span', { class: 'ic', html: icon('comics') }), title: it.newName,
       sub: [it.newName !== it.name ? `было: ${it.name}` : null, est != null ? `${size(it.size)} → ≈ ${size(est)}${S.stale ? ' (по прежним настройкам)' : ''}` : size(it.size)].filter(Boolean).join(' · '),
       tags: [h('span', { class: 'chip mute' }, it.kind), state],
@@ -416,7 +416,7 @@ function listPanel() {
   const serRow = g => { const open = S.open.has(g.key) || !!g.hit, n = g.idx.length, ss = serState(g);
     const est = g.idx.every(i => S.perItem[i] != null) ? g.idx.reduce((a, i) => a + S.perItem[i], 0) : null;
     const allSel = g.idx.every(i => sel.has(i)), other = g.kind === 'manga' ? 'comics' : 'manga';
-    return rowEl({ multi, checked: allSel, picked: !!S.items[S.sel] && serKey(S.items[S.sel]) === g.key, cls: 'series' + (open ? ' open' : ''), tip: g.rel || g.title,
+    return rowEl({ multi, checked: allSel, picked: S.picked && !!S.items[S.sel] && serKey(S.items[S.sel]) === g.key, cls: 'series' + (open ? ' open' : ''), tip: g.rel || g.title,
       cover: twisty(g.key, open), title: g.title,
       sub: [g.subs.size > 1 ? `${g.subs.size} ${plural(g.subs.size, 'папка', 'папки', 'папок')} · ${n} ${plural(n, 'файл', 'файла', 'файлов')}` : `${n} ${plural(n, 'том', 'тома', 'томов')}`, est != null ? `${size(g.size)} → ≈ ${size(est)}` : size(g.size), g.rel && g.rel.split('/').pop() !== g.title ? g.rel : null].filter(Boolean).join(' · '),
       tags: [h('span', { class: 'kchip ' + g.kind }, KIND_NAME[g.kind]), ss.prog, ss.st],
@@ -596,7 +596,7 @@ async function scan(path, quiet) {
   try {
     // готовое манги и комиксов может лежать внутри выбранной папки - его не сканировать
     const r = await call('comics_scan', { args: { path, recurse: S.recurse, rename: S.rename, template: S.template, folders: folders('manga'), skip: [folders('comics').out_dir], by_dir: S.tplByDir || {}, extra: S.extra || [] } });
-    S.items = r.items; S.total = r.total; S.sel = 0; S.perItem = {}; S.stale = false; S.staleModes = false; S.modeEst = null; S.done = new Set(); save(); C.remember('comics', path);
+    S.items = r.items; S.total = r.total; S.sel = 0; S.picked = false; S.perItem = {}; S.stale = false; S.staleModes = false; S.modeEst = null; S.done = new Set(); save(); C.remember('comics', path);
   } catch (e) { if (!quiet) toast(String(e)); S.items = [] }
   S.busy = false; render();
   refreshReady();
@@ -668,7 +668,7 @@ async function setMode(m) {
 }
 /** тяжёлая перерисовка после того, как браузер показал отклик на нажатие */
 const later = fn => requestAnimationFrame(() => setTimeout(fn, 0));
-function select(i) { if (S.sel === i && !S.selDir) return; S.selDir = null; S.sel = i; S.modeEst = null; render(); modeEstimates(); }
+function select(i) { const was = S.picked; S.picked = true; if (S.sel === i && !S.selDir) { if (!was) render(); return; } S.selDir = null; S.sel = i; S.modeEst = null; render(); modeEstimates(); }
 
 // смена режима, настроек или читалки сама ничего не пересчитывает: оценка всех томов долгая и грузит процессор.
 // Прежние цифры остаются приглушёнными, пересчёт - по кнопке «Пересчитать».
