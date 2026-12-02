@@ -67,7 +67,7 @@ fn epub_clean_and_cover() {
     let s = scan(&dir.join("in"), true);
     assert_eq!(s.books.len(), 3);
     assert_eq!(s.skipped.get("mobi"), Some(&1));
-    let mut jpeg = b"\xFF\xD8\xFF\xE0".to_vec(); jpeg.extend(std::iter::repeat(7u8).take(300)); jpeg.extend(b"\xFF\xD9");
+    let mut jpeg = b"\xFF\xD8\xFF\xE0".to_vec(); jpeg.extend(std::iter::repeat_n(7u8, 300)); jpeg.extend(b"\xFF\xD9");
     let out = dir.join("out");
     for bk in &s.books {
         let junk = pb_books::scan::analyze(bk).unwrap();
@@ -203,7 +203,7 @@ fn fb2_without_sections_and_zip() {
 fn added_cover_is_detected() {
     // настоящий маленький JPEG (≈1 КБ), чтобы проверка «картинка не пустая» сработала как в жизни
     let mut jpg = vec![0xFF, 0xD8, 0xFF, 0xE0];
-    jpg.extend(std::iter::repeat(0x5Au8).take(1200));
+    jpg.extend(std::iter::repeat_n(0x5Au8, 1200));
     jpg.extend([0xFF, 0xD9]);
     let dir = std::env::temp_dir().join(format!("pbcov-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);

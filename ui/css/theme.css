@@ -646,8 +646,6 @@ dialog:has(.upd-dlg) { width: min(540px, 92vw); }
 .pathanim { position: relative; margin: 0; display: grid; gap: 4px; --pa-t: 12s; padding: 14px 0 10px; border-radius: 16px; background: var(--fill); }
 .pa-switch { display: grid; gap: 10px; } .pa-seg { justify-self: start; }
 .pa-n { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 6px; border-radius: 99px; background: var(--olive); color: #fff; font: 700 11px/1 inherit; font-style: normal; vertical-align: 1px; }
-/* связь с таблицей под картинкой: столбец под курсором или в фокусе подсвечивает свою плитку */
-.pathanim[data-hl="1"] .pa-tile.st1, .pathanim[data-hl="2"] .pa-tile.st3, .pathanim[data-hl="3"] .pa-tile.st4 { border-color: var(--olive); box-shadow: 0 0 0 4px var(--olive-wash); }
 .pa-tile { transition: border-color .2s, box-shadow .2s; }
 .pa-steps { position: relative; height: 26px; margin: 0 16px; }
 .pa-step { position: absolute; inset: 0 120px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 500; color: var(--ink); opacity: 0; animation: var(--pa-t) infinite; text-align: center; }
@@ -753,7 +751,6 @@ dialog:has(.upd-dlg) { width: min(540px, 92vw); }
 .gd-faq dt { font-weight: 600; margin-top: 14px; font-size: 15px; } .gd-faq dt:first-child { margin-top: 0; }
 .gd-faq dd { margin: 0; color: var(--ink-2); line-height: 1.55; }
 .gd-foot { margin-top: auto; padding-top: 12px; display: flex; justify-content: space-between; gap: 10px; }
-.gd-open .btn { min-width: 110px; }
 @media (max-width: 900px) { .gd-wrap { grid-template-columns: 1fr; } .gd-nav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); } }
 
 /* ---------- «Настройки» → «Папки»: откуда → готовое → на читалке */
@@ -938,9 +935,6 @@ dialog[open]::backdrop { animation: im-fade .22s ease; }
 }
 @media (max-width: 760px) { .ps-src { width: 118px; margin-left: -59px; padding: 0 10px; font-size: 12.5px; } }
 /* «Отправка» пустая: под Мэйди - как сюда попадают файлы (во всю ширину) */
-.up-empty-anim { grid-column: 1 / -1; width: min(100%, 980px); justify-self: center; text-align: left; }
-.page > .up-empty:has(.up-empty-anim) { align-content: center; }
-.page > .up-empty:has(.up-empty-anim) .up-empty-art { height: min(30vh, 260px); }
 .gd-list { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; color: var(--ink-2); line-height: 1.45; }
 .ps-fan { position: absolute; top: 0; height: 250px; left: calc(var(--sx) + 75px); right: calc(100% - var(--hx) + 52px); }
 .ps-fan svg { width: 100%; height: 100%; display: block; overflow: visible; }
@@ -1027,7 +1021,7 @@ dialog[open]::backdrop { animation: im-fade .22s ease; }
   .check input::after { transition: none; }
 }
 /* приветствие: верхняя панель видна, но неактивна (кроме знака программы) */
-body.welcoming .top #nav, body.welcoming .top #nav-foot, body.welcoming .top #cur, body.welcoming .top .upd-btn { pointer-events: none; opacity: .4; transition: opacity .25s; }
+body.welcoming .top #nav, body.welcoming .top #nav-foot, body.welcoming .top #cur { pointer-events: none; opacity: .4; transition: opacity .25s; }
 .ft-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ft-head h2 { margin: 0; }
 /* в окнах-подсказках номера - оливковые, как у папок на анимации (оранжевые - только у меток на снимках руководства) */
@@ -1039,11 +1033,8 @@ body.welcoming .top #nav, body.welcoming .top #nav-foot, body.welcoming .top #cu
 .top .top-right .nav-item svg { width: 20px; height: 20px; transform: none; }
 
 /* обои и иконка сна на той же сетке: исходная картинка → редактор → «Мои работы» → читалка */
-.pa-wall .pa-item { background: radial-gradient(circle at 70% 28%, #FFE3A3 0 9%, transparent 10%), linear-gradient(170deg, #F4B183 0 34%, #E0826B 34% 52%, #5E8A6A 52% 100%); border-color: rgba(0,0,0,.12); }
-.pa-wall .pa-item.orig { width: 66px; height: 44px; margin-left: -33px; top: calc(var(--cy) - 22px); }
-.pa-sleep .pa-item { background: #CFC8B8; display: grid; place-items: center; padding: 0; }
-.pa-art { display: grid; place-items: center; color: #1B1B1A; } .pa-art svg { width: 26px; height: 26px; stroke-width: 1.4; }
-.pa-sleep .pa-item > .pa-art svg { stroke-width: 1; opacity: .55; }
+.pa-wall .pa-item.orig { width: 66px; height: 56px; margin-left: -33px; }
+.pa-art { display: grid; place-items: center; color: #1B1B1A; }
 
 /* ---------- «Читалка»: компьютер ─ кабель ─ читалка, справа - что программа прочитала. Круг 12 с. */
 .pa-dev .pa-stage { height: 240px; margin-top: 26px; --x1: 16%; --x2: 46%; --x3: 80%; --cy: 84px; }
@@ -1110,11 +1101,6 @@ body.welcoming .top #nav, body.welcoming .top #nav-foot, body.welcoming .top #cu
 .page-host:not([hidden]) > .page:has(> .drop.with-maidy) { animation: im-fade .22s ease; }
 
 /* «Рабочий стол», нагляднее: курсор нажимает переключатель, «Установить» и «Отправку»; на читалке - «Перезагрузка…» */
-.pd-slot { display: grid; } .pd-slot > * { grid-area: 1 / 1; }
-.pd-inst { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px; border-radius: 9px; border: 1.5px dashed var(--line-strong); font-size: 12.5px; font-weight: 500; color: var(--ink-2);
-  animation: pd-inst var(--pa-t) infinite; }
-.pd-inst span { display: inline-flex; } .pd-inst svg { width: 14px; height: 14px; }
-@keyframes pd-inst { 0%, 38% { opacity: 1; transform: none; background: transparent } 39.5% { background: var(--olive-wash); transform: scale(.97) } 41%, 100% { opacity: 0; transform: scale(.96) } }
 .pd-cursor { position: absolute; z-index: 5; width: 22px; height: 22px; margin: -3px 0 0 -5px; opacity: 0; pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.25));
   animation: pd-cur var(--pa-t) cubic-bezier(.45,0,.25,1) infinite; }
 .pd-cursor svg { width: 100%; height: 100%; display: block; }
@@ -1135,7 +1121,7 @@ body.welcoming .top #nav, body.welcoming .top #nav-foot, body.welcoming .top #cu
 :root[data-theme="dark"] .pd-boot { background: #E7E7DF; }
 /* шаг-подпись над картинкой может быть длинной: место под две строки, с обеих сторон - запас под кнопку «Пауза» */
 .pa-steps { height: 40px; } .pa-step { inset: 0 150px; line-height: 1.3; text-wrap: balance; }
-@media (prefers-reduced-motion: reduce) { .pd-cursor, .pd-boot { display: none; } .pd-inst { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pd-cursor, .pd-boot { display: none; } }
 /* идёт работа (сохранение, поиск, пересчёт): по центру блока - карточка с Мэйди, как при записи на читалку */
 .busy-ov { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; pointer-events: none; }
 .busy-card { display: flex; align-items: center; gap: 14px; padding: 12px 22px 12px 12px; border-radius: 20px; background: var(--card); box-shadow: var(--elev-2); max-width: min(440px, 90%); }
@@ -1188,7 +1174,6 @@ body.welcoming .top #nav, body.welcoming .top #nav-foot, body.welcoming .top #cu
 .pa-sleep .a .pa-art svg { animation: pa-line var(--pa-t) ease-in-out infinite; } .pa-sleep .b .pa-art svg { stroke-width: 2.2; opacity: 1; }
 @keyframes pa-line { 0%, 27% { stroke-width: 1.2; opacity: .6 } 34%, 100% { stroke-width: 2.2; opacity: 1 } }
 @media (prefers-reduced-motion: reduce) { .pa-wall .a .pa-ph { clip-path: inset(0 12px round 5px); filter: grayscale(1); } .pa-sleep .a .pa-ph { background: #fff; } }
-.pa-wall .pa-item.orig { height: 56px; top: calc(var(--cy) - 28px); }
 /* переход круга на начало: картинка мягко гаснет в последние кадры и проявляется в первые - без рывка,
    когда переключатели, файлы и значки возвращаются в исходное положение */
 .pathanim .pa-stage { animation: pa-loop var(--pa-t) ease-in-out infinite; }

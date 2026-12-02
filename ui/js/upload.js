@@ -57,7 +57,7 @@ export function flowBar(ctx, o) {
         const list = document.querySelector('.page-host:not([hidden]) .blist'); if (list) list.classList.add('switching');
         // пока строится новый список - Мэйди по центру списка (на сотнях томов это заметно)
         const box = list && (list.closest('.panel, section') || list.parentNode); if (box) { busy(box, id === 'src' ? 'Открываю скачанное…' : id === 'ready' ? 'Собираю готовое…' : 'Смотрю, что на читалке…'); const ov = box.querySelector(':scope > .busy-ov'); if (ov) ov.classList.add('late'); }
-        requestAnimationFrame(() => setTimeout(() => { o.onView(id);
+        requestAnimationFrame(() => setTimeout(() => { try { o.onView(id); } finally { if (box && box.isConnected) { busy(box, null); if (list) list.classList.remove('switching'); } }
           const nl = document.querySelector('.page-host:not([hidden]) .blist'); if (nl) { nl.classList.add('list-in'); setTimeout(() => nl.classList.remove('list-in'), 220); } }, 0)); } },
     h('span', { class: 'fic', html: icon(ic) }),
     h('span', { class: 'ftx' }, h('b', {}, title), h('small', {}, path)),
@@ -94,7 +94,7 @@ const closeSettings = () => { openSettings = null; document.querySelectorAll('.o
 addEventListener('pointerdown', e => { if (openSettings && !e.target.closest('.opts-wrap') && !e.target.closest('dialog')) closeSettings(); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && openSettings && !document.querySelector('dialog[open]')) closeSettings(); });
 /** opts: { key, summary, groups: [[заголовок, [строки]]] } */
-export function settingsButton({ key, summary, groups }) {
+function settingsButton({ key, summary, groups }) {
   const open = openSettings === key;
   const pop = h('div', { class: 'opts-pop', role: 'dialog', 'aria-label': 'Настройки', hidden: !open },
     ...groups.filter(g => g && g[1].filter(Boolean).length).flatMap(([title, rows]) => [title ? h('h4', {}, title) : null, ...rows.filter(Boolean)]));
@@ -461,7 +461,7 @@ const norm = d => String(d || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
 /** входит ли папка элемента в выбранную (сама или вложенная); пустая - всё */
 export const inScope = (dir, scope) => { const d = norm(dir), s = norm(scope); return !s || d === s || d.startsWith(s + '/'); };
 /** список подпапок с числом файлов (вместе с вложенными): [{ dir, name, depth, count }] */
-export function subdirs(dirs) {
+function subdirs(dirs) {
   const n = new Map();
   for (const d of dirs) { const parts = norm(d).split('/').filter(Boolean); for (let i = 1; i <= parts.length; i++) { const k = parts.slice(0, i).join('/'); n.set(k, (n.get(k) || 0) + 1); } }
   return [...n.entries()].sort((a, b) => a[0].localeCompare(b[0], 'ru')).map(([dir, count]) => ({ dir, count, depth: dir.split('/').length - 1, name: dir.split('/').pop() }));

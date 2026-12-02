@@ -933,3 +933,11 @@ main.js держит по контейнеру `.page-host` на раздел и
   встроенное окно не перерисовывается при каждом показе (тёмная вспышка WebView2).
 - flowBar: при смене списка - busy() на панели списка с карточкой .busy-ov.late (появляется через 0,18 с; анимация
   прозрачности идёт в compositor и видна, пока основной поток строит список).
+
+## 1.19.32 - аудит после 1.19.31
+- Rust: clippy по всему workspace - 0 предупреждений (repeat_n в тестах pb-books, тесты util.rs - в конце файла); cargo test - всё зелёное.
+- JS: убраны неиспользуемый импорт (mzEmpty в uploads.js) и лишние export у внутренних функций (settingsButton, subdirs,
+  stableHash, needReader, HELP, explain, human). settings.flowTable - без data-col (подсветки столбцов больше нет).
+  flowBar: карточка «Собираю…» снимается и при ошибке перестройки (try/finally).
+- CSS: удалены мёртвые правила (.rail - старое боковое меню, .gd-open, .help-list, .rst, .pd-inst/.pd-slot, .up-empty-anim,
+  .upd-btn, data-hl у анимации) и перекрытые дубли у анимаций обоев/иконки сна.
