@@ -147,12 +147,11 @@ function flowTable() {
   const setPc = (k, v) => dev({ paths: { ...d.paths, pc: { ...d.paths.pc, [k]: v } } });
   const setRd = (k, v) => dev({ paths: { ...d.paths, reader: { ...d.paths.reader, [k]: v.replace(/\\/g, '/') } } });
   const books = (C.config.books || {}).root, comics = (C.config.comics || {}).root;
-  const head = (n, ic, t, sub) => h('div', { class: 'ft-h', 'data-col': n }, h('span', { class: 'ft-n' }, n), h('span', { html: icon(ic) }), h('div', {}, h('b', {}, t), h('small', {}, sub)));
+  const head = (n, ic, t, sub) => h('div', { class: 'ft-h' }, h('span', { class: 'ft-n' }, n), h('span', { html: icon(ic) }), h('div', {}, h('b', {}, t), h('small', {}, sub)));
   const ready = k => d ? pathRow(d.paths.pc[k], d.dirs[k], v => setPc(k, v), { label: `Готовое: ${k}`, device: d.id }) : h('span', { class: 'hint ft-none' }, 'появится, когда подключите читалку');
   const rd = k => d ? pathRow(d.paths.reader[k], d.readerDirs[k] || '', v => setRd(k, v), { label: `На читалке: ${k}`, reader: true }) : h('span', { class: 'hint ft-none' }, '-');
   const inPlace = h('span', { class: 'chip warn ft-inplace', title: 'Книги лежат на самой читалке: готовая встанет на место исходной, без второй копии' }, 'заменю на месте');
-  const cell = (n, x) => { x.dataset.col = n; return x; };
-  const row = (label, src, ...cells) => h('div', { class: 'ft-r' }, h('b', { class: 'ft-k' }, label), cell(1, src), ...cells.map((x, i) => cell(i + 2, x)));
+  const row = (label, src, ...cells) => h('div', { class: 'ft-r' }, h('b', { class: 'ft-k' }, label), src, ...cells);
   const srcRow = (sec, val, title) => pathRow(val, `выберите папку ${title}`, v => setRoot(sec, v), { label: `Скачанное: ${title}` });
   const both = (a, b) => h('div', { class: 'ft-two' }, a, b);
   const mangaOnReader = onReader(comics, d);

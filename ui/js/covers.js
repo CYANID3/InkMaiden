@@ -39,7 +39,7 @@ export const DEFAULT_CATEGORIES = [
   { name: 'Детское', color: '#D08A00', style: '', rules: 'жанр: child*, *детск*, *сказк*' },
 ];
 
-export function stableHash(s) { let h = 0; for (const c of String(s).toLowerCase()) h = (h * 31 + c.charCodeAt(0)) % 1000003; return h; }
+function stableHash(s) { let h = 0; for (const c of String(s).toLowerCase()) h = (h * 31 + c.charCodeAt(0)) % 1000003; return h; }
 const norm = s => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
 const like = (t, pat) => new RegExp('^' + pat.split('*').map(x => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$').test(t);
 

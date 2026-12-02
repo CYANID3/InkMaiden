@@ -23,7 +23,7 @@ const RULES = [
   [/\(os error 123\)|filename, directory name, or volume label syntax|синтаксическая ошибка в имени файла/i, 'В имени файла есть недопустимые знаки.'],
   [/\(os error 145\)|directory is not empty|папка не пуста/i, 'Папка не пустая.'],
 ];
-export function human(e) {
+function human(e) {
   const msg = String(e && e.message || e || '');
   for (const [re, text] of RULES) {
     if (!re.test(msg)) continue;

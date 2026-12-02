@@ -40,7 +40,6 @@ button, input, select { font: inherit; color: inherit; }
 
 /* ---------- каркас */
 .app { display: grid; grid-template-columns: 236px 1fr; height: 100vh; }
-.rail { background: var(--surface); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 22px 14px 16px; gap: 4px; }
 .brand { display: flex; align-items: center; gap: 12px; padding: 0 8px 22px; }
 .brand img { width: 38px; height: 38px; }
 .brand b { font-size: 21px; font-weight: 600; letter-spacing: -.01em; display: block; line-height: 1.1; }
@@ -121,7 +120,6 @@ select option { background: var(--card); color: var(--ink); }
 .work { display: grid; grid-template-columns: minmax(330px, 400px) 1fr; gap: 16px; align-items: start; }
 @media (max-width: 1180px) { .work { grid-template-columns: 1fr; } }
 .stack { display: grid; gap: 16px; }
-
 
 .modes { display: grid; gap: 8px; }
 .mode { text-align: left; border: 1px solid var(--line); background: var(--card); border-radius: var(--r-m); padding: 10px 14px; cursor: pointer; display: grid; gap: 6px; transition: border-color var(--t), background var(--t); }
@@ -395,7 +393,6 @@ dialog::backdrop { background: rgba(20,20,18,.4); }
 .part-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .part-frame { width: 100%; flex: 1; min-height: 420px; border: 1px solid var(--line); border-radius: var(--r-m); background: #fbfaf6; }
 .src-edit { width: 100%; flex: 1; min-height: 420px; font: 13px/1.5 Consolas, "Cascadia Mono", monospace; resize: none; white-space: pre-wrap; }
-
 
 /* ---------- выдвижная панель: каталог работ, резервные копии, проверка */
 .drawer-back { position: fixed; inset: 0; background: rgba(20,20,18,.36); opacity: 0; pointer-events: none; transition: opacity var(--t); z-index: 30; }
@@ -693,10 +690,6 @@ button.link { border: 0; background: none; padding: 0; font: inherit; color: var
   font: 600 11px/1 Onest, sans-serif; display: inline-grid; place-items: center; cursor: help; padding: 0; margin-left: 2px; transition: color var(--t), border-color var(--t); }
 .tip:hover, .tip:focus-visible { color: var(--ink); border-color: var(--ink-2); }
 .scope .tip { margin: 0 10px 0 0; }
-.help-list { display: grid; gap: 4px; margin: 8px 0 0; }
-.help-list dt:first-child { margin-top: 0; }
-.help-list dt { font-weight: 600; margin-top: 10px; }
-.help-list dd { margin: 2px 0 0; color: var(--ink-2); font-size: var(--fs-s); max-width: 80ch; }
 
 /* ---------- запись на читалку: экран читалки заполняется строками, листы плывут по кабелю, файл записан - вспышка e-ink */
 .xf-panel { padding: 26px 30px; overflow: hidden; }
@@ -853,10 +846,6 @@ td.name b .chip { margin-left: 8px; vertical-align: 1px; }
 .ready-row .ic svg { width: 18px; height: 18px; color: var(--olive-strong); }
 .ready-row .nm small { display: block; color: var(--muted); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ready-row .nm b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rst { font-size: var(--fs-xs); padding: 2px 9px; border-radius: 99px; white-space: nowrap; }
-.rst.ok { color: var(--ok, #3f8f4f); background: color-mix(in srgb, var(--ok, #3f8f4f) 12%, transparent); }
-.rst.wait { color: var(--olive-strong); background: var(--olive-wash); }
-.rst.off { color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .ready-row.on .nm b { color: var(--ink-2); }
 .dk-err { white-space: pre-wrap; font-size: var(--fs-xs); background: var(--paper); border-radius: var(--r-s); padding: 10px 12px; max-height: 240px; overflow: auto; margin: 0 0 12px; }
 
@@ -1040,7 +1029,6 @@ input, textarea, select, [contenteditable], .selectable, .src-edit, dialog p { u
 /* ================= плотность (ТЗ «с нуля», этап 1): больше места под содержимое - меньше полей, а не мельче текст =================
    Текст и зоны нажатия не уменьшаются (кнопки ≥ 36 px), сжимаются поля вокруг. */
 .app { grid-template-columns: 212px 1fr; }
-.rail { padding: 16px 10px 12px; }
 .brand { padding: 0 8px 14px; }
 .brand img { width: 32px; height: 32px; }
 .brand b { font-size: 19px; }
@@ -1200,7 +1188,6 @@ input, textarea, select, [contenteditable], .selectable, .src-edit, dialog p { u
 .opts-pop { border-radius: 14px; }
 
 /* --- оливковая полоса слева (тёмная в обеих темах) - та же, что в «Чернилах», значения из :root выше */
-.rail .nav-item[aria-current="page"] { font-weight: inherit; }
 
 /* --- «Версии» книги: путь (ваш файл → готовая → читалка) и история */
 .vers { display: grid; gap: 18px; align-content: start; padding: 20px 24px; max-width: 980px; }

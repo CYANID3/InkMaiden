@@ -2,7 +2,7 @@
 // (Отдельной вкладки «Справка» в «Настройках» больше нет - общее руководство открывается «Как пользоваться».) Добавить пункт - вписать его сюда и поставить tip('ключ') рядом с настройкой.
 import { h, dialog } from './ui.js';
 
-export const HELP = {
+const HELP = {
   skipDone: ['Только новые', 'Что уже сохранено раньше, второй раз не делается - сохраняются только новые файлы. Выключите, чтобы переделать всё заново.'],
   txt: ['TXT в книги', 'Простые текстовые файлы (.txt) станут настоящими книгами - с обложкой и названием. Читалка показывает их лучше.'],
   niceNames: ['Понятные имена файлов', 'В «Готовом» книга называется «Автор — Название» (из данных книги), а не как скачалась. Ваш файл в «Скачанном» не меняется. Книги, которые уже сохранены под прежним именем, так и остаются — чтобы на читалке не появилось двух копий.'],
@@ -38,5 +38,5 @@ export function tip(key) {
   const x = HELP[key]; if (!x) return null;
   return h('button', { class: 'tip', type: 'button', 'aria-label': `Что такое «${x[0]}»`, title: x[1], onclick: e => { e.preventDefault(); e.stopPropagation(); explain(key); } }, '?');
 }
-export const explain = key => { const [t, text] = HELP[key]; return dialog(close => h('div', { class: 'dlg' }, h('h2', {}, t), h('p', { style: { margin: 0 } }, text),
+const explain = key => { const [t, text] = HELP[key]; return dialog(close => h('div', { class: 'dlg' }, h('h2', {}, t), h('p', { style: { margin: 0 } }, text),
   h('div', { class: 'dlg-foot' }, h('button', { class: 'btn primary', onclick: () => close(true) }, 'Понятно')))); };

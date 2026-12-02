@@ -30,17 +30,6 @@ pub fn plural<'a>(n: u64, one: &'a str, few: &'a str, many: &'a str) -> &'a str 
     if m == 1 && h != 11 { one } else if (2..=4).contains(&m) && !(12..=14).contains(&h) { few } else { many }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn sizes_and_sort() {
-        assert_eq!(format_size(1.5 * 1024.0 * 1024.0), "1,5 МБ");
-        assert!(sort_key("p2.jpg") < sort_key("p10.jpg"));
-        assert_eq!(plural(22, "том", "тома", "томов"), "тома");
-        assert_eq!(plural(12, "том", "тома", "томов"), "томов");
-    }
-}
 
 /// Дни от 1970-01-01 → (год, месяц, день), без внешних библиотек
 pub fn civil(days: i64) -> (i64, u32, u32) {
@@ -60,3 +49,15 @@ pub fn stamp_at(t: i64) -> String {
 }
 /// Сегодня: 2026-11-21
 pub fn today() -> String { stamp()[..10].to_string() }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn sizes_and_sort() {
+        assert_eq!(format_size(1.5 * 1024.0 * 1024.0), "1,5 МБ");
+        assert!(sort_key("p2.jpg") < sort_key("p10.jpg"));
+        assert_eq!(plural(22, "том", "тома", "томов"), "тома");
+        assert_eq!(plural(12, "том", "тома", "томов"), "томов");
+    }
+}

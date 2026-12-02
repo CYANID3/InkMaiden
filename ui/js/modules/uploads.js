@@ -3,7 +3,7 @@
 // её возврат из копии, модуль диагностики и его удаление. Здесь - проверка (что, куда, сколько места и времени) и запись.
 // Файлы переносятся по одному с проверкой размера; отличающиеся заменяются только с согласия.
 import { call, on, pickFolder, pickFiles } from '../api.js';
-import { $, h, fill, icon, size, plural, toast, progress, busy, dialog, lock, menuButton, maidy, mzEmpty, dateTime } from '../ui.js';
+import { $, h, fill, icon, size, plural, toast, progress, busy, dialog, lock, menuButton, maidy, dateTime } from '../ui.js';
 import * as Q from '../queue.js';
 import { confirm } from './editor.js';
 import { sendAnim } from '../pathanim.js';

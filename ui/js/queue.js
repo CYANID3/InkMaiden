@@ -15,7 +15,7 @@ export const onChange = f => { subs.add(f); return () => subs.delete(f); };
 const save = async (ctx, id, items) => { const q = all(ctx); q[id] = items; await ctx.set('queue', q); subs.forEach(f => { try { f(); } catch (e) { console.error(e); } }); };
 
 /** «На читалку» без единой читалки: объяснить и ничего не добавлять (готовое остаётся в «Готовом» без читалки) */
-export async function needReader() {
+async function needReader() {
   await dialog(close => h('div', { class: 'dlg' }, h('div', { class: 'mz-head' }, maidy('usb', 'mz-bob'), h('div', {},
     h('h2', {}, 'Сначала подключите читалку'),
     h('p', { style: { margin: 0 } }, 'Соедините PocketBook с компьютером кабелем USB и выберите на ней «Связь с ПК» - я её узнаю, и «Отправка» заработает. Всё подготовленное останется на месте.'))),
