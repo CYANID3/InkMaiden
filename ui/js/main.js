@@ -13,6 +13,7 @@ import comics from './modules/comics.js';
 import wallpapers from './modules/wallpapers.js';
 import sleep from './modules/sleep.js';
 import desktop from './modules/desktop.js';
+import fonts from './modules/fonts.js';
 import settings from './modules/settings.js';
 import uploads from './modules/uploads.js';
 import * as Q from './queue.js';
@@ -23,7 +24,7 @@ const OFF_BY_DEFAULT = new Set(['openFolderAfterSave']);
 
 // «Моё устройство» открывается карточкой читалки над меню - отдельного пункта в меню нет
 // меню: разделы, где готовят данные, - группой; ниже отдельно «На читалку» - единственный, откуда пишется на читалку
-const MODULES = [device, books, comics, wallpapers, sleep, desktop, uploads];
+const MODULES = [device, books, comics, wallpapers, sleep, fonts, desktop, uploads];
 const NAV = MODULES.filter(m => m.id !== 'device' && m.id !== 'uploads');
 const FOOT = [settings];
 const ALL = [...MODULES, ...FOOT];

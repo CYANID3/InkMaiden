@@ -13,7 +13,7 @@ let C, root, offs = [], P = null, R = null; // P - проверка, R - идё�
 const open = new Set(); // группы, показанные целиком (не только первые SHOW строк)
 const shut = new Set(), known = new Set(); // свёрнутые группы; группы, которые уже видели (большие сворачиваются при первом показе)
 const BIG = 12;
-const KIND = { books: 'books', comics: 'comics', manga: 'comics', wallpapers: 'wallpaper', sleep: 'moon', 'sleep-restore': 'moon', diag: 'settings', 'diag-remove': 'settings', desktop: 'grid', 'desktop-restore': 'grid', other: 'folder' };
+const KIND = { books: 'books', comics: 'comics', manga: 'comics', wallpapers: 'wallpaper', sleep: 'moon', 'sleep-restore': 'moon', diag: 'settings', 'diag-remove': 'settings', desktop: 'grid', 'desktop-restore': 'grid', fonts: 'type', 'fonts-remove': 'type', other: 'folder' };
 const time = s => s < 60 ? `${Math.max(1, Math.round(s))} с` : s < 3600 ? `${Math.floor(s / 60)} мин ${Math.round(s % 60)} с` : `${Math.floor(s / 3600)} ч ${Math.round((s % 3600) / 60)} мин`;
 const base = p => p.split(/[\\/]/).filter(Boolean).pop() || p;
 const SHOW = 6; // сколько пунктов группы видно сразу
@@ -80,8 +80,8 @@ function sizesFor(items) {
 }
 const SUMK = [
   ['books', 'books', 'Книги', ['книга', 'книги', 'книг']], ['manga', 'comics', 'Манга', ['том', 'тома', 'томов']], ['comics', 'comics', 'Комиксы', ['том', 'тома', 'томов']],
-  ['wallpapers', 'wallpaper', 'Обои', ['картинка', 'картинки', 'картинок']], ['other', 'folder', 'Другое', ['файл', 'файла', 'файлов']]];
-const ACTK = { sleep: 'Иконка сна', 'sleep-restore': 'Иконка сна: вернуть', desktop: 'Рабочий стол', 'desktop-restore': 'Рабочий стол: вернуть', diag: 'Проверка читалки', 'diag-remove': 'Убрать проверку' };
+  ['wallpapers', 'wallpaper', 'Обои', ['картинка', 'картинки', 'картинок']], ['fonts', 'type', 'Шрифты', ['файл шрифта', 'файла шрифтов', 'файлов шрифтов']], ['other', 'folder', 'Другое', ['файл', 'файла', 'файлов']]];
+const ACTK = { sleep: 'Иконка сна', 'sleep-restore': 'Иконка сна: вернуть', desktop: 'Рабочий стол', 'desktop-restore': 'Рабочий стол: вернуть', diag: 'Проверка читалки', 'diag-remove': 'Убрать проверку', 'fonts-remove': 'Шрифт: убрать с читалки' };
 function summary(d, items) {
   sizesFor(items);
   const files = items.filter(x => !Q.ACTIONS.has(x.kind)), acts = items.filter(x => Q.ACTIONS.has(x.kind));
@@ -165,6 +165,7 @@ function note(it) {
     Array.isArray(it.details) && it.details.length ? h('ul', { class: 'up-details' }, it.details.map(t => h('li', {}, t))) : null,
     h('div', {}, 'После записи перезагрузите читалку. Прежний рабочий стол сохранится на компьютере.'));
   if (it.kind === 'desktop-restore') return note('system/config/desktop/view.json', it.stamp === 'factory' ? 'Вернёт заводской рабочий стол.' : 'Вернёт прежний рабочий стол.', 'Текущий тоже сохранится на компьютере.');
+  if (it.kind === 'fonts-remove') return note((it.files || []).map(f => `system/fonts/${f}`).join('\n'), `Уберёт с читалки шрифт «${it.work}» (${(it.files || []).length} ${plural((it.files || []).length, 'файл', 'файла', 'файлов')}).`, 'Копия сохранится на компьютере, в «Бэкапах». Книги, где он выбран, откроются встроенным шрифтом.');
   if (it.kind === 'diag-remove') return h('div', { class: 'up-note' },
     h('div', {}, 'Удалит ', h('code', {}, 'applications/InkMaiden_Diag.app'), ' и папку ', h('code', {}, 'system/inkmaiden'), '. Ещё не забранный отчёт сначала скопируется на компьютер.'));
   return null;
@@ -234,6 +235,7 @@ async function check() {
       else if (x.kind === 'diag') r.files.push({ ...act, dst: 'applications/InkMaiden_Diag.app', size: 12 * 1024, state: 'act' });
       else if (x.kind === 'diag-remove') r.files.push({ ...act, dst: 'applications/InkMaiden_Diag.app, system/inkmaiden', size: 0, state: 'act' });
       else if (x.kind === 'desktop' || x.kind === 'desktop-restore') r.files.push({ ...act, plan: x.plan, dst: 'system/config/desktop/view.json', size: 0, state: 'act' });
+      else if (x.kind === 'fonts-remove') r.files.push({ ...act, files: x.files, dst: (x.files || []).map(f => `system/fonts/${f}`).join(', '), size: 0, state: 'act' });
     }
     // другие версии (книгу пересохранили - новая обложка, правки) заменяются сразу: их отправили на читалку нарочно.
     // Снять отметку можно в списке проверки; прогресс чтения на читалке от замены не теряется (путь тот же)
@@ -288,6 +290,7 @@ const ACT = {
   'diag-remove': () => call('diag_remove', { id: C.cur().id }).then(() => ['проверка убрана с читалки; отчёт - на компьютере']),
   desktop: x => call('desktop_apply', { device: C.cur().id, plan: x.plan }),
   'desktop-restore': x => call('desktop_restore', { device: C.cur().id, stamp: x.stamp }),
+  'fonts-remove': x => call('fonts_reader_remove', { device: C.cur().id, files: x.files || [] }),
 };
 let realActs = [];
 async function run() {

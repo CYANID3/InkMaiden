@@ -1216,3 +1216,60 @@ dialog:has(.name-dlg) { width: min(500px, 92vw); } .name-dlg { width: auto; }
   }
   @keyframes fade-end { 0%, 92% { --fade-end: 36px; } 100% { --fade-end: 0px; } }
 }
+
+/* ================================================================ «Шрифты» */
+.fp-cov { display: grid; place-items: center; background: #F2F1EC; color: #2A2A27; font-size: 19px; line-height: 1; box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 2px 6px -3px rgba(0,0,0,.3); }
+.chip.fp-bad { background: color-mix(in srgb, var(--err) 13%, transparent); color: var(--err); }
+.fp-list { display: flex; flex-direction: column; }
+.fp-list .blist { flex: 1 1 auto; }
+.fp-add { display: grid; grid-template-columns: 32px 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; text-align: left; margin: 6px 10px 10px; padding: 12px 14px;
+  border: 1.5px dashed var(--line-strong); border-radius: var(--r-m); background: transparent; color: var(--ink-2); font: inherit; cursor: pointer; transition: background-color .15s, border-color .15s; }
+.fp-add > span { grid-row: span 2; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 99px; background: var(--fill); color: var(--olive-strong); }
+.fp-add > span svg { width: 18px; height: 18px; }
+.fp-add b { font-weight: 600; color: var(--ink); } .fp-add small { color: var(--muted); font-size: var(--fs-xs); }
+.fp-add:hover, .fonts-page.fp-hot .fp-add { background: var(--olive-wash); border-color: var(--olive); }
+.fonts-page.fp-hot .fp-add { box-shadow: 0 0 0 4px color-mix(in srgb, var(--olive) 18%, transparent); }
+.fp-insp { display: flex; flex-direction: column; gap: 14px; }
+.fp-prev { display: flex; flex-direction: column; gap: 10px; }
+.fp-prev-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.fp-size { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; font-size: 13px; color: var(--muted); }
+.fp-size span { font-size: 12px; } .fp-size b { min-width: 2ch; font-variant-numeric: tabular-nums; color: var(--ink-2); font-weight: 600; }
+.fp-size input { width: 110px; accent-color: var(--olive); }
+/* «экран читалки»: e-ink остаётся светлым и в тёмной теме программы */
+.fp-dev { position: relative; padding: 14px 14px 26px; border-radius: 18px; background: #2B2B28; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06), 0 10px 24px -14px rgba(0,0,0,.5); }
+.fp-screen { height: 300px; overflow: hidden; padding: 18px 20px; border-radius: 4px; background: #ECEBE6; color: #1E1E1C; line-height: 1.45; text-align: justify; hyphens: auto;
+  -webkit-mask-image: linear-gradient(#000 85%, transparent); mask-image: linear-gradient(#000 85%, transparent); }
+.fp-screen p { margin: 0 0 .5em; text-indent: 1.4em; }
+.fp-screen p.h { text-indent: 0; text-align: center; font-size: 1.15em; margin-bottom: .8em; }
+.fp-pg { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font-size: 10.5px; color: #8B8B84; font-variant-numeric: tabular-nums; }
+.fp-note { margin: 0; font-size: var(--fs-xs); }
+.fp-h { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--ink-2); } .fp-h small { font-weight: 400; color: var(--muted); margin-left: 6px; }
+.fp-checks, .fp-files { list-style: none; margin: 0; padding: 4px 12px; border-radius: 12px; background: var(--fill); font-size: 13px; }
+.fp-c { display: grid; grid-template-columns: 20px 1fr; gap: 10px; align-items: start; padding: 7px 0; }
+.fp-c + .fp-c, .fp-files li + li { border-top: 1px solid var(--line); }
+.fp-c b { display: block; font-weight: 500; color: var(--ink); } .fp-c small { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
+.fp-ci { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 99px; }
+.fp-ci svg { width: 13px; height: 13px; stroke-width: 2.2; }
+.fp-c.ok .fp-ci { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
+.fp-c.warn .fp-ci { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+.fp-c.bad .fp-ci { background: color-mix(in srgb, var(--err) 14%, transparent); color: var(--err); }
+.fp-files li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 7px 0; }
+.fp-fn, .fp-to { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fp-to { color: var(--muted); }
+.fp-files small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.fp-prev .seg button:disabled { opacity: .45; cursor: not-allowed; }
+:root[data-theme="dark"] .fp-dev { background: #121210; }
+.fp-rej { list-style: none; margin: 0; padding: 4px 12px; border-radius: 12px; background: var(--fill); max-height: 46vh; overflow: auto; }
+.fp-rej li { display: grid; gap: 2px; padding: 8px 0; } .fp-rej li + li { border-top: 1px solid var(--line); }
+.fp-rej b { font-weight: 500; overflow-wrap: anywhere; } .fp-rej small { color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .fp-add { transition: none; } }
+
+/* «Шрифты» в анимации пути: листок с «Аа»; на проверке (28-34 % круга) у шрифта появляется зелёная галочка */
+.pa-fonts .pa-item { background: none; box-shadow: none; overflow: visible; padding: 0; width: 44px; }
+.pa-fonts .pa-ph { background: #F2F1EC; }
+.pa-aa { font-family: Georgia, "PT Serif", serif; font-size: 17px; font-weight: 600; line-height: 1; color: #2A2A27; }
+.pa-fonts .pa-ph::after { content: "✓"; position: absolute; right: -6px; top: -6px; width: 16px; height: 16px; border-radius: 99px; display: grid; place-items: center;
+  font-family: inherit; font-size: 10px; font-weight: 700; line-height: 1; background: var(--ok); color: #fff; opacity: 0; transform: scale(.4); }
+.pa-fonts .a .pa-ph::after { animation: pa-ok var(--pa-t) ease-in-out infinite; }
+.pa-fonts .b .pa-ph::after { opacity: 1; transform: none; }
+@keyframes pa-ok { 0%, 28% { opacity: 0; transform: scale(.4) } 34%, 100% { opacity: 1; transform: none } }
+@media (prefers-reduced-motion: reduce) { .pa-fonts .a .pa-ph::after { opacity: 1; transform: none; } }

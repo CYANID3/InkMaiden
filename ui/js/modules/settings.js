@@ -138,6 +138,9 @@ function namedList(list, deviceId) {
     h('div', {}, h('button', { class: 'btn', onclick: async () => { const p = await pickFolder('Папка для «Моих путей»'); if (p) saveNamed(p, deviceId); } }, '+ Добавить путь')));
 }
 const setPath = async (k, v) => { await C.set('paths', Object.assign({}, C.config.paths, { [k]: v })); toast('Сохранено'); };
+/** папка шрифтов на компьютере (общая для всех читалок): набор InkMaiden и свои шрифты */
+const fontsDir = label => pathRow(((C.config.paths || {}).out || {}).fonts, `${C.info.root}${sep()}Шрифты`, async v => {
+  await setKindPath('out', 'fonts', v); toast('Сохранено. Свои шрифты из прежней папки не переносятся - при желании перенесите их вручную (папка «Мои»).'); }, { label });
 const setKindPath = async (group, k, v) => { const p = C.config.paths || {}; await C.set('paths', { ...p, [group]: { ...(p[group] || {}), [k]: v } }); await C.refreshDevices(); toast('Сохранено'); };
 
 /* «Папки»: путь файла одной таблицей - откуда берётся, где лежит готовое, куда уходит на читалке.
@@ -164,13 +167,17 @@ function flowTable() {
   const anim = () => pathAnimSwitch([
     { id: 'books', label: 'Книги', kind: onReader(books, d) ? 'inplace' : 'books', names: { src: books ? short(books) : null, ready: d ? short(d.dirs.books) : null, reader: d ? d.readerDirs.books : null } },
     { id: 'manga', label: 'Манга и комиксы', kind: 'manga', names: { src: comics ? short(comics) : null, ready: d ? short(d.dirs.manga) : null, reader: d ? d.readerDirs.manga : null } },
+    { id: 'fonts', label: 'Шрифты', kind: 'fonts' },
   ], animKind, id => { animKind = id; });
   const help = () => GUIDE.about(C, { title: 'Откуда и куда идут файлы', art: anim(), lines: ['«Скачанное» - папка, куда вы скачиваете. Программа её не меняет.', '«Готовое» - готовые копии на компьютере.', '«На читалке» - папка на самой читалке, куда пишет «Отправка».'], chapter: 'paths' });
   const table = h('div', { class: 'ft-t' },
       h('div', { class: 'ft-r ft-hr' }, h('span'), head(1, 'inbox', 'Скачанное', 'куда вы скачиваете'), head(2, 'folder', 'Готовое', 'на компьютере'), head(3, 'readers', 'На читалке', 'папка на самой читалке')),
       row('Книги', srcRow('books', books, 'с книгами'), ready('books'), onReader(books, d) ? h('div', { class: 'ft-two' }, inPlace, h('small', { class: 'hint' }, `на место исходных, в ${short(books)}`)) : rd('books')),
       row('Манга и комиксы', srcRow('comics', comics, 'с мангой и комиксами'), both(ready('manga'), ready('comics')), both(rd('manga'), rd('comics'))),
-      row('Обои', h('span', { class: 'hint ft-none' }, 'картинки выбираете в разделе «Обои»'), ready('wallpapers'), rd('wallpapers'))
+      row('Обои', h('span', { class: 'hint ft-none' }, 'картинки выбираете в разделе «Обои»'), ready('wallpapers'), rd('wallpapers')),
+      // шрифты - одна папка на все читалки (набор и свои); на читалке - только system/fonts, другую прошивка не смотрит
+      row('Шрифты', h('span', { class: 'hint ft-none' }, 'свои шрифты добавляете в разделе «Шрифты»'), fontsDir('Шрифты: папка на компьютере'),
+        h('div', { class: 'prow reader' }, h('input', { class: 'input', value: 'system/fonts', readonly: true, 'aria-label': 'Шрифты: на читалке', title: 'Читалка берёт шрифты только из этой папки - поменять её нельзя' })))
   );
   return h('section', { class: 'panel ft' },
     h('div', { class: 'ft-head' }, h('h2', {}, 'Откуда и куда'),
@@ -194,7 +201,10 @@ function paths() {
           k === 'other' ? h('span', { class: 'hint', style: { margin: 0 } }, 'только в «Отправке»') : pathRow(((C.config.paths || {}).out || {})[k], `${C.info.root}${sep()}<читалка>${sep()}${dir}`, v => setKindPath('out', k, v), { label: `${label}: куда` }))),
         h('div', { class: 'pr' }, h('b', {}, 'Приложения'),
           pathRow(((C.config.paths || {}).src || {}).apps, `${C.info.root}${sep()}Apps`, v => setKindPath('src', 'apps', v), { label: 'Приложения: откуда' }),
-          h('span', { class: 'hint', style: { margin: 0 } }, 'не нужно - ставятся как есть')))),
+          h('span', { class: 'hint', style: { margin: 0 } }, 'не нужно - ставятся как есть')),
+        h('div', { class: 'pr' }, h('b', {}, 'Шрифты'),
+          h('span', { class: 'hint', style: { margin: 0 } }, 'добавляются в разделе «Шрифты»'),
+          fontsDir('Шрифты: куда')))),
     h('section', { class: 'panel' }, h('h2', {}, 'Общая папка для скачанного'),
       h('p', { class: 'hint', style: { margin: 0 } }, 'Если для вида файлов «Откуда» не задано - берётся она. Например, папка, куда вы скачиваете книги и комиксы.'),
       pathRow(C.source(), 'не задана', v => setPath('source', v), { label: 'Общая папка для скачанного' })),

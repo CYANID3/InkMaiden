@@ -5,6 +5,7 @@ pub mod details;
 pub mod desktop;
 pub mod diag;
 pub mod files;
+pub mod fonts;
 pub mod folders;
 pub mod devices;
 pub mod jobs;
