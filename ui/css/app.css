@@ -744,7 +744,7 @@ button.link { border: 0; background: none; padding: 0; font: inherit; color: var
 /* ---------- «Исходные» / «Готовое» над списком книг и томов */
 .vtabs { display: flex; align-items: stretch; gap: 4px; align-self: stretch; margin: -12px 0; }
 .vtabs .tip { align-self: center; margin-left: 4px; }
-.vtab { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0 10px; cursor: pointer; font: 600 var(--fs-l)/1 inherit; font-family: inherit;
+.vtab { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0 10px; cursor: pointer; font-weight: 600; font-size: var(--fs-l); line-height: 1; font-family: inherit; font-family: inherit;
   color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color var(--t), border-color var(--t); }
 .vtab:hover { color: var(--ink-2); }
 .vtab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--olive); }
