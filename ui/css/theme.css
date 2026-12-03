@@ -563,7 +563,9 @@ p.up-empty-off .dot { flex: none; transform: translateY(-1px); }
 .top nav#nav { gap: 6px; }
 .top .nav-item { gap: 10px; min-height: 38px; padding: 0 18px 0 15px; line-height: 1; }
 .top .nav-item > span:first-child { display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex: 0 0 18px; }
-.top .nav-item svg { display: block; transform: translateY(1px); } /* на глаз: у строчных букв центр ниже середины строки */
+.top .nav-item svg { display: block; } /* сдвиг к целым пикселям - snapIcons() в main.js */
+/* линии чуть толще: на тёмной панели при 18 px тонкие линии 1,7 бледнеют и кажутся размытыми */
+.top .nav-item svg { stroke-width: 1.9; }
 .top .nav-item b { display: inline-flex; align-items: center; line-height: 1; padding-top: 1px; }
 /* та же высота и то же положение надписи у карточки читалки, что у пунктов меню */
 .top .cur { height: 38px; gap: 10px; padding: 0 16px 0 7px; line-height: 1; }
@@ -884,7 +886,9 @@ dialog[open]::backdrop { animation: im-fade .22s ease; }
 .pa-i svg { width: 11px; height: 11px; }
 .pa-i.i-play svg { margin-left: 2px; fill: currentColor; } .pa-i.i-replay svg { width: 13px; height: 13px; }
 .pathanim[data-st="play"] .i-pause, .pathanim[data-st="paused"] .i-play, .pathanim[data-st="done"] .i-replay { opacity: 1; transform: none; }
-.pathanim[data-st="done"] .pa-ring .prg { stroke-dashoffset: 0; opacity: .35; transition: opacity .4s; }
+/* итог: кольцо целиком. Картинка стоит на 90 % круга, и анимация кольца (она сильнее обычного правила) оставила бы
+   его незамкнутым - поэтому у кольца анимация снимается; «Ещё раз» запускает её заново с нуля */
+.pathanim[data-st="done"] .pa-ring .prg { animation: none; stroke-dashoffset: 0; opacity: .35; transition: opacity .4s; }
 .pa-lbl { display: inline-block; flex: 1; text-align: center; }
 /* «Ещё раз»: картинка коротко гаснет и начинается сначала */
 .pa-steps, .pa-stage { transition: opacity .24s ease, filter .24s ease; }

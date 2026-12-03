@@ -286,7 +286,7 @@ async function start() {
   const item = (m, cls = '') => h('button', { class: 'nav-item ' + cls, 'data-id': m.id, title: m.hint ? `${m.title}: ${m.hint}` : m.title, onclick: () => show(m.id) },
     h('span', { html: icon(m.icon) }), h('b', {}, m.title, m.id === 'uploads' ? h('i', { class: 'badge', id: 'up-badge', hidden: true }) : null), m.hint ? h('small', {}, m.hint) : null);
   $('#nav').append(h('div', { class: 'nav-cap' }, 'Подготовка'), ...NAV.map(m => item(m)), h('div', { class: 'nav-cap' }, 'Запись'), item(uploads, 'nav-apply'));
-  navPill();
+  navPill(); snapIcons();
   // «?» - руководство «Как пользоваться» (поверх раздела, закрывается крестиком или Esc)
   $('#nav-foot').append(h('button', { class: 'nav-item', 'data-id': 'guide', title: 'Как пользоваться', onclick: () => GUIDE.toggle(ctx) }, h('span', { html: icon('help') }), h('b', {}, 'Как пользоваться')));
   FOOT.forEach(m => $('#nav-foot').append(item(m)));
@@ -336,6 +336,30 @@ async function start() {
 }
 /* ---------- подсветка открытого раздела в верхнем меню - одна плашка, плавно переезжает к выбранному разделу.
    Для «Отправки», настроек, читалки и руководства (они не в ряду разделов) плашка гаснет на месте. */
+/* Значки в верхней панели - точно по пикселям экрана. Ширина подписей дробная («Книги» - 41,3 px), и значок следующего
+ * пункта встаёт между пикселями: тонкие линии размываются (особенно при масштабе Windows 125 %). Каждый значок сдвигается
+ * на долю пикселя к ближайшему целому - с учётом масштаба экрана. Пересчёт - при изменении размеров и после загрузки шрифтов. */
+function snapIcons() {
+  const svgs = [...document.querySelectorAll('.top .nav-item svg')]; if (!svgs.length) return;
+  const run = () => {
+    const d = devicePixelRatio || 1;
+    svgs.forEach(s => { s.style.transform = 'none'; });
+    const boxes = svgs.map(s => s.getBoundingClientRect());
+    svgs.forEach((s, i) => {
+      const r = v => { const f = (v * d) % 1; return -(f > .5 ? f - 1 : f) / d; };
+      // +1 px по вертикали - на глаз: у строчных букв подписи центр ниже середины строки
+      const dx = r(boxes[i].x), dy = r(boxes[i].y + 1) + 1;
+      s.style.transform = `translate(${dx.toFixed(3)}px, ${dy.toFixed(3)}px)`;
+    });
+  };
+  let q = 0; const later = () => { cancelAnimationFrame(q); q = requestAnimationFrame(run); };
+  new ResizeObserver(later).observe($('.top'));
+  addEventListener('resize', later); // и смена масштаба Windows (другой devicePixelRatio)
+  // значок «Отправки» с числом, другая читалка справа - ширины меняются без изменения размера панели
+  new MutationObserver(later).observe($('.top'), { subtree: true, childList: true, characterData: true, attributeFilter: ['hidden'] });
+  document.fonts.ready.then(later); later();
+}
+
 function navPill() {
   const nav = $('#nav'); if (!nav || $('.nav-pill', nav)) return;
   const pill = h('span', { class: 'nav-pill', 'aria-hidden': 'true' }); nav.prepend(pill);

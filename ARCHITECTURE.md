@@ -1001,3 +1001,10 @@ main.js держит по контейнеру `.page-host` на раздел и
 - modules/fonts.js: список (rowEl) + инспектор (образец через FontFace из fonts_bytes, проверки, файлы), drop/hover,
   перечитывание при смене папки в настройках (dirKey). pathanim: вид 'fonts'; guide: глава «Шрифты».
 
+## 1.19.37 - чёткие значки
+- main.js snapIcons(): значки .top .nav-item svg сдвигаются transform-ом на долю пикселя к целому пикселю экрана
+  (с учётом devicePixelRatio; +1 px по вертикали - прежняя оптическая поправка). Пересчёт: ResizeObserver(.top),
+  resize окна (в том числе смена масштаба Windows), MutationObserver (число у «Отправки», имя читалки), fonts.ready.
+- theme.css: stroke-width 1.9 у значков верхней панели. ui.js: новый значок type.
+- pathanim: в состоянии done у кольца .prg снимается CSS-анимация (иначе она держала его на 90 %, где стоит картинка).
+

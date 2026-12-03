@@ -119,7 +119,7 @@ export const icon = name => {
     bold: '<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z" stroke-width="2.2"/>',
     italic: '<path d="M10 5h8M6 19h8M14 5l-4 14" stroke-width="2"/>',
     // буквы «Аа»: раздел «Шрифты»
-    type: '<path d="M3.5 19l5-14h1l5 14"/><path d="M5.6 13.5h7.8"/><path d="M16 12.3c.6-.8 1.5-1.2 2.5-1.2 1.6 0 2.5.9 2.5 2.5V19"/><path d="M21 15.9c-1.3-.3-5-.5-5 1.4 0 .9.6 1.5 1.7 1.5 1.9 0 3.3-1.2 3.3-2.9"/>',
+    type: '<path d="M1.5 19 7 5l5.5 14"/><path d="M3.6 14h6.8"/><circle cx="17.6" cy="15.85" r="3.25"/><path d="M20.85 12.6V19"/>',
     trash: '<path d="M4 7h16"/><path d="M9.5 7V4.8h5V7"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/>',
     left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
   }[name] || '';
