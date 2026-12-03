@@ -76,6 +76,9 @@ const json = d => Object.assign({}, d, {
   dirs: Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, d.paths.pc[k] || `${ROOT}\\${d.id}\\${v}`])),
   readerDirs: Object.fromEntries(Object.entries(RDEF).map(([k, v]) => [k, d.paths.reader[k] || v])) });
 const DISK = { fs: 'FAT32', cluster: 32768, dirty: false, partition: 29.1e9, diskSize: 31.2e9, bus: 'USB', removable: true, serial: '0123456789ABCDEF', volumeSerial: '4A1F-09C2', smart: false };
+// шрифты: свои (семейство → начертания и проверки) и имена файлов, лежащих на читалке в system/fonts
+const FONTS_MY = { Lobster: { files: ['Regular'], checks: [{ st: 'ok', t: 'TTF - читалка откроет' }, { st: 'ok', t: 'Русские буквы и «ё» есть' }, { st: 'warn', t: 'Только обычное начертание', s: 'жирный и курсив в книгах будут обычным шрифтом' }] } };
+const FONTS_ON = new Set(['literata-regular.ttf', 'literata-bold.ttf', 'literata-italic.ttf', 'literata-bolditalic.ttf', 'georgia.ttf']);
 const DIAG = await (await fetch(new URL('./diag_sample.json', import.meta.url))).json();
 let sleepLower = location.search.includes('lower');
 let diagInstalled = location.hash.includes('diag');
@@ -159,7 +162,7 @@ export async function call(cmd, a = {}) {
   (globalThis.__mockArgs ||= []).push([cmd, a]);
   await wait(30);
   switch (cmd) {
-    case 'app_info': return { version: '1.19.35', models: MODELS, modelsSource: 'встроенный справочник', modelErrors: [], modes: D.info.modes, templates: D.info.templates,
+    case 'app_info': return { version: '1.19.36', models: MODELS, modelsSource: 'встроенный справочник', modelErrors: [], modes: D.info.modes, templates: D.info.templates,
       config: structuredClone(config), root: ROOT, beside: true, firstRun: scene === 'welcome' || scene === 'fresh', configBroken: null };
     case 'config_set': config[a.key] = structuredClone(a.value); return null;
     case 'config_reset': config = {}; return null;
@@ -204,7 +207,7 @@ export async function call(cmd, a = {}) {
     case 'window_ready': return null;
     case 'update_done': return location.search.includes('updated');
     case 'update_check': { await wait(300); const newer = location.search.includes('upd');
-      return { current: '1.19.35', latest: newer ? '1.19.34' : '1.19.33', newer, title: newer ? '1.19.34' : '1.19.33', page: 'https://github.com/CYANID3/InkMaiden/releases',
+      return { current: '1.19.36', latest: newer ? '1.19.34' : '1.19.33', newer, title: newer ? '1.19.34' : '1.19.33', page: 'https://github.com/CYANID3/InkMaiden/releases',
         notes: newer ? '<img width="3200" height="1800" alt="image"\nsrc="https://github.com/user-attachments/assets/x" />\n\n![InkMaiden](https://example.com/a.png)\n\n## Главное с версии 1.19.27\n\n- **Быстрее** списки манги.\n- Новая сводка в «На читалку».\n\n**Как поставить:** скачайте `InkMaiden.exe` ниже и запустите.' : '',
         asset: { name: 'InkMaiden.exe', size: 17082880, url: 'https://github.com/CYANID3/InkMaiden/releases/download/1.19.23/InkMaiden.exe', digest: null } }; }
     case 'update_install': { for (let i = 1; i <= 10; i++) { await wait(120); emit('update://progress', { done: a.asset.size * i / 10, total: a.asset.size }); } throw 'Тестовый режим: файл программы не заменяется.'; }
@@ -219,6 +222,7 @@ export async function call(cmd, a = {}) {
       for (let i = 0; i < n; i++) { if (cancelled.queue) break; bytes += a.files[i].size || 2e6; emit('queue://progress', { done: i, total: n, name: a.files[i].dst, bytes: bytes - (a.files[i].size || 2e6), all, secs: (i + 1) * 0.2 }); await wait(200); }
       const rep = a.files.slice(0, cancelled.queue ? 3 : n).filter(f => onReader.has(String(f.dst).split('/').pop()) && /\.(epub|fb2|pdf|mobi)$/i.test(f.dst)).length;
       a.files.slice(0, cancelled.queue ? 3 : n).forEach(f => onReader.add(String(f.dst).split('/').pop()));
+      a.files.slice(0, cancelled.queue ? 3 : n).filter(f => /^system\/fonts\//i.test(f.dst)).forEach(f => FONTS_ON.add(String(f.dst).split('/').pop().toLowerCase()));
       const removed = a.files.filter(f => f.replaces).map(f => f.replaces), kept = a.files.some(f => f.keep || f.replaces) ? 'C:\\InkMaiden\\PB743K3\\Бэкапы\\С читалки' : null;
       return { removed, kept, replaced: rep, covers: { covers: rep, titles: rep, error: null }, copied: a.files.slice(0, cancelled.queue ? 3 : n).map(f => f.dst), real: Object.fromEntries(a.files.map(f => [f.dst, 'E:\\' + f.dst.replace(/\//g, '\\')])), bytes, secs: n * 0.2, errors: [], cancelled: !!cancelled.queue };
     }
@@ -249,6 +253,43 @@ export async function call(cmd, a = {}) {
     case 'books_render_part': await wait(80); return a.source.replace(/^\s*<section[^>]*>|<\/section>\s*$/g, '').replace(/<title>/g, '<h3>').replace(/<\/title>/g, '</h3>').replace(/<emphasis>/g, '<em>').replace(/<\/emphasis>/g, '</em>').replace(/<empty-line\/>/g, '<br>');
     case 'books_check_part': { const d = new DOMParser().parseFromString(`<r>${a.source}</r>`, 'application/xml'); if (d.querySelector('parsererror')) throw new Error('Раздел не читается как FB2: ' + d.querySelector('parsererror').textContent.split('\n')[0]); return null; }
     // рабочий стол читалки
+    // ---- шрифты: набор, свои (FONTS_MY), на читалке - Literata и Georgia; удалённые с читалки помнятся
+    case 'fonts_list': {
+      const d = a.device ? dev(a.device) : null, on = !!(d && d.on), FD = ((config.paths || {}).out || {}).fonts || `${ROOT}\\Шрифты`;
+      const fam = (id, group, name, note, files, checks) => ({ id, fam: name, group, note, checks, worst: checks.some(c => c.st === 'bad') ? 'bad' : checks.some(c => c.st === 'warn') ? 'warn' : 'ok', files,
+        onReader: group === 'reader' ? 'all' : files.filter(f => f.to).every(f => f.on) && files.some(f => f.to) ? 'all' : files.some(f => f.on) ? 'some' : 'none', preview: (files.find(f => f.style === 'Regular') || files[0] || {}).path });
+      const OK4 = [{ st: 'ok', t: 'TTF - читалка откроет' }, { st: 'ok', t: 'Русские буквы и «ё» есть' }, { st: 'ok', t: 'Все 4 начертания' }];
+      const four = (dir, name) => ['Regular', 'Bold', 'Italic', 'BoldItalic'].map(st => { const to = `${name.replace(/ /g, '')}-${st}.ttf`;
+        return { path: `${FD}\\${dir}\\${name}\\${to}`, name: to, to, style: st, size: 300000 + st.length * 1000, on: on && FONTS_ON.has(to.toLowerCase()) }; });
+      const SET = [['Literata', 'Сделан для электронных книг'], ['PT Serif', 'Классика с засечками'], ['Charis SIL', 'Плотный и тёмный'], ['Merriweather', 'Крупный глаз'], ['PT Sans', 'Без засечек'], ['Source Serif 4', 'Современные засечки']];
+      const out = SET.map(([n, note]) => fam('set:' + n, 'set', n, note, four('Набор', n), OK4));
+      for (const [n, m] of Object.entries(FONTS_MY)) out.push(fam('my:' + n, 'my', n, 'Ваш шрифт', m.files.map(st => { const to = `${n.replace(/ /g, '')}-${st}.ttf`;
+        return { path: `${FD}\\Мои\\${n}\\${to}`, name: to, to, style: st, size: 200000, on: on && FONTS_ON.has(to.toLowerCase()) }; }), m.checks));
+      if (on && FONTS_ON.has('georgia.ttf')) out.push(fam('reader:Georgia', 'reader', 'Georgia', 'Уже лежит на читалке, добавлен не через программу',
+        [{ path: `${d.seen.root}system\\fonts\\georgia.ttf`, name: 'georgia.ttf', to: 'georgia.ttf', style: 'Regular', size: 210000, on: true }],
+        [{ st: 'ok', t: 'TTF - читалка откроет' }, { st: 'ok', t: 'Русские буквы и «ё» есть' }, { st: 'warn', t: 'Только обычное начертание', s: 'жирный и курсив в книгах будут обычным шрифтом' }]));
+      await wait(120);
+      return { families: out, connected: on, readerDir: on ? `${d.seen.root}system\\fonts` : null, dir: FD };
+    }
+    case 'fonts_add': {
+      await wait(200); const added = [], rejected = [];
+      const by = {};
+      for (const p of a.paths) { const n = p.split(/[\\/]/).pop();
+        if (/\.woff2?$/i.test(n)) { rejected.push({ file: n, why: 'WOFF2 - шрифт для сайтов, читалка его не покажет. Нужен тот же шрифт в TTF или OTF' }); continue; }
+        if (!/\.(ttf|otf)$/i.test(n)) { rejected.push({ file: n, why: 'это не шрифт или файл повреждён' }); continue; }
+        if (/nocyr/i.test(n)) { rejected.push({ file: n, why: 'в шрифте нет русских букв - в книгах были бы квадратики' }); continue; }
+        const fam = n.replace(/\.[^.]+$/, '').replace(/[-_]?(Regular|BoldItalic|Bold|Italic)$/i, '');
+        const st = /bolditalic/i.test(n) ? 'BoldItalic' : /bold/i.test(n) ? 'Bold' : /italic/i.test(n) ? 'Italic' : 'Regular';
+        (by[fam] = by[fam] || []).push(st); }
+      for (const [fam, sts] of Object.entries(by)) { const merged = !!FONTS_MY[fam]; const m = FONTS_MY[fam] || (FONTS_MY[fam] = { files: [], checks: [] });
+        m.files = [...new Set([...m.files, ...sts])];
+        m.checks = [{ st: 'ok', t: 'TTF - читалка откроет' }, { st: 'ok', t: 'Русские буквы и «ё» есть' }, m.files.length === 4 ? { st: 'ok', t: 'Все 4 начертания' } : { st: 'warn', t: 'Только обычное начертание', s: 'жирный и курсив в книгах будут обычным шрифтом' }];
+        added.push({ fam, files: sts.length, merged, id: 'my:' + fam }); }
+      return { added, rejected };
+    }
+    case 'fonts_delete': if (!FONTS_MY[a.family]) throw 'Такого шрифта нет.'; delete FONTS_MY[a.family]; return null;
+    case 'fonts_bytes': return (await fetch(new URL('../ui/fonts/onest-cyrillic-400-normal.woff2', import.meta.url))).arrayBuffer();
+    case 'fonts_reader_remove': { const out = []; for (const f of a.files) { FONTS_ON.delete(f.toLowerCase()); out.push(`убран system/fonts/${f} (копия - в «Бэкапы\\Шрифты»)`); } return out; }
     case 'desktop_read': { const d = dev(a.device); if (!d.on && !deskSnap) return { source: 'none' }; deskSnap = true;
       // scene=deskexact - каталог из отчёта модуля известен; scene=desknone - своей настройки нет и каталога нет
       if (scene === 'deskweird') { const v = structuredClone(desk.view); v.view.groups[0].apps.push(42, null); v.applications.PB_Calc = 'странно';

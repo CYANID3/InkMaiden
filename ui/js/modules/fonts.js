@@ -1,0 +1,288 @@
+// «Шрифты»: шрифты для чтения на читалке. Набор InkMaiden (встроен в программу), свои шрифты и те, что уже лежат
+// на читалке (system/fonts). Свои файлы перед добавлением проверяются (fonts_add): формат, русские буквы, начертания,
+// переменный ли шрифт. Записывает и убирает только «Отправка»: файлы - пункты kind 'fonts' (dst system/fonts, name -
+// единое имя «Семейство-Начертание.ttf»), удаление - действие 'fonts-remove' (с копией на компьютер).
+import { call, pickFiles, openPath } from '../api.js';
+import { h, fill, icon, toast, dialog, plural, busy, mzEmpty } from '../ui.js';
+import * as Q from '../queue.js';
+import { rowEl } from '../upload.js';
+import * as GUIDE from '../guide.js';
+import { pathAnim } from '../pathanim.js';
+
+let C, root, S, offs = [];
+const DST = 'system/fonts';
+const GROUP = { set: 'Набор InkMaiden', my: 'Мои', reader: 'Только на читалке' };
+const STYLE_RU = { Regular: 'обычный', Bold: 'жирный', Italic: 'курсив', BoldItalic: 'жирный курсив' };
+const SAMPLE = [
+  'Глава первая',
+  'Дождь начался ещё до рассвета и к полудню превратил дорогу в мягкую серую ленту. Мэйди поставила чайник, открыла книгу на закладке и решила, что сегодня никуда не пойдёт.',
+  '- Ещё одну главу, - сказала она себе, - и только потом за дела.',
+  'Съешь же ещё этих мягких французских булок, да выпей чаю. 0123456789',
+];
+const mb = b => b >= 1024 * 1000 ? (b / 1048576).toFixed(1).replace('.', ',') + ' МБ' : Math.max(1, Math.round(b / 1024)) + ' КБ';
+const total = f => f.files.reduce((a, x) => a + (x.size || 0), 0);
+const sendFiles = f => f.files.filter(x => x.to);
+const dirKey = () => String(((C.config.paths || {}).out || {}).fonts || '');
+
+/* ---------------------------------------------------------------- шрифты для образца */
+// каждый файл грузится один раз; семейство на экране - «IMF-n» со всеми загруженными начертаниями
+const FACE = new Map(), CSSN = new Map(); let faceN = 0;
+const cssName = f => { if (!CSSN.has(f.id)) CSSN.set(f.id, `IMF-${++faceN}`); return CSSN.get(f.id); };
+function loadFile(f, file) {
+  if (FACE.has(file.path)) return FACE.get(file.path);
+  const st = file.style || 'Regular';
+  const p = call('fonts_bytes', { path: file.path }).then(async buf => {
+    const ff = new FontFace(cssName(f), buf, { weight: st.startsWith('Bold') ? '700' : '400', style: st.endsWith('Italic') ? 'italic' : 'normal' });
+    await ff.load(); document.fonts.add(ff); return true;
+  }).catch(() => false);
+  FACE.set(file.path, p); return p;
+}
+/** образец в списке - только обычное начертание; в панели справа - все */
+const loadRegular = f => { const r = f.files.find(x => x.to && x.path === f.preview) || f.files.find(x => x.to); return r ? loadFile(f, r) : Promise.resolve(false); };
+const loadAll = f => Promise.all(sendFiles(f).map(x => loadFile(f, x)));
+
+/* ---------------------------------------------------------------- состояние в «Отправке» */
+const queued = f => Q.list(C).filter(x => x.kind === 'fonts' && x.fam === f.fam);
+const removing = f => Q.list(C).find(x => x.kind === 'fonts-remove' && x.work === f.fam);
+function state(f) {
+  if (removing(f)) return 'removing';
+  if (queued(f).length) return 'queued';
+  if (f.onReader === 'all') return 'reader';
+  if (f.onReader === 'some') return 'some';
+  return f.worst === 'bad' ? 'bad' : 'none';
+}
+const sendable = f => f.group !== 'reader' && f.worst !== 'bad' && ['none', 'some'].includes(state(f)) && sendFiles(f).length > 0;
+
+export default {
+  id: 'fonts', title: 'Шрифты', hint: 'шрифты для чтения', icon: 'type',
+  async mount(main, ctx) {
+    C = ctx; root = h('div', { class: 'page fonts-page' }); main.append(root);
+    S = { data: null, loading: true, filter: 'all', q: '', sel: null, picked: false, checked: new Set(), size: 15, style: 'Regular', hot: false };
+    const devKey = () => { const w = C.cur(); return w ? `${w.id}|${w.connected || ''}` : ''; }; let seen = devKey();
+    offs.push(ctx.onDevicesLive(root, () => { if (!root.isConnected) return; const k = devKey(); if (k !== seen) { seen = k; load(); } else render(); }),
+      Q.onChange(ctx.live(root, () => { if (root.isConnected) render(); })));
+    render(); load();
+  },
+  // папку шрифтов могли сменить в «Настройках» - тогда перечитать сразу
+  show() { if (!S || !S.loadedAt || Date.now() - S.loadedAt > 30000 || dirKey() !== S.dirKey) load(); },
+  unmount() { offs.forEach(f => f && f()); offs = []; },
+  // файлы шрифтов, перетащенные в окно
+  drop(paths) { add(paths); },
+  hover(hot) { if (S && S.hot !== hot) { S.hot = hot; root.classList.toggle('fp-hot', hot); } },
+};
+
+async function load() {
+  S.loading = !S.data; if (!S.data) render();
+  try {
+    const d = C.cur();
+    S.data = await call('fonts_list', { device: d && d.connected ? d.id : null });
+    S.err = null; S.loadedAt = Date.now(); S.dirKey = dirKey();
+  } catch (e) { S.err = String(e.message || e); }
+  S.loading = false;
+  const fams = (S.data && S.data.families) || [];
+  if (!fams.some(f => f.id === S.sel)) { S.sel = (fams[0] || {}).id || null; S.picked = false; }
+  for (const id of [...S.checked]) if (!fams.some(f => f.id === id && sendable(f))) S.checked.delete(id);
+  render();
+}
+
+/* ---------------------------------------------------------------- добавить свои */
+async function add(paths) {
+  if (!paths) paths = await pickFiles('Файлы шрифтов (TTF или OTF)');
+  if (!paths || !paths.length) return;
+  let r;
+  const box = root.querySelector('.split') || root;
+  busy(box, 'Проверяю шрифты…');
+  try { r = await call('fonts_add', { paths }); } catch (e) { toast(String(e.message || e)); return; } finally { busy(box, null); }
+  await load();
+  const added = r.added || [], bad = r.rejected || [];
+  if (added.length) { S.filter = 'my'; S.sel = added[0].id; S.picked = true; S.style = 'Regular'; render(); }
+  if (bad.length) {
+    await dialog(close => h('div', { class: 'dlg' },
+      h('h2', {}, added.length ? `Добавлено: ${added.length} ${plural(added.length, 'шрифт', 'шрифта', 'шрифтов')}, не подошло: ${bad.length}` : 'Эти файлы не подошли'),
+      h('ul', { class: 'fp-rej' }, bad.map(x => h('li', {}, h('b', {}, x.file), h('small', {}, x.why)))),
+      h('div', { class: 'dlg-foot' }, h('span', { class: 'grow' }), h('button', { class: 'btn primary', autofocus: true, onclick: () => close() }, 'Понятно'))));
+  } else if (added.length) toast(added.length === 1 ? `«${added[0].fam}» ${added[0].merged ? 'дополнен' : 'добавлен'} - проверка справа` : `Добавлено ${added.length} ${plural(added.length, 'шрифт', 'шрифта', 'шрифтов')}`);
+}
+
+/* ---------------------------------------------------------------- на читалку и обратно */
+function itemsOf(f) {
+  return sendFiles(f).filter(x => !x.on || f.onReader === 'some').map(x => ({ src: x.path, dst: DST, name: x.to, kind: 'fonts', fam: f.fam, label: `${f.fam} - ${STYLE_RU[x.style] || x.style}` }));
+}
+async function toQueue(list) {
+  const fams = list.filter(sendable); if (!fams.length) return false;
+  const cancel = Q.list(C).filter(x => x.kind === 'fonts-remove' && fams.some(f => f.fam === x.work)).map(x => x.id);
+  if (cancel.length) await Q.remove(C, cancel);
+  const n = await Q.add(C, fams.flatMap(itemsOf), { quiet: true });
+  toast(n ? `В «Отправку»: ${fams.length} ${plural(fams.length, 'шрифт', 'шрифта', 'шрифтов')}` : 'Это уже есть в «Отправке»');
+  S.checked.clear(); render(); return true;
+}
+async function unqueue(f) {
+  const ids = [...queued(f), removing(f)].filter(Boolean).map(x => x.id);
+  if (ids.length) await Q.remove(C, ids);
+  render();
+}
+async function removeFromReader(f) {
+  const names = f.files.filter(x => x.on).map(x => x.to || x.name);
+  if (!names.length) return;
+  const ok = await dialog(close => h('div', { class: 'dlg' }, h('h2', {}, `Убрать «${f.fam}» с читалки?`),
+    h('p', { style: { margin: 0 } }, `Файлы шрифта уберутся из папки system/fonts на читалке (${names.length} ${plural(names.length, 'файл', 'файла', 'файлов')}) при записи из «Отправки». `
+      + 'Копия сохранится на компьютере, в «Бэкапах». Книги, где он выбран, откроются встроенным шрифтом.'),
+    h('div', { class: 'dlg-foot' }, h('span', { class: 'grow' }), h('button', { class: 'btn', autofocus: true, onclick: () => close(false) }, 'Отмена'),
+      h('button', { class: 'btn danger-solid', onclick: () => close(true) }, 'Убрать с читалки'))));
+  if (!ok) return;
+  const cancel = queued(f).map(x => x.id); if (cancel.length) await Q.remove(C, cancel);
+  await Q.add(C, [{ kind: 'fonts-remove', work: f.fam, files: names, label: `Шрифт «${f.fam}»: убрать с читалки` }], { quiet: true });
+  toast(`«${f.fam}» уберётся с читалки при записи из «Отправки»`); render();
+}
+async function deleteMine(f) {
+  const ok = await dialog(close => h('div', { class: 'dlg' }, h('h2', {}, `Удалить «${f.fam}» из программы?`),
+    h('p', { style: { margin: 0 } }, 'Удалится копия шрифта в папке программы. Ваши исходные файлы не меняются. ' + (f.onReader !== 'none' ? 'На читалке шрифт останется - убрать его оттуда можно отдельно.' : '')),
+    h('div', { class: 'dlg-foot' }, h('span', { class: 'grow' }), h('button', { class: 'btn', autofocus: true, onclick: () => close(false) }, 'Отмена'),
+      h('button', { class: 'btn danger-solid', onclick: () => close(true) }, 'Удалить'))));
+  if (!ok) return;
+  try { await call('fonts_delete', { family: f.fam }); } catch (e) { toast(String(e.message || e)); return; }
+  const ids = queued(f).map(x => x.id); if (ids.length) await Q.remove(C, ids);
+  toast(`«${f.fam}» удалён из программы`); load();
+}
+
+/* ---------------------------------------------------------------- отрисовка */
+const fams = () => (S.data && S.data.families) || [];
+const shown = () => fams().filter(f => (S.filter === 'all' || (S.filter === 'bad' ? f.worst !== 'ok' : f.group === S.filter))
+  && (!S.q.trim() || f.fam.toLowerCase().includes(S.q.trim().toLowerCase())));
+function chip(f) {
+  const st = state(f), first = (f.checks || []).find(c => c.st === f.worst) || {};
+  if (st === 'removing') return h('span', { class: 'chip st edit', title: 'Уберётся с читалки при записи из «Отправки»' }, 'уберётся');
+  if (st === 'queued') return h('span', { class: 'chip st wait', title: 'Запишется на читалку из «Отправки»' }, 'в отправке');
+  if (st === 'reader') return h('span', { class: 'chip st done', title: 'Этот шрифт уже есть в меню шрифтов читалки' }, 'на читалке');
+  if (st === 'some') return h('span', { class: 'chip st off', title: 'На читалке не все начертания - «На читалку» допишет недостающие' }, 'на читалке не весь');
+  if (f.worst === 'bad') return h('span', { class: 'chip fp-bad', title: first.s || '' }, String(first.t || '').toLowerCase());
+  if (f.worst === 'warn') return h('span', { class: 'chip warn', title: first.s || '' }, String(first.t || '').toLowerCase());
+  return null;
+}
+function row(f) {
+  const multi = S.checked.size > 0, can = sendable(f);
+  const cov = h('span', { class: 'cov fp-cov' }, 'Аа');
+  loadRegular(f).then(ok => { if (ok) cov.style.fontFamily = `"${cssName(f)}", serif`; });
+  const nStyles = sendFiles(f).length || f.files.length;
+  const menu = [
+    can ? { label: 'На читалку', onClick: () => toQueue([f]) } : null,
+    state(f) === 'queued' || state(f) === 'removing' ? { label: 'Убрать из «Отправки»', onClick: () => unqueue(f) } : null,
+    f.files.some(x => x.on) && state(f) !== 'removing' ? { label: 'Убрать с читалки…', onClick: () => removeFromReader(f) } : null,
+    f.group === 'my' ? { sep: '' } : null,
+    f.group === 'my' ? { label: 'Удалить из программы…', onClick: () => deleteMine(f) } : null,
+  ].filter(Boolean);
+  return rowEl({ multi, checked: S.checked.has(f.id), picked: S.picked && S.sel === f.id, cover: cov, title: f.fam,
+    sub: `${GROUP[f.group]} · ${nStyles} ${plural(nStyles, 'начертание', 'начертания', 'начертаний')} · ${mb(total(f))}`,
+    tip: f.note, tags: [chip(f)], menu,
+    onToggle: can ? () => { S.checked.has(f.id) ? S.checked.delete(f.id) : S.checked.add(f.id); render(); } : null,
+    onClick: () => select(f.id), onOpen: () => { if (can) toQueue([f]); } });
+}
+function select(id) {
+  S.picked = true; if (S.sel !== id) { S.sel = id; const f = fams().find(x => x.id === id); if (f && !sendFiles(f).some(x => x.style === S.style)) S.style = 'Regular'; }
+  render();
+}
+
+function inspector() {
+  const f = fams().find(x => x.id === S.sel);
+  if (!f) return h('aside', { class: 'panel inspector fp-insp' }, h('p', { class: 'hint' }, 'Выберите шрифт слева.'));
+  const st = state(f), has = new Set(sendFiles(f).map(x => x.style));
+  const screen = h('div', { class: 'fp-screen', style: { fontSize: S.size + 'px' } }, SAMPLE.map((p, i) => h('p', { class: i === 0 ? 'h' : null }, p)));
+  const face = has.has(S.style) ? S.style : 'Regular';
+  screen.style.fontWeight = face.startsWith('Bold') ? '700' : '400'; screen.style.fontStyle = face.endsWith('Italic') ? 'italic' : 'normal';
+  if (f.worst !== 'bad' || sendFiles(f).length) loadAll(f).then(() => { screen.style.fontFamily = `"${cssName(f)}", serif`; });
+  const steps = [
+    [f.group === 'reader' ? 'Найден на читалке' : GROUP[f.group], f.group === 'reader' ? 'не через программу' : 'есть', true],
+    ['Проверка', f.worst === 'bad' ? 'читалка не покажет' : f.worst === 'warn' ? 'покажет, с оговорками' : 'всё хорошо', f.worst !== 'bad'],
+    ['На читалке', st === 'reader' ? 'в меню шрифтов' : st === 'some' ? 'не все начертания' : st === 'queued' ? 'ждёт в «Отправке»' : st === 'removing' ? 'уберётся при записи' : S.data && !S.data.connected ? 'читалка не подключена' : 'ещё нет', st === 'reader'],
+  ];
+  const main = st === 'queued' || st === 'removing' ? h('button', { class: 'btn grow', onclick: () => unqueue(f) }, h('span', { html: icon('undo') }), 'Убрать из «Отправки»')
+    : sendable(f) ? h('button', { class: 'btn grow', onclick: () => toQueue([f]) }, h('span', { html: icon('apply') }), st === 'some' ? 'Дописать на читалку' : 'На читалку')
+    : f.files.some(x => x.on) ? h('button', { class: 'btn grow', onclick: () => removeFromReader(f) }, h('span', { html: icon('trash') }), 'Убрать с читалки')
+    : h('button', { class: 'btn grow', disabled: true, title: 'Читалка этот шрифт не покажет' }, h('span', { html: icon('apply') }), 'На читалку');
+  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Начертание' }, [['Regular', 'Обычный'], ['Bold', 'Жирный'], ['Italic', 'Курсив']].map(([k, t]) =>
+    h('button', { 'aria-pressed': String(face === k), disabled: !has.has(k) && k !== 'Regular', title: !has.has(k) && k !== 'Regular' ? `У шрифта нет начертания «${t.toLowerCase()}»: читалка покажет обычный` : null,
+      onclick: () => { S.style = k; render(); } }, t)));
+  const size = h('input', { type: 'range', min: 12, max: 26, step: 1, value: S.size, 'aria-label': 'Размер шрифта' });
+  const sizeN = h('b', {}, String(S.size));
+  size.oninput = () => { S.size = +size.value; screen.style.fontSize = S.size + 'px'; sizeN.textContent = S.size; };
+  return h('aside', { class: 'panel inspector fp-insp' },
+    h('div', {}, h('h2', { style: { margin: 0 } }, f.fam), h('p', { class: 'hint', style: { margin: '2px 0 0' } }, f.note)),
+    h('ol', { class: 'trail' }, steps.map(([a, b, ok]) => h('li', { class: ok ? 'ok' : '' }, h('i', { 'aria-hidden': 'true' }), h('span', {}, a), h('em', {}, b)))),
+    h('div', { class: 'insp-btns' }, main),
+    h('section', { class: 'fp-prev' },
+      h('div', { class: 'fp-prev-tools' }, seg, h('label', { class: 'fp-size', title: 'Размер шрифта на читалке' }, h('span', {}, 'Аа'), size, sizeN)),
+      h('div', { class: 'fp-dev', 'aria-label': 'Так будет на экране читалки' }, screen, h('span', { class: 'fp-pg' }, '12 / 248')),
+      h('p', { class: 'hint fp-note' }, f.worst === 'bad' ? 'Этот шрифт читалка не покажет - причина ниже.' : 'Примерно так текст будет выглядеть на экране читалки. Точно - только на самой читалке.')),
+    h('section', {}, h('h4', { class: 'fp-h' }, 'Проверка'), h('ul', { class: 'fp-checks' }, (f.checks || []).map(c => h('li', { class: 'fp-c ' + c.st },
+      h('span', { class: 'fp-ci', html: icon(c.st === 'ok' ? 'check' : c.st === 'warn' ? 'info' : 'close') }), h('span', {}, h('b', {}, c.t), c.s ? h('small', {}, c.s) : null))))),
+    h('section', {}, h('h4', { class: 'fp-h' }, 'Файлы ', h('small', {}, mb(total(f)))), h('ul', { class: 'fp-files' }, f.files.map(x => h('li', {},
+      h('span', { class: 'fp-fn', title: x.path }, x.name),
+      x.to && x.to !== x.name ? h('span', { class: 'fp-to', title: 'Так файл будет называться на читалке: одно семейство - одно имя' }, '→ ' + x.to) : h('span'),
+      h('small', {}, x.on ? 'на читалке' : mb(x.size || 0)))))));
+}
+
+function render() {
+  if (!root) return;
+  const list = shown(), all = fams();
+  const d = C.cur(), connected = !!(S.data && S.data.connected);
+  const nReader = all.filter(f => f.onReader === 'all' || f.onReader === 'some' || f.group === 'reader').length;
+  const n = [...S.checked].filter(id => { const f = all.find(x => x.id === id); return f && sendable(f); }).length;
+  const flow = h('section', { class: 'flow' },
+    h('div', { class: 'flow-steps', role: 'tablist', 'aria-label': 'Где шрифты' },
+      h('button', { type: 'button', class: 'fstep' + (S.filter !== 'reader' ? ' on' : ''), 'aria-pressed': String(S.filter !== 'reader'), title: 'Набор InkMaiden и ваши шрифты',
+        onclick: () => { S.filter = 'all'; render(); } },
+        h('span', { class: 'fic', html: icon('type') }), h('span', { class: 'ftx' }, h('b', {}, 'Шрифты'), h('small', {}, 'набор и ваши')), h('span', { class: 'fn' }, String(all.filter(f => f.group !== 'reader').length))),
+      h('span', { class: 'farr', 'aria-hidden': 'true' }, h('span', { html: icon('arrow') }), h('small', {}, 'На читалку')),
+      h('button', { type: 'button', class: 'fstep' + (S.filter === 'reader' ? ' on' : ''), 'aria-pressed': String(S.filter === 'reader'),
+        title: connected ? 'Шрифты в меню читалки (system/fonts)' : 'Подключите читалку - покажу, какие шрифты на ней',
+        onclick: () => { S.filter = S.filter === 'reader' ? 'all' : 'reader'; render(); } },
+        h('span', { class: 'fic', html: icon('readers') }), h('span', { class: 'ftx' }, h('b', {}, 'На читалке'), h('small', {}, connected ? `${d ? d.name : ''} › system › fonts` : 'читалка не подключена')),
+        h('span', { class: 'fn' }, connected ? String(nReader) : '-'))),
+    h('div', { class: 'flow-tools' },
+      h('button', { class: 'btn icon-only', title: 'Перечитать шрифты (и с читалки)', 'aria-label': 'Обновить', onclick: () => load() }, h('span', { html: icon('refresh') })),
+      h('button', { class: 'btn icon-only flow-help', title: 'Как это работает', 'aria-label': 'Как это работает', onclick: help }, h('span', { html: icon('help') }))));
+  const filterKey = S.filter === 'reader' ? 'reader' : S.filter;
+  const view = S.filter === 'reader' ? all.filter(f => f.onReader !== 'none' || f.group === 'reader') : list;
+  const empty = S.loading ? null
+    : S.err ? mzEmpty('ask', 'Шрифты не открылись', S.err, [h('button', { class: 'btn', onclick: () => load() }, 'Ещё раз')])
+    : S.filter === 'reader' && !connected ? mzEmpty('usb', 'Читалка не подключена', 'Подключите читалку кабелем - покажу, какие шрифты уже на ней.')
+    : !view.length ? mzEmpty('ask', S.q.trim() ? `По «${S.q.trim()}» ничего нет` : 'Здесь пока пусто', S.filter === 'my' ? 'Добавьте свои шрифты: перетащите файлы TTF или OTF в окно или нажмите «Добавить шрифты».' : 'Покажите все шрифты - или выберите другой отбор над списком.',
+      S.filter !== 'all' || S.q ? [h('button', { class: 'btn', onclick: () => { S.filter = 'all'; S.q = ''; render(); } }, 'Показать все')] : []) : null;
+  const sendList = view.filter(sendable);
+  const selAll = h('input', { type: 'checkbox', 'aria-label': 'Выбрать все' });
+  selAll.checked = sendList.length > 0 && sendList.every(f => S.checked.has(f.id)); selAll.indeterminate = !selAll.checked && sendList.some(f => S.checked.has(f.id));
+  selAll.onchange = () => { if (selAll.checked) sendList.forEach(f => S.checked.add(f.id)); else S.checked.clear(); render(); };
+  const search = h('input', { type: 'search', placeholder: 'Поиск', 'aria-label': 'Поиск', value: S.q });
+  search.oninput = () => { S.q = search.value; const pos = search.selectionStart; render(); const i = root.querySelector('.search input'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } };
+  const cnt = k => all.filter(f => k === 'bad' ? f.worst !== 'ok' : f.group === k).length;
+  const panel = h('section', { class: 'panel list-panel fp-list' },
+    h('div', { class: 'list-tools' },
+      h('label', { class: 'sel-all', title: 'Отметить все, которые можно отправить' }, selAll, h('span', { class: 'box', html: icon('check') })),
+      h('div', { class: 'seg', role: 'group', 'aria-label': 'Показать' }, [['all', 'Все'], ['set', 'Набор'], ['my', 'Мои'], ['bad', 'С замечаниями']].map(([k, t]) =>
+        h('button', { 'aria-pressed': String(filterKey === k), onclick: () => { S.filter = k; render(); } }, k === 'all' ? t : `${t} ${cnt(k)}`))),
+      h('span', { class: 'grow' }),
+      h('label', { class: 'search' }, h('span', { html: icon('search') }), search)),
+    h('div', { class: 'blist ready-list', role: 'listbox', 'aria-label': 'Шрифты' }, empty || view.map(row)),
+    h('button', { class: 'fp-add', type: 'button', onclick: () => add() }, h('span', { html: icon('plus') }), h('b', {}, 'Добавить свои шрифты'),
+      h('small', {}, 'перетащите файлы TTF или OTF в окно или нажмите - программа проверит каждый')));
+  const stack = h('div', { class: 'stack busy-block' }, h('div', { class: 'split' }, panel, inspector()));
+  if (S.applyBtn && S.applyBtn._off) S.applyBtn._off(); // прежняя кнопка больше не на экране - отписать
+  S.applyBtn = Q.applyButton(C, n ? () => toQueue(all.filter(f => S.checked.has(f.id))) : null, { title: n ? `Добавить отмеченные шрифты (${n}) в «Отправку»` : 'Открыть «Отправку»' });
+  const actions = h('div', { class: 'actions' },
+    h('div', { class: 'where' }, h('button', { class: 'btn quiet', title: S.data ? `Открыть папку со шрифтами: ${S.data.dir}` : '', onclick: () => S.data && openPath(S.data.dir) }, h('span', { html: icon('folder') }), 'Папка шрифтов')),
+    h('button', { class: 'btn', onclick: () => add() }, h('span', { html: icon('plus') }), 'Добавить шрифты…'),
+    S.applyBtn);
+  const st = root.querySelector('.blist') ? root.querySelector('.blist').scrollTop : 0;
+  fill(root, flow, stack, actions);
+  if (S.loading) busy(stack, 'Смотрю шрифты…');
+  const bl = root.querySelector('.blist'); if (bl) bl.scrollTop = st;
+}
+
+function help() {
+  GUIDE.about(C, { title: 'Как шрифты попадают на читалку', art: pathAnim('fonts'), chapter: 'fonts', lines: [
+    'Набор InkMaiden - шрифты, которые хорошо выглядят на e-ink и умеют русские буквы. Свои шрифты добавляются кнопкой или перетаскиванием файлов TTF и OTF в окно.',
+    'Каждый свой файл программа проверяет: покажет ли его читалка, есть ли русские буквы, есть ли жирный и курсив. Что не подойдёт - не добавится, с объяснением почему.',
+    '«На читалку» кладёт шрифт в «Отправку». После записи он появится в меню шрифтов читалки (папка system/fonts) - если не появился, перезагрузите читалку.',
+    'Убрать шрифт с читалки - тоже через «Отправку». Копия убранного сохраняется на компьютере, в «Бэкапах».',
+  ] });
+}

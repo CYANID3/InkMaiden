@@ -984,3 +984,20 @@ main.js держит по контейнеру `.page-host` на раздел и
   отбрасывал всё правило, и цифра бралась размером и высотой строки родителя. Заменено на отдельные font-weight /
   font-size / line-height / font-family: inherit (8 мест: .gd-nav i, .pa-n, .vtab, .pd-row i, .pd-app i, бейджи анимаций).
 
+## 1.19.36 - раздел «Шрифты»
+- Набор: app/fonts-set.zip (include_bytes, ~4,4 МБ): <Семейство>/<Семейство-Начертание>.ttf + лицензия + set.json
+  (fam, note, files). Распаковывается в <папка шрифтов>\Набор при первом fonts_list (метка .набор = размер zip;
+  перераспаковка, если метка другая или нет файла Regular).
+- Папка шрифтов: config paths.out.fonts (общая для всех читалок), по умолчанию <данные>\Шрифты. Свои - в «Мои\<Семейство>».
+- pb-core/fonts.rs (ttf-parser 0.25): analyze() - формат по сигнатуре (ttf/otf; woff, woff2, ttc, bad), семейство
+  (name 1; у переменного - 16), начертание (OS/2 + вес >= 600), переменный, вес, сколько русских букв нет.
+  checks() - замечания семейства (ok/warn/bad), target() - имя на читалке «PTSerif-Bold.ttf». Тесты: весь набор.
+- app/fonts.rs: fonts_list (набор, свои, на читалке; onReader all/some/none по именам файлов в system/fonts),
+  fonts_add (проверка, группировка по семейству, копия под единым именем; отказ: woff/woff2/ttc/повреждён/нет кириллицы/
+  имя из набора), fonts_delete, fonts_bytes (образец; только папки шрифтов и system/fonts, без «..»),
+  fonts_reader_remove (копия в Бэкапы\Шрифты, затем удаление).
+- Очередь: файлы - kind 'fonts' (dst system/fonts, name - имя на читалке, fam), удаление - действие 'fonts-remove'
+  (work - семейство, files). uploads.js: группа «Шрифты», заметка и выполнение действия.
+- modules/fonts.js: список (rowEl) + инспектор (образец через FontFace из fonts_bytes, проверки, файлы), drop/hover,
+  перечитывание при смене папки в настройках (dirKey). pathanim: вид 'fonts'; guide: глава «Шрифты».
+

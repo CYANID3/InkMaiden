@@ -32,6 +32,12 @@ const STEPS = {
     'Готовая иконка - в «Мои работы», прежняя сохранится на компьютере',
     '«На читалку» → «Отправка» → записать и перезагрузить читалку',
     'Итог: засыпая, читалка покажет вашу иконку'],
+  fonts: [
+    'Шрифт - из набора InkMaiden или ваш файл TTF или OTF',
+    'Проверка: русские буквы, жирный и курсив, покажет ли читалка',
+    'Шрифт хранится в программе - набор и ваши, под одним именем',
+    '«На читалку» → «Отправка» - файлы ложатся в system/fonts',
+    'Итог: шрифт в меню шрифтов читалки, рядом со встроенными'],
   inplace: [
     'Книга лежит на самой читалке - программа берёт её копию',
     'Добавляет обложку',
@@ -47,10 +53,10 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
  * names: { src, ready, reader } - подписи под остановками (папки), необязательно
  */
 export function pathAnim(kind = 'books', names = {}) {
-  const k = STEPS[kind] ? kind : 'books', manga = k === 'manga', inplace = k === 'inplace', wall = k === 'wall', sleep = k === 'sleep', art = wall || sleep;
+  const k = STEPS[kind] ? kind : 'books', manga = k === 'manga', inplace = k === 'inplace', wall = k === 'wall', sleep = k === 'sleep', fonts = k === 'fonts', art = wall || sleep || fonts;
   // обложка готовой книги; у обоев и иконки сна - обработанная картинка поверх исходной
   // обои и иконка сна: картинка внутри - в редакторе она меняет вид (кадр под экран, серый; у иконки - белый фон)
-  const pic = () => h('span', { class: 'pa-ph' }, sleep ? h('span', { class: 'pa-art', html: icon('moon') }) : null);
+  const pic = () => h('span', { class: 'pa-ph' }, sleep ? h('span', { class: 'pa-art', html: icon('moon') }) : fonts ? h('span', { class: 'pa-aa' }, 'Аа') : null);
   const cover = () => art ? null : h('i', { class: 'pa-cv' }, h('b', {}, manga ? 'Том 1' : 'Солярис'), h('small', {}, manga ? '' : 'С. Лем'));
   const item = (cls, withCover, label) => h('span', { class: `pa-item ${cls}${manga ? ' manga' : ''}`, 'aria-hidden': 'true' }, art ? pic() : label || (manga ? 'CBZ' : 'FB2'), withCover && !art ? cover() : null);
   const station = (cls, ic, n, title, sub) => [h('span', { class: `pa-tile ${cls}`, 'aria-hidden': 'true', html: ic ? icon(ic) : '' }),
@@ -60,12 +66,12 @@ export function pathAnim(kind = 'books', names = {}) {
     h('div', { class: 'pa-stage' },
       h('span', { class: 'pa-road', 'aria-hidden': 'true' }),
       inplace ? h('span', { class: 'pa-back', 'aria-hidden': 'true' }) : null,
-      ...(art ? station('st1', 'image', 0, wall ? 'Картинка' : 'Рисунок', 'ваш файл не меняется')
+      ...(fonts ? station('st1', 'type', 0, 'Шрифт', 'набор или ваш TTF / OTF') : art ? station('st1', 'image', 0, wall ? 'Картинка' : 'Рисунок', 'ваш файл не меняется')
         : station('st1', inplace ? 'readers' : 'inbox', 1, 'Скачанное', names.src || (inplace ? 'на самой читалке' : 'оригинал не меняется'))),
-      ...station('st2 bench', 'wand', 0, art ? 'Редактор' : 'Обработка', art ? 'раздел «' + (wall ? 'Обои' : 'Иконка сна') + '»' : '«Сохранить в папку»'),
-      ...(art ? station('st3', 'folder', 0, 'Мои работы', 'на компьютере') : station('st3', 'folder', 2, 'Готовое', names.ready || 'копия на компьютере')),
-      ...(inplace ? station('st4 bak', 'folder', 0, 'Бэкапы', 'исходная - на компьютере') : station('st4 reader', 'readers', art ? 0 : 3, 'На читалке', art ? (wall ? 'папка обоев' : 'экран сна') : names.reader || 'папка на читалке')),
-      h('span', { class: 'pa-tag', 'aria-hidden': 'true' }, manga ? 'легче на 58 %' : inplace ? '+ обложка' : wall ? 'точно под экран' : sleep ? 'фон убран' : '+ обложка и имя'),
+      ...(fonts ? station('st2 bench', 'check', 0, 'Проверка', 'покажет ли читалка') : station('st2 bench', 'wand', 0, art ? 'Редактор' : 'Обработка', art ? 'раздел «' + (wall ? 'Обои' : 'Иконка сна') + '»' : '«Сохранить в папку»')),
+      ...(fonts ? station('st3', 'folder', 0, 'Шрифты', 'в программе') : art ? station('st3', 'folder', 0, 'Мои работы', 'на компьютере') : station('st3', 'folder', 2, 'Готовое', names.ready || 'копия на компьютере')),
+      ...(inplace ? station('st4 bak', 'folder', 0, 'Бэкапы', 'исходная - на компьютере') : station('st4 reader', 'readers', art ? 0 : 3, 'На читалке', fonts ? 'system/fonts' : art ? (wall ? 'папка обоев' : 'экран сна') : names.reader || 'папка на читалке')),
+      h('span', { class: 'pa-tag', 'aria-hidden': 'true' }, manga ? 'легче на 58 %' : inplace ? '+ обложка' : wall ? 'точно под экран' : sleep ? 'фон убран' : fonts ? 'проверен' : '+ обложка и имя'),
       item('orig', false), item('a', true), item('b', true)));
   return reduced() ? fig : controls(fig, T);
 }

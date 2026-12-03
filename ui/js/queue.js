@@ -3,11 +3,12 @@
 // Пункт - файл или папка на компьютере и папка на читалке (путь от корня), или действие с читалкой:
 //   sleep - поставить иконку сна из «Моих работ», sleep-restore - вернуть иконку из копии или стандартную,
 //   diag - поставить модуль диагностики, diag-remove - убрать его,
-//   desktop - изменения рабочего стола (plan), desktop-restore - рабочий стол из копии или заводской (stamp).
+//   desktop - изменения рабочего стола (plan), desktop-restore - рабочий стол из копии или заводской (stamp),
+//   fonts-remove - убрать шрифт с читалки (work - семейство, files - имена файлов в system/fonts; копия - на компьютер).
 // Разделы готовят данные и добавляют их сюда одной кнопкой «На читалку»; переносит и применяет - только этот раздел.
 import { h, icon, toast, dialog, maidy } from './ui.js';
 
-export const ACTIONS = new Set(['sleep', 'sleep-restore', 'diag', 'diag-remove', 'desktop', 'desktop-restore']);
+export const ACTIONS = new Set(['sleep', 'sleep-restore', 'diag', 'diag-remove', 'desktop', 'desktop-restore', 'fonts-remove']);
 const subs = new Set();
 const all = ctx => Object.assign({}, ctx.config.queue);
 export const list = (ctx, id = (ctx.cur() || {}).id) => (all(ctx)[id] || []);

@@ -14,6 +14,7 @@ mod desktop;
 mod apps;
 mod devices;
 mod files;
+mod fonts;
 mod usb;
 mod webview;
 
@@ -212,6 +213,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             app_info, config_set, config_reset, config_delete_all, job_cancel, window_ready, app_busy, app_close_keep, app_exit,
+            fonts::fonts_list, fonts::fonts_add, fonts::fonts_delete, fonts::fonts_bytes, fonts::fonts_reader_remove,
             devices::devices_state, devices::local_ready, devices::local_adopt, devices::device_update, devices::device_forget, devices::device_claim, devices::device_merge, devices::device_orphans, devices::device_rename, devices::device_diag_load, devices::devices_forget_all, devices::device_details, devices::diag_install, devices::diag_remove, devices::device_eject,
             files::read_image, books::books_cover_keep, books::books_file_info, books::books_file_parts, books::books_file_part, apps::apps_list, apps::apps_import, apps::apps_forget,
             files::works_save, files::works_list, files::works_load, files::works_delete,
