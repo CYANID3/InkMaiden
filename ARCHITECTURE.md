@@ -1008,6 +1008,18 @@ main.js держит по контейнеру `.page-host` на раздел и
 - theme.css: stroke-width 1.9 у значков верхней панели. ui.js: новый значок type.
 - pathanim: в состоянии done у кольца .prg снимается CSS-анимация (иначе она держала его на 90 %, где стоит картинка).
 
+## 1.19.41 - Этап 4: хранение и передача (ux/UX_DECISIONS.md, решения 4.1-4.3)
+- Модель: Компьютер (исходные + «Готовое» на читалку) · Очередь (config.queue[device id]) · Читалка.
+  Статус - только по фактам: books_done/ready_list (копия в «Готовом»), путь копии в очереди, ready_list.onReader
+  (тот же путь и размер на читалке = same, другой размер = diff).
+- queue.js: addAndGo больше не переходит на страницу записи - toast «Добавлено в очередь на читалку: N» с act
+  «Открыть»; applyButton после prepare() делает то же (если prepare сам не вызвал addAndGo - метка told).
+  onWritten(fn) / written(): uploads.run зовёт Q.written() после записи.
+- books/comics: isQueued(ready) по путям src в очереди (кэш по ссылке на список); Q.onChange перерисовывает и
+  список исходных; Q.onWritten → S.readyCheckedAt = 0 и refreshReady (через ctx.live - для скрытого раздела при
+  показе). fonts: Q.onWritten → load().
+- upload.stateChip: «только что сохранено» не перекрывает «в очереди» и «на читалке»; «ждёт отправки» → «в очереди».
+
 ## 1.19.40 - Этап 3: главная навигация (ux/UX_DECISIONS.md, решения 3.1-3.3)
 - index.html: справа группа .dq = #cur + #qbtn (data-id="uploads", .qi значок, .qn = #up-badge). Пункта «Отправка»
   в #nav больше нет, подписей-разделителей .nav-cap тоже. main.js: #qbtn → show('uploads'), aria-current у #qbtn;

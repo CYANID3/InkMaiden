@@ -153,7 +153,8 @@ export default {
     unsub.push(ctx.onDevicesLive(root, async () => { if (!root || !root.isConnected) return; const w = ctx.work();
       if (w && (w.id !== S.reader || w.code !== S.code)) { S.code = w.code; seen = devKey(); await setReader(w.id); return; }
       const k = devKey(), again = k !== seen; seen = k; render(); if (again && S.items.length && !S.busy) refreshReady(); }));
-    unsub.push(Queue.onChange(ctx.live(root, () => { if (root && root.isConnected && S.view !== 'src') render(); })));
+    unsub.push(Queue.onChange(ctx.live(root, () => { if (root && root.isConnected) render(); })));
+    unsub.push(Queue.onWritten(ctx.live(root, () => { S.readyCheckedAt = 0; if (root && root.isConnected && S.items.length && !S.busy) refreshReady(); })));
     unsub.push(await on('comics://estimate', onEstimate), await on('comics://progress', onProgress));
     render();
     if (S.root) scan(S.root, true);
@@ -404,7 +405,7 @@ function listPanel() {
   const conn = !!C.work().connected;
   const volRow = (i, deep) => { const it = S.items[i], st = S.status[i], est = S.perItem[i];
     const state = stateChip({ saving: st && !st.done, err: st && st.done && !st.ok ? st.text : null, savedNow: st && st.done && st.ok,
-      note: st && st.done && st.ok ? (st.out ? `теперь ${size(st.out)}` : st.text) : '', ready: readyOf(i), connected: conn, fresh: S.ready.length > 0 || S.done.size > 0 });
+      note: st && st.done && st.ok ? (st.out ? `теперь ${size(st.out)}` : st.text) : '', ready: readyOf(i), queued: isQueued(readyOf(i)), connected: conn, fresh: S.ready.length > 0 || S.done.size > 0 });
     return rowEl({ multi, checked: sel.has(i), picked: S.picked && i === S.sel, cls: 'vol' + (deep === true ? ' deep' : deep === 'tree' ? ' in-tree' : ''), tip: it.rel ? `${it.rel}/${it.name}` : it.name,
       cover: h('span', { class: 'ic', html: icon('comics') }), title: it.newName,
       sub: [it.newName !== it.name ? `было: ${it.name}` : null, est != null ? `${size(it.size)} → ≈ ${size(est)}${S.stale ? ' (по прежним настройкам)' : ''}` : size(it.size)].filter(Boolean).join(' · '),
@@ -726,6 +727,13 @@ function scheduleRender() {
 }
 
 /** что уже сохранено и что лежит в папке готового (у манги и комиксов - свои папки) */
+/** готовый том ждёт в очереди на читалку */
+let qMemo = null;
+function isQueued(r) {
+  if (!r || !r.path) return false;
+  const q = Queue.list(C); if (!qMemo || qMemo.of !== q) qMemo = { of: q, set: new Set(q.map(x => String(x.src || '').replace(/\//g, '\\').toLowerCase())) };
+  return qMemo.set.has(String(r.path).replace(/\//g, '\\').toLowerCase());
+}
 async function refreshReady() {
   S.readyCheckedAt = Date.now();
   const items = S.items;

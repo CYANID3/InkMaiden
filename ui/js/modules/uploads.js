@@ -339,7 +339,7 @@ async function run() {
     if (gone.length) await Q.remove(C, gone);
     report(plan, r, log);
   }
-  await C.refreshDevices(); render();
+  await C.refreshDevices(); render(); Q.written();
 }
 // итог - окном: что записано и куда, что пропущено и почему, ошибки; журнал действий
 function report(plan, r, log) {

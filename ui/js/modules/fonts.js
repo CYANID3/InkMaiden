@@ -60,7 +60,9 @@ export default {
     S = { data: null, loading: true, filter: 'all', q: '', sel: null, picked: false, checked: new Set(), size: 15, style: 'Regular', hot: false };
     const devKey = () => { const w = C.cur(); return w ? `${w.id}|${w.connected || ''}` : ''; }; let seen = devKey();
     offs.push(ctx.onDevicesLive(root, () => { if (!root.isConnected) return; const k = devKey(); if (k !== seen) { seen = k; load(); } else render(); }),
-      Q.onChange(ctx.live(root, () => { if (root.isConnected) render(); })));
+      Q.onChange(ctx.live(root, () => { if (root.isConnected) render(); })),
+      // после записи - сразу перечитать, что на читалке (раньше «на читалке» появлялось через 30 с)
+      Q.onWritten(ctx.live(root, () => { if (S) S.loadedAt = 0; if (root.isConnected) load(); })));
     render(); load();
   },
   // папку шрифтов могли сменить в «Настройках» - тогда перечитать сразу
