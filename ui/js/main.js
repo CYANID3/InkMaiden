@@ -86,7 +86,7 @@ const ctx = {
   setTheme: t => setTheme(t),
   theme: () => document.documentElement.dataset.theme,
 };
-window.inkmaidenCtx = ctx; // для встроенных редакторов (обои, иконка сна)
+window.inkmaidenCtx = ctx; // для встроенных редакторов (заставки, иконка сна)
 
 function setTheme(t) {
   try { localStorage.setItem('inkmaiden-theme', t); } catch (e) {}
@@ -269,24 +269,15 @@ function sanitize(cfg) {
   if (cfg.books && 'root' in cfg.books && typeof cfg.books.root !== 'string') delete cfg.books.root;
   if (cfg.history) for (const k of Object.keys(cfg.history)) if (!Array.isArray(cfg.history[k])) delete cfg.history[k];
 }
-/* «Обои» или «Заставки» - как называть раздел картинок на экран выключенной читалки (Настройки → Общие) */
-const WALL = { wall: ['Обои', 'заставки под экран'], screens: ['Заставки', 'картинки на экран сна'] };
-function wallLabel() {
-  const m = ALL.find(x => x.id === 'wallpapers'); if (!m) return;
-  const [t, hint] = WALL[ctx.config.wallLabel] || WALL.wall; m.title = t; m.hint = hint;
-  const b = document.querySelector('.nav-item[data-id="wallpapers"]');
-  if (b) { b.title = `${t}: ${hint}`; const bb = b.querySelector('b'); if (bb) bb.textContent = t; const sm = b.querySelector('small'); if (sm) sm.textContent = hint; }
-  if (m.refresh) m.refresh(); // заголовок открытого раздела
-}
-ctx.wallLabel = v => { ctx.config.wallLabel = v; wallLabel(); return ctx.set('wallLabel', v); }; // сразу на экране, запись - следом
+/* 1.19.38: раздел картинок на экран выключенной читалки везде называется «Заставки» - выбор «Обои / Заставки»
+ * убран (ключ wallLabel в Config.json остаётся и больше ни на что не влияет) */
 async function start() {
   await ctx.refresh();
-  wallLabel();
   $('#ver').textContent = `Версия ${ctx.info.version}`;
   const item = (m, cls = '') => h('button', { class: 'nav-item ' + cls, 'data-id': m.id, title: m.hint ? `${m.title}: ${m.hint}` : m.title, onclick: () => show(m.id) },
     h('span', { html: icon(m.icon) }), h('b', {}, m.title, m.id === 'uploads' ? h('i', { class: 'badge', id: 'up-badge', hidden: true }) : null), m.hint ? h('small', {}, m.hint) : null);
   $('#nav').append(h('div', { class: 'nav-cap' }, 'Подготовка'), ...NAV.map(m => item(m)), h('div', { class: 'nav-cap' }, 'Запись'), item(uploads, 'nav-apply'));
-  navPill(); snapIcons();
+  navPill(); fitNav(); snapIcons();
   // «?» - руководство «Как пользоваться» (поверх раздела, закрывается крестиком или Esc)
   $('#nav-foot').append(h('button', { class: 'nav-item', 'data-id': 'guide', title: 'Как пользоваться', onclick: () => GUIDE.toggle(ctx) }, h('span', { html: icon('help') }), h('b', {}, 'Как пользоваться')));
   FOOT.forEach(m => $('#nav-foot').append(item(m)));
@@ -339,6 +330,23 @@ async function start() {
 /* Значки в верхней панели - точно по пикселям экрана. Ширина подписей дробная («Книги» - 41,3 px), и значок следующего
  * пункта встаёт между пикселями: тонкие линии размываются (особенно при масштабе Windows 125 %). Каждый значок сдвигается
  * на долю пикселя к ближайшему целому - с учётом масштаба экрана. Пересчёт - при изменении размеров и после загрузки шрифтов. */
+/* 1.19.38: подписи разделов вверху - пока помещаются. Не помещаются - у неактивных остаются значки с подсказкой
+ * (подпись видна у открытого раздела и у «Отправки»). Проверка по факту, а не по ширине окна: так работает при любом
+ * числе разделов, длине имени читалки и масштабе Windows */
+let resnap = null;
+function fitNav() {
+  const nav = $('#nav'); if (!nav) return;
+  // сначала - плотнее отступы (подписи остаются), если и так не помещается - значки без подписей
+  const over = () => nav.scrollWidth > nav.clientWidth + 1;
+  const check = () => { const was = nav.className; nav.classList.remove('tight', 'compact');
+    if (over()) { nav.classList.add('tight'); if (over()) nav.classList.add('compact'); }
+    if (was !== nav.className && resnap) resnap(); }; // значки сместились - выровнять по пикселям заново
+  let q = 0; const later = () => { cancelAnimationFrame(q); q = requestAnimationFrame(check); };
+  new ResizeObserver(later).observe($('.top')); addEventListener('resize', later);
+  new MutationObserver(later).observe(nav, { subtree: true, childList: true, characterData: true, attributeFilter: ['aria-current', 'hidden'] });
+  document.fonts.ready.then(later); later();
+}
+
 function snapIcons() {
   const svgs = [...document.querySelectorAll('.top .nav-item svg')]; if (!svgs.length) return;
   const run = () => {
@@ -352,7 +360,7 @@ function snapIcons() {
       s.style.transform = `translate(${dx.toFixed(3)}px, ${dy.toFixed(3)}px)`;
     });
   };
-  let q = 0; const later = () => { cancelAnimationFrame(q); q = requestAnimationFrame(run); };
+  let q = 0; const later = () => { cancelAnimationFrame(q); q = requestAnimationFrame(run); }; resnap = later;
   new ResizeObserver(later).observe($('.top'));
   addEventListener('resize', later); // и смена масштаба Windows (другой devicePixelRatio)
   // значок «Отправки» с числом, другая читалка справа - ширины меняются без изменения размера панели
@@ -409,5 +417,18 @@ addEventListener('keydown', e => {
   }
 }, true);
 addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+/* 1.19.38: выбранный сегмент «встаёт на место» только после щелчка по нему. Раньше анимация висела на состоянии
+ * [aria-pressed="true"], и каждая перерисовка раздела запускала её у ВСЕХ нажатых сегментов на экране - они «дёргались».
+ * Раздел после щелчка может перестроить кнопки - ищем новую кнопку с тем же текстом в группе с той же подписью. */
+addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.seg button'); if (!b) return;
+  const grp = b.closest('.seg'), label = grp && grp.getAttribute('aria-label'), text = b.textContent.trim();
+  requestAnimationFrame(() => {
+    const live = b.isConnected ? b : [...document.querySelectorAll('.seg' + (label ? `[aria-label="${CSS.escape(label)}"]` : '') + ' button')].find(x => x.textContent.trim() === text);
+    if (!live || live.getAttribute('aria-pressed') !== 'true') return;
+    live.classList.remove('press-anim'); void live.offsetWidth; live.classList.add('press-anim');
+    live.addEventListener('animationend', () => live.classList.remove('press-anim'), { once: true });
+  });
+});
 // двойной щелчок по строке открывает её - без выделения слов
 addEventListener('mousedown', e => { if (e.detail > 1 && !e.target.closest('input, textarea, [contenteditable], .selectable')) e.preventDefault(); });

@@ -80,7 +80,7 @@ function sizesFor(items) {
 }
 const SUMK = [
   ['books', 'books', 'Книги', ['книга', 'книги', 'книг']], ['manga', 'comics', 'Манга', ['том', 'тома', 'томов']], ['comics', 'comics', 'Комиксы', ['том', 'тома', 'томов']],
-  ['wallpapers', 'wallpaper', 'Обои', ['картинка', 'картинки', 'картинок']], ['fonts', 'type', 'Шрифты', ['файл шрифта', 'файла шрифтов', 'файлов шрифтов']], ['other', 'folder', 'Другое', ['файл', 'файла', 'файлов']]];
+  ['wallpapers', 'wallpaper', 'Заставки', ['картинка', 'картинки', 'картинок']], ['fonts', 'type', 'Шрифты', ['файл шрифта', 'файла шрифтов', 'файлов шрифтов']], ['other', 'folder', 'Другое', ['файл', 'файла', 'файлов']]];
 const ACTK = { sleep: 'Иконка сна', 'sleep-restore': 'Иконка сна: вернуть', desktop: 'Рабочий стол', 'desktop-restore': 'Рабочий стол: вернуть', diag: 'Проверка читалки', 'diag-remove': 'Убрать проверку', 'fonts-remove': 'Шрифт: убрать с читалки' };
 function summary(d, items) {
   sizesFor(items);
@@ -351,10 +351,10 @@ function report(plan, r, log) {
       skipped.length ? `Не записано ${skipped.length} - подробности ниже.` : null,
       errs.length ? `Не получилось: ${errs.length}.` : null,
       wrote.some(f => f.act === 'sleep' || f.act === 'sleep-restore') ? 'Прежняя иконка сна сохранена на компьютере: «Иконка сна» → «Мои работы» → «Резервные копии».' : null].filter(Boolean).join(' ')))),
-    // после записи читалку нужно перезагрузить - иначе прошивка может не увидеть новую иконку сна, обои и книги
+    // после записи читалку нужно перезагрузить - иначе прошивка может не увидеть новую иконку сна, заставки и книги
     reboot ? h('div', { class: 'restart-note', role: 'note' }, h('span', { html: icon('refresh') }),
       h('div', {}, h('b', {}, 'Обязательно перезагрузите читалку'),
-        h('small', {}, `${wrote.some(f => f.act === 'desktop' || f.act === 'desktop-restore') ? 'Рабочий стол' : wrote.some(f => f.act === 'sleep' || f.act === 'sleep-restore') ? 'Иконка сна' : wrote.some(f => /wallpaper|Wallpapers|logo/i.test(f.dst)) ? 'Новые обои' : 'Новые файлы'} появятся только после перезагрузки. ` +
+        h('small', {}, `${wrote.some(f => f.act === 'desktop' || f.act === 'desktop-restore') ? 'Рабочий стол' : wrote.some(f => f.act === 'sleep' || f.act === 'sleep-restore') ? 'Иконка сна' : wrote.some(f => /wallpaper|Wallpapers|logo/i.test(f.dst)) ? 'Новые заставки' : 'Новые файлы'} появятся только после перезагрузки. ` +
           'Нажмите «Безопасно извлечь», отключите кабель, затем на читалке: удерживайте кнопку питания → «Перезагрузка».'))) : null,
     // путь исправлен (line → Line) - на виду, а не только в журнале
     log.filter(l => /переименована в/.test(l)).length ? h('p', { class: 'hint', style: { margin: 0 } }, 'Путь исправлен: ' + log.filter(l => /переименована в/.test(l)).join('; ') + '.') : null,
@@ -443,7 +443,7 @@ export async function eject(ctx) {
   try {
     await call('device_eject', { id: d.id });
     clearTimeout(slow);
-    setState('ok', `${d.name} извлечена`, 'Можно отключать кабель. Если что-то записывали - перезагрузите читалку (удерживайте кнопку питания → «Перезагрузка»), иначе новые файлы, иконка сна и обои могут не появиться.');
+    setState('ok', `${d.name} извлечена`, 'Можно отключать кабель. Если что-то записывали - перезагрузите читалку (удерживайте кнопку питания → «Перезагрузка»), иначе новые файлы, иконка сна и заставки могут не появиться.');
     await ctx.refreshDevices();
   } catch (e) {
     clearTimeout(slow);

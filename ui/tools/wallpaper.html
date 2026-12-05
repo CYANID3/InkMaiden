@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Обои для PocketBook - редактор (v7)</title>
+<title>Заставки для PocketBook - редактор (v7)</title>
 <style>
 :root{
   --bg:#121314; --panel:#1b1c1f; --panel2:#232428; --line:#2e3035; --fg:#ececea; --muted:#9a9ca3;
@@ -313,7 +313,7 @@ button:active:not(:disabled),.btn:active{transform:scale(.97)}
           <label class="sl"><span>Чёрный</span><input type="range" id="simBlack" min="0" max="80"><span id="simBlackV"></span></label>
           <label class="sl" id="simChromaRow"><span>Цвет</span><input type="range" id="simChroma" min="0" max="100"><span id="simChromaV"></span></label>
           <label class="sl"><span>Тёплый тон</span><input type="range" id="simWarm" min="0" max="20"><span id="simWarmV"></span></label>
-          <p class="note">Положите читалку рядом с экраном и двигайте ползунки, пока картинки не совпадут. Настройка запомнится. На сам файл обоев она не влияет: это только просмотр.</p>
+          <p class="note">Положите читалку рядом с экраном и двигайте ползунки, пока картинки не совпадут. Настройка запомнится. На сам файл заставки она не влияет: это только просмотр.</p>
         </div>
         <div class="lens" id="lens"><canvas id="lensC" width="190" height="190"></canvas><span id="lensT"></span></div>
         <div class="drop" id="drop">
@@ -359,7 +359,7 @@ button:active:not(:disabled),.btn:active{transform:scale(.97)}
       <button data-t="crop" class="on" title="Кадр: масштаб, положение, поворот"><svg viewBox="0 0 24 24"><path d="M6 2v16h16M2 6h16v16"/></svg>Кадр</button>
       <button data-t="look" title="Как будет выглядеть: готовые фильтры и ручная настройка"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="5"/><circle cx="15" cy="15" r="5"/></svg>Вид</button>
       <button data-t="text" title="Надписи поверх картинки"><svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>Надписи</button>
-      <button data-t="export" title="Формат файла и как поставить обои"><svg viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>Файл</button>
+      <button data-t="export" title="Формат файла и как поставить заставку"><svg viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>Файл</button>
     </nav>
     <aside class="panel" id="panel"></aside>
     </div>
@@ -840,7 +840,7 @@ function paintDevice(){
   $("tilt").classList.toggle("on",st.tilt);
   stage.className="stage"+(st.view==="device"&&st.scene!=="dark"?" scene-"+st.scene:"");
   var dots=$("colorDots");dots.innerHTML=Object.keys(d.colors).length>1?Object.keys(d.colors).map(function(c){return '<button class="dot'+(d.color===c?" on":"")+'" data-col="'+c+'" title="'+d.colors[c].n+'" style="background:'+d.colors[c].base+'"></button>';}).join(""):'<span class="info">'+d.colors[d.color].n+'</span>';
-  if(!st.src){var c=pvc.getContext("2d");pvc.width=d.W;pvc.height=d.H;c.fillStyle="#d9d7cf";c.fillRect(0,0,d.W,d.H);c.fillStyle="#8a877e";c.font="bold "+Math.round(d.W/16)+"px system-ui,sans-serif";c.textAlign="center";c.fillText("Здесь будут обои",d.W/2,d.H/2);}
+  if(!st.src){var c=pvc.getContext("2d");pvc.width=d.W;pvc.height=d.H;c.fillStyle="#d9d7cf";c.fillRect(0,0,d.W,d.H);c.fillStyle="#8a877e";c.font="bold "+Math.round(d.W/16)+"px system-ui,sans-serif";c.textAlign="center";c.fillText("Здесь будет заставка",d.W/2,d.H/2);}
 }
 function syncPvc(){var sim=bestSim(),d=D();if(!sim)return;var c=pvc.getContext("2d");if(pvc.width!==d.W||pvc.height!==d.H){pvc.width=d.W;pvc.height=d.H;}c.imageSmoothingQuality="high";c.drawImage(sim,0,0,d.W,d.H);}
 function setView(v){
@@ -964,7 +964,7 @@ function renderPanel(){
       '<div class="sec">'+DK.map(function(k){var d=DEV[k],on=IM.connected(k);return '<div class="expcard"><div class="t"><b>'+esc(d.name)+'</b><span>'+d.W+'×'+d.H+' · '+(isG(k)?"чёрно-белый экран":"цветной экран")+'</span></div><div class="row2"><button class="btn primary" data-dl="'+k+'"'+(st.src?"":" disabled")+'>Сохранить</button><button class="btn" data-up="'+k+'"'+(st.src?"":" disabled")+' title="Добавить в «Отправку» (папка на читалке: '+esc(IM.folder("readerWallpapers"))+')">На читалку</button></div></div>';}).join("")+
       '<p class="note">Работа сохраняется в «Мои работы» - папка '+esc(IM.folder("wallpapers"))+'. Папки меняются в «Настройках».</p>'+
       '<p class="note">Для второй читалки используется тот же кадр, фильтры и надписи, подогнанные под его размер.</p></div>'+
-      '<div class="sec"><h4>Как поставить на читалку</h4><ol class="steps"><li>Нажмите «На читалку» внизу - обои сохранятся и добавятся в раздел «Отправка»; запись на читалку - только оттуда.</li><li>Файл ляжет в <code>'+esc(IM.folder("readerWallpapers"))+'</code> на читалке (папка меняется в «Настройках»).</li><li>Выберите его на читалке как заставку. На читалке: <b>Настройки → Персонализация</b> → «Логотип выключения» или «Логотип загрузки».</li></ol><p class="note">Названия пунктов могут немного отличаться в разных прошивках. Если файла нет в списке, попробуйте положить его в подпапку <code>offlogo</code>.</p></div>';
+      '<div class="sec"><h4>Как поставить на читалку</h4><ol class="steps"><li>Нажмите «На читалку» внизу - заставка сохранится и добавятся в раздел «Отправка»; запись на читалку - только оттуда.</li><li>Файл ляжет в <code>'+esc(IM.folder("readerWallpapers"))+'</code> на читалке (папка меняется в «Настройках»).</li><li>Выберите его на читалке как заставку. На читалке: <b>Настройки → Персонализация</b> → «Логотип выключения» или «Логотип загрузки».</li></ol><p class="note">Названия пунктов могут немного отличаться в разных прошивках. Если файла нет в списке, попробуйте положить его в подпапку <code>offlogo</code>.</p></div>';
   }
   p.innerHTML=h;
   // новая вкладка панели - мягко появляется (при движении ползунков панель перерисовывается без анимации)

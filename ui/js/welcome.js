@@ -43,7 +43,7 @@ export function welcome(ctx, done) {
     fill(el, h('div', { class: 'wl-card' },
       h('div', { class: 'wl-main' },
         h('h1', { id: 'wl-title' }, 'Привет! Я Мэйди.'),
-        h('p', { class: 'wl-lead' }, 'Книги с обложками, манга без лишнего веса, свои обои и иконка сна - всё для вашей PocketBook в одном месте.'),
+        h('p', { class: 'wl-lead' }, 'Книги с обложками, манга без лишнего веса, свои заставки и иконка сна - всё для вашей PocketBook в одном месте.'),
         h('ol', { class: 'wl-steps' },
           step(1, 'Папка с книгами', pick.books ? short(pick.books) : 'куда вы скачиваете FB2, EPUB, TXT', !!pick.books,
             h('button', { class: 'btn' + (pick.books ? '' : ' primary'), onclick: () => choose('books') }, pick.books ? 'Другая…' : 'Выбрать')),

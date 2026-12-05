@@ -699,7 +699,22 @@ async function estimateAll() {
 function onEstimate(p) {
   if (!S.est) return;
   S.perItem[p.index] = p.bytes; S.est.done = p.done; S.est.total = p.total; S.est.guess = p.guess;
+  // 1.19.38: во время пересчёта меняются только числа хода, раздел целиком - не чаще раза в 2 с
+  // (раньше - 4 раза в секунду: все кнопки и переключатели создавались заново и «дёргались»)
+  if (S.estimating && patchEst()) { if (performance.now() - lastFull > 2000) { lastFull = performance.now(); scheduleRender(); } return; }
   scheduleRender();
+}
+let lastFull = 0;
+/** обновить на месте карточку «Пересчёт… N из M» и полосу хода внизу; false - их нет на экране */
+function patchEst() {
+  if (!root || !root.isConnected) return false;
+  const done = S.est ? S.est.done : 0, n = S.items.length, k = Math.max(0, Math.min(1, done / Math.max(1, n)));
+  let hit = false;
+  root.querySelectorAll('.busy-card b').forEach(b => { if (!b.textContent.startsWith('Пересчёт…')) return; hit = true;
+    b.textContent = `Пересчёт… ${done} из ${n}`; const bar = b.parentElement.querySelector('.busy-bar i'); if (bar) bar.style.width = `${Math.max(3, k * 100)}%`; });
+  root.querySelectorAll('.run-prog').forEach(r => { const t = r.querySelector('small'), bar = r.querySelector('.progress i');
+    if (t && t.textContent.startsWith('пересчёт')) { t.textContent = `пересчёт: ${done} из ${n}`; if (bar) bar.style.width = `${100 * k}%`; } });
+  return hit;
 }
 // не чаще кадра; во время сохранения и пересчёта - не чаще раза в 250 мс (события идут после каждого тома)
 let rT = 0, lT = 0, lastR = 0;

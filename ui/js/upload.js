@@ -90,7 +90,10 @@ export function flowBar(ctx, o) {
 /* ---------- «Настройки ▾»: все настройки раздела в одной панели, пояснение у каждой. Открытая панель переживает
    перерисовку раздела (переключили - панель на месте), закрывается щелчком мимо или Esc */
 let openSettings = null;
-const closeSettings = () => { openSettings = null; document.querySelectorAll('.opts-pop').forEach(p => { p.hidden = true; }); document.querySelectorAll('.opts-btn').forEach(b => b.setAttribute('aria-expanded', 'false')); };
+const closeSettings = () => { openSettings = null; document.querySelectorAll('.opts-pop:not([hidden])').forEach(p => {
+    // 1.19.38: панель настроек уходит тем же затуханием, каким появляется
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { p.hidden = true; return; }
+    p.classList.add('leaving'); setTimeout(() => { p.classList.remove('leaving'); p.hidden = true; }, 120); }); document.querySelectorAll('.opts-btn').forEach(b => b.setAttribute('aria-expanded', 'false')); };
 addEventListener('pointerdown', e => { if (openSettings && !e.target.closest('.opts-wrap') && !e.target.closest('dialog')) closeSettings(); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && openSettings && !document.querySelector('dialog[open]')) closeSettings(); });
 /** opts: { key, summary, groups: [[заголовок, [строки]]] } */
@@ -99,7 +102,7 @@ function settingsButton({ key, summary, groups }) {
   const pop = h('div', { class: 'opts-pop', role: 'dialog', 'aria-label': 'Настройки', hidden: !open },
     ...groups.filter(g => g && g[1].filter(Boolean).length).flatMap(([title, rows]) => [title ? h('h4', {}, title) : null, ...rows.filter(Boolean)]));
   const btn = h('button', { class: 'btn opts-btn', 'aria-haspopup': 'dialog', 'aria-expanded': String(open), 'aria-label': 'Настройки', title: summary ? `Настройки раздела. Сейчас: ${summary}` : 'Настройки раздела - с пояснениями',
-    onclick: () => { const was = openSettings === key; closeSettings(); if (!was) { openSettings = key; pop.hidden = false; btn.setAttribute('aria-expanded', 'true'); } } },
+    onclick: () => { const was = openSettings === key; closeSettings(); if (!was) { openSettings = key; pop.hidden = false; btn.setAttribute('aria-expanded', 'true'); pop.classList.add('opening'); pop.addEventListener('animationend', () => pop.classList.remove('opening'), { once: true }); } } },
     h('span', { html: icon('settings') }), h('span', { class: 'ob' }, 'Настройки', summary ? h('small', {}, summary) : null),
     h('span', { class: 'caret', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10l5 5 5-5"/></svg>' }));
   return h('div', { class: 'opts-wrap' }, btn, pop);

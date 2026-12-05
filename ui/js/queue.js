@@ -58,13 +58,17 @@ export async function addAndGo(ctx, items) { if (!ctx.cur()) return needReader()
 export function applyButton(ctx, prepare, { title } = {}) {
   const n = h('i', { class: 'n' });
   let was = null;
-  const draw = () => { const k = ctx.cur() ? list(ctx).length : 0; n.textContent = k || ''; n.hidden = !k;
+  // 1.19.38: кнопка, которую перерисовка раздела убрала со страницы, сама отписывается при следующем изменении
+  // очереди (раньше «Книги», «Комиксы», «Рабочий стол» и «Страница читалки» копили подписки при каждой перерисовке)
+  let shown = false;
+  const draw = () => { if (btn && btn.isConnected) shown = true; else if (shown) { off(); return; }
+    const k = ctx.cur() ? list(ctx).length : 0; n.textContent = k || ''; n.hidden = !k;
     if (was != null && k > was) { n.classList.remove('bump'); void n.offsetWidth; n.classList.add('bump'); } was = k; };
   const btn = h('button', { class: 'btn apply', title: title || (prepare ? 'Добавить готовое в «Отправку» и открыть её - запись на читалку только оттуда' : 'Открыть «Отправку» - всё, что ждёт записи'),
     onclick: async () => { if (!ctx.cur()) return needReader(); btn.disabled = true; try { if (prepare && (await prepare()) === false) return; ctx.show('uploads'); } catch (e) { toast(String(e.message || e)); } finally { btn.disabled = false; } } },
     // без prepare кнопка только переходит в «Отправку» - так и подписана, чтобы не путать с «На читалку» (добавить и перейти)
     h('span', { html: icon('apply') }), prepare ? 'На читалку' : 'Открыть «Отправку»', n);
-  draw(); const off = onChange(draw); btn._off = off;
+  let off = () => {}; draw(); off = onChange(draw); btn._off = off;
   return btn;
 }
 

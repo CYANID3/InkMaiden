@@ -1,4 +1,4 @@
-// «Обои»: редактор заставок из «Мастерской» (tools/wallpaper.html) под текущую читалку.
+// «Заставки»: редактор заставок из «Мастерской» (tools/wallpaper.html) под текущую читалку.
 // «Сохранить» кладёт обои в каталог «Мои работы» (PB743K3\Wallpapers) вместе с проектом; «На читалку» - сохраняет
 // и добавляет файл в общий список «Отправки» (папка обоев на читалке, по умолчанию Wallpapers). Прямой записи на читалку нет.
 import { call, pickFolder } from '../api.js';
@@ -13,9 +13,9 @@ const B = () => window.inkmaidenBridge;
 function folderTab(api) { return (body, D) => {
   let dir = api.C.srcFor('wallpapers');
   const picked = new Set(); let list = [];
-  const choose = async () => { const p = await pickFolder('Папка с обоями', dir || undefined); if (!p) return;
+  const choose = async () => { const p = await pickFolder('Папка с заставками', dir || undefined); if (!p) return;
     dir = p; const c = api.C.config.paths || {}; await api.C.set('paths', { ...c, src: { ...(c.src || {}), wallpapers: p } }); load(); };
-  const toQ = async items => { await Q.addAndGo(api.C, items.map(x => ({ src: x.path, dst: api.cur().readerDirs.wallpapers, kind: 'wallpapers', label: `Обои «${x.name}»` }))); D.close(); };
+  const toQ = async items => { await Q.addAndGo(api.C, items.map(x => ({ src: x.path, dst: api.cur().readerDirs.wallpapers, kind: 'wallpapers', label: `Заставка «${x.name}»` }))); D.close(); };
   const edit = async x => { D.close(); await api.module.drop([x.path]); };
   const where = () => h('p', { class: 'hint wnote' }, 'Папка: ', h('b', {}, dir || 'не указана'));
   const other = () => h('button', { class: 'btn quiet', title: dir, onclick: choose }, h('span', { html: icon('folder') }), 'Другая папка');
@@ -28,7 +28,7 @@ function folderTab(api) { return (body, D) => {
       actions: [h('button', { class: 'btn apply', disabled: !sel.length, onclick: () => toQ(sel) }, h('span', { html: icon('apply') }), 'На читалку', sel.length > 1 ? h('i', { class: 'n' }, String(sel.length)) : null)] }));
   };
   const load = async () => {
-    if (!dir) { fill(body, h('div', { class: 'drop', style: { padding: '36px' } }, h('h2', {}, 'Папка обоев не указана'), h('p', {}, 'Выберите папку с картинками - она запомнится в «Настройках».'), h('button', { class: 'btn primary', onclick: choose }, 'Выбрать папку'))); return; }
+    if (!dir) { fill(body, h('div', { class: 'drop', style: { padding: '36px' } }, h('h2', {}, 'Папка заставок не указана'), h('p', {}, 'Выберите папку с картинками - она запомнится в «Настройках».'), h('button', { class: 'btn primary', onclick: choose }, 'Выбрать папку'))); return; }
     fill(body, where(), loading('Загрузка', 'читаю картинки'));
     try { list = await call('list_images', { dir }); } catch (e) { fill(body, where(), h('p', { class: 'hint' }, String(e)), h('div', {}, other())); return; }
     if (!list.length) { fill(body, where(), h('p', { class: 'hint' }, 'В этой папке нет картинок (JPG, PNG, BMP, WebP).'), h('div', {}, other())); return; }
@@ -38,20 +38,20 @@ function folderTab(api) { return (body, D) => {
 }; }
 
 const fileOf = (d, f) => `${d.dirs.wallpapers}${d.dirs.wallpapers.includes('\\') ? '\\' : '/'}${f}`;
-const items = (api, works) => { const d = api.cur(); return works.flatMap(w => (w.files || []).map(f => ({ src: fileOf(d, f), dst: d.readerDirs.wallpapers, kind: 'wallpapers', label: `Обои «${w.name}»` }))); };
+const items = (api, works) => { const d = api.cur(); return works.flatMap(w => (w.files || []).map(f => ({ src: fileOf(d, f), dst: d.readerDirs.wallpapers, kind: 'wallpapers', label: `Заставка «${w.name}»` }))); };
 
 export default editorModule({
-  id: 'wallpapers', title: 'Обои', hint: 'заставки под экран', icon: 'wallpaper', kind: 'wallpapers', what: 'обои',
+  id: 'wallpapers', title: 'Заставки', hint: 'картинка на выключенном экране', icon: 'wallpaper', kind: 'wallpapers', what: 'заставки',
   desc: 'Картинка на экран читалки: обрежьте, поправьте и добавьте текст.',
   src: 'tools/wallpaper.html',
-  applyTitle: 'Сохранить открытые обои и добавить в «Отправку»',
+  applyTitle: 'Сохранить открытую заставку и добавить в «Отправку»',
   help: api => ({ title: `${api.module.title}: как это работает`, chapter: 'wall', art: pathAnim('wall'), lines: ['Откройте картинку - рамка показывает ровно то, что поместится на экран читалки.',
-    'Подвиньте и увеличьте её мышью; справа - вид, надписи и формат файла.', '«Сохранить» кладёт обои в «Мои работы» на компьютере, «На читалку» - ещё и в «Отправку».',
-    'В «Отправке» нажмите «Проверить и записать». На читалке обои выбираются в её настройках.'] }),
+    'Подвиньте и увеличьте её мышью; справа - вид, надписи и формат файла.', '«Сохранить» кладёт заставку в «Мои работы» на компьютере, «На читалку» - ещё и в «Отправку».',
+    'В «Отправке» нажмите «Проверить и записать». На читалке заставка выбирается в её настройках.'] }),
   // редактор отдаёт картинку через мост (onWallSave) - ждём, пока сохранится
   srcRef: api => api.win().__pbw.srcRef(),
   autoName: api => api.win().__pbw.srcName(),
-  workWord: 'Обои',
+  workWord: 'Заставка',
   has: api => !!ready(api),
   save: api => exportNow(api, false),
   apply: async api => { if (!ready(api)) return true; return exportNow(api, true); },
@@ -67,7 +67,7 @@ export default editorModule({
           files: [{ name: `${name}.${ext}`, data: await toB64(blob) }],
           project: { snap: JSON.parse(w.snap()), fmt: w.fmt() }, source: canvasB64(w.orig()), thumb: await thumbOf(blob) });
         api.markSaved(r.name);
-        if (up) await Q.add(api.C, [{ src: fileOf(api.cur(), `${name}.${ext}`), dst: api.cur().readerDirs.wallpapers, kind: 'wallpapers', label: `Обои «${r.name}»` }], { quiet: true });
+        if (up) await Q.add(api.C, [{ src: fileOf(api.cur(), `${name}.${ext}`), dst: api.cur().readerDirs.wallpapers, kind: 'wallpapers', label: `Заставка «${r.name}»` }], { quiet: true });
         else toast(`Сохранено в «Мои работы»: ${r.name}`);
         if (api.waiting) api.waiting(true);
         else if (up) api.C.show('uploads'); // «На читалку» из панели самого редактора
@@ -88,7 +88,7 @@ export default editorModule({
   bulk: [
     { label: 'Сохранить в папку…', run: async (api, works) => {
       const d = api.cur();
-      const dir = await pickFolder('Куда сохранить выбранные обои', d.dirs.wallpapers); if (!dir) return;
+      const dir = await pickFolder('Куда сохранить выбранные заставки', d.dirs.wallpapers); if (!dir) return;
       try { const n = await call('copy_files', { files: works.flatMap(w => (w.files || []).map(f => fileOf(d, f))), dir });
         toast(`Сохранено ${n} ${plural(n, 'файл', 'файла', 'файлов')} в ${dir}`); } catch (e) { toast(String(e)); } } },
   ],

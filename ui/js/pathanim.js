@@ -23,8 +23,8 @@ const STEPS = {
   wall: [
     'Откройте картинку - любую, программа её не меняет',
     'Рамка - ровно экран читалки; цвета подгоняются под e-ink',
-    'Готовые обои ложатся в «Мои работы» на компьютере',
-    '«На читалку» → «Отправка» - и обои на читалке',
+    'Готовые заставки ложатся в «Мои работы» на компьютере',
+    '«На читалку» → «Отправка» - и заставка на читалке',
     'Итог: картинка точно по экрану, выбрать её можно в настройках читалки'],
   sleep: [
     'Выберите рисунок - лучше чёрный контур на белом',
@@ -68,9 +68,9 @@ export function pathAnim(kind = 'books', names = {}) {
       inplace ? h('span', { class: 'pa-back', 'aria-hidden': 'true' }) : null,
       ...(fonts ? station('st1', 'type', 0, 'Шрифт', 'набор или ваш TTF / OTF') : art ? station('st1', 'image', 0, wall ? 'Картинка' : 'Рисунок', 'ваш файл не меняется')
         : station('st1', inplace ? 'readers' : 'inbox', 1, 'Скачанное', names.src || (inplace ? 'на самой читалке' : 'оригинал не меняется'))),
-      ...(fonts ? station('st2 bench', 'check', 0, 'Проверка', 'покажет ли читалка') : station('st2 bench', 'wand', 0, art ? 'Редактор' : 'Обработка', art ? 'раздел «' + (wall ? 'Обои' : 'Иконка сна') + '»' : '«Сохранить в папку»')),
+      ...(fonts ? station('st2 bench', 'check', 0, 'Проверка', 'покажет ли читалка') : station('st2 bench', 'wand', 0, art ? 'Редактор' : 'Обработка', art ? 'раздел «' + (wall ? 'Заставки' : 'Иконка сна') + '»' : '«Сохранить в папку»')),
       ...(fonts ? station('st3', 'folder', 0, 'Шрифты', 'в программе') : art ? station('st3', 'folder', 0, 'Мои работы', 'на компьютере') : station('st3', 'folder', 2, 'Готовое', names.ready || 'копия на компьютере')),
-      ...(inplace ? station('st4 bak', 'folder', 0, 'Бэкапы', 'исходная - на компьютере') : station('st4 reader', 'readers', art ? 0 : 3, 'На читалке', fonts ? 'system/fonts' : art ? (wall ? 'папка обоев' : 'экран сна') : names.reader || 'папка на читалке')),
+      ...(inplace ? station('st4 bak', 'folder', 0, 'Бэкапы', 'исходная - на компьютере') : station('st4 reader', 'readers', art ? 0 : 3, 'На читалке', fonts ? 'system/fonts' : art ? (wall ? 'папка заставок' : 'экран сна') : names.reader || 'папка на читалке')),
       h('span', { class: 'pa-tag', 'aria-hidden': 'true' }, manga ? 'легче на 58 %' : inplace ? '+ обложка' : wall ? 'точно под экран' : sleep ? 'фон убран' : fonts ? 'проверен' : '+ обложка и имя'),
       item('orig', false), item('a', true), item('b', true)));
   return reduced() ? fig : controls(fig, T);
@@ -141,7 +141,7 @@ const SEND = [
   'Всё ждёт здесь: видно, что новое, что уже есть и что заменится',
   '«Проверить и записать» - и всё уходит на читалку одной записью',
   'Итог: на читалке всё сразу, её можно безопасно извлечь'];
-const SOURCES = [['books', 'Книги', 'bk'], ['comics', 'Комиксы', 'mg'], ['wallpaper', 'Обои', 'wp'], ['moon', 'Иконка сна', 'sl']];
+const SOURCES = [['books', 'Книги', 'bk'], ['comics', 'Комиксы', 'mg'], ['wallpaper', 'Заставки', 'wp'], ['moon', 'Иконка сна', 'sl']];
 export function sendAnim(names = {}) {
   const fig = h('figure', { class: 'pathanim pa-send', role: 'img', 'aria-label': SEND.join('. ') },
     h('div', { class: 'pa-steps', 'aria-hidden': 'true' }, SEND.map((t, i) => h('span', { class: `pa-step s${i + 1}` }, i < 3 ? h('i', {}) : h('i', { class: 'ok', html: icon('check') }), t))),
