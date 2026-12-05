@@ -62,10 +62,25 @@ function mood(text) {
   if (/готово|сохранено|записано|скопировано|возвращен|добавлено|убрано|объединено|узнал|перенесено|^готов/.test(t)) return 'cheer';
   return 'hug';
 }
-export function toast(text, ms = 4200) {
+/** короткое сообщение внизу; act = { label: 'Отменить', run } - кнопка для действия, которое можно отменить.
+    Пока курсор над сообщением с кнопкой, оно не пропадает. */
+export function toast(text, ms = 4200, act = null) {
   const t = $('#toast'); const m = mood(text);
-  t.replaceChildren(h('span', { class: 'mz-face', 'aria-hidden': 'true' }, h('img', { src: `img/maidy/${m}.webp`, alt: '' })), h('span', { class: 'mz-msg' }, text));
-  t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), ms);
+  const hide = () => t.classList.remove('show', 'has-act');
+  const btn = act ? h('button', { class: 't-act', type: 'button', onclick: () => { clearTimeout(tt); hide(); try { act.run(); } catch (e) { console.error(e); } } }, act.label) : null;
+  t.replaceChildren(h('span', { class: 'mz-face', 'aria-hidden': 'true' }, h('img', { src: `img/maidy/${m}.webp`, alt: '' })), h('span', { class: 'mz-msg' }, text), ...(btn ? [btn] : []));
+  t.classList.toggle('has-act', !!act); t.classList.add('show');
+  const arm = () => { clearTimeout(tt); tt = setTimeout(hide, act ? Math.max(ms, 6000) : ms); };
+  t.onmouseenter = act ? () => clearTimeout(tt) : null; t.onmouseleave = act ? arm : null;
+  arm();
+}
+/** кнопка «идёт работа»: кружок вместо значка, текст-глагол, повторно не нажать. Возвращает «вернуть как было». */
+export function working(btn, text) {
+  if (!btn) return () => {};
+  const keep = [...btn.childNodes], was = btn.disabled;
+  btn.classList.add('working'); btn.setAttribute('aria-busy', 'true');
+  if (text) { const ic = keep.find(n => n.nodeType === 1 && (n.tagName === 'SVG' || n.querySelector?.('svg'))); btn.replaceChildren(...(ic ? [ic] : []), text); }
+  return () => { if (!btn.isConnected) return; btn.classList.remove('working'); btn.removeAttribute('aria-busy'); btn.replaceChildren(...keep); btn.disabled = was; };
 }
 
 export function dialog(build) {
