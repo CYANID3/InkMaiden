@@ -49,8 +49,22 @@ export const updateMany = (ctx, ids, patch) => save(ctx, ctx.cur().id, list(ctx)
 export const restore = (ctx, items) => save(ctx, ctx.cur().id, items);
 export const clear = ctx => save(ctx, ctx.cur().id, []);
 
-/** добавить и сразу открыть «На читалку» */
-export async function addAndGo(ctx, items) { if (!ctx.cur()) return needReader(); await add(ctx, items, { quiet: true }); ctx.show('uploads'); }
+/** 1.19.41 (Этап 4, решение 3.4): добавить в очередь и остаться в разделе. Сообщение внизу говорит, сколько
+    добавлено, и даёт «Открыть» - страницу «На читалку»; число на кнопке вверху справа растёт. */
+let told = 0;
+export async function addAndGo(ctx, items) {
+  if (!ctx.cur()) return needReader();
+  const n = await add(ctx, items, { quiet: true }); told = Date.now();
+  tellAdded(ctx, n);
+}
+function tellAdded(ctx, n) {
+  toast(n ? `Добавлено в очередь на читалку: ${n}` : 'Это уже есть в очереди на читалку', 6000, { label: 'Открыть', run: () => ctx.show('uploads') });
+}
+
+/** запись на читалку закончилась: разделы сверяют «на читалке» сразу, а не через 15-30 с */
+const writtenSubs = new Set();
+export const onWritten = fn => { writtenSubs.add(fn); return () => writtenSubs.delete(fn); };
+export const written = () => writtenSubs.forEach(f => { try { f(); } catch (e) { console.error(e); } });
 
 /**
  * Главная кнопка раздела - одна и та же везде, справа в нижней панели: «На читалку» (добавить в очередь на читалку и перейти).
@@ -66,8 +80,11 @@ export function applyButton(ctx, prepare, { title } = {}) {
   const draw = () => { if (btn && btn.isConnected) shown = true; else if (shown) { off(); return; }
     const k = ctx.cur() ? list(ctx).length : 0; n.textContent = k || ''; n.hidden = !k;
     if (was != null && k > was) { n.classList.remove('bump'); void n.offsetWidth; n.classList.add('bump'); } was = k; };
-  const btn = h('button', { class: 'btn apply', title: title || (prepare ? 'Добавить готовое в очередь и открыть страницу «На читалку» - записать можно только оттуда' : 'Открыть «На читалку» - всё, что ждёт записи'),
-    onclick: async () => { if (!ctx.cur()) return needReader(); btn.disabled = true; const back = prepare ? working(btn, 'Готовлю…') : () => {}; try { if (prepare && (await prepare()) === false) return; ctx.show('uploads'); } catch (e) { toast(String(e.message || e)); } finally { back(); btn.disabled = false; } } },
+  const btn = h('button', { class: 'btn apply', title: title || (prepare ? 'Добавить готовое в очередь на читалку. Записать - на странице «На читалку» вверху справа' : 'Открыть «На читалку» - всё, что ждёт записи'),
+    onclick: async () => { if (!ctx.cur()) return needReader(); if (!prepare) return ctx.show('uploads');
+      btn.disabled = true; const back = working(btn, 'Готовлю…'), was = list(ctx).length, t0 = Date.now();
+      try { if ((await prepare()) === false) return; const k = list(ctx).length - was; if (told < t0) tellAdded(ctx, Math.max(0, k)); }
+      catch (e) { toast(String(e.message || e)); } finally { back(); btn.disabled = false; } } },
     // без prepare кнопка только переходит в очередь на читалку - так и подписана, чтобы не путать с «На читалку» (добавить и перейти)
     h('span', { html: icon('apply') }), prepare ? 'В очередь на читалку' : 'Открыть «На читалку»', n);
   let off = () => {}; draw(); off = onChange(draw); btn._off = off;

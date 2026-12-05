@@ -183,12 +183,14 @@ export function stateChip(s) {
   if (s.saving) return chip('wait', 'сохраняю…', 'Идёт сохранение в папку готового');
   if (s.err) return chip('warn', 'ошибка', s.err);
   if (s.edited) return chip('edit', 'есть правки', 'Вы что-то изменили - нажмите «Сохранить в папку», чтобы правки попали в готовое');
-  if (s.savedNow) return chip('done', 'сохранено', ['Только что сохранено в папку готового', s.note].filter(Boolean).join('. '));
   const r = s.ready;
+  // 1.19.41: «только что сохранено» не перекрывает то, что случилось после: файл уже в очереди или записан
+  if (s.savedNow && !s.queued && !(r && r.onReader === 'same')) return chip('done', 'сохранено', ['Только что сохранено в папку готового', s.note].filter(Boolean).join('. '));
+  if (s.savedNow && s.queued) return chip('wait', 'в очереди', ['Сохранено и ждёт записи на странице «На читалку»', s.note].filter(Boolean).join('. '));
   if (r) {
     const when = r.mtime ? ` ${shortDate(r.mtime)}` : '';
-    if (r.onReader === 'same') return chip('ok', 'на читалке', `Сохранено${when} и уже лежит на читалке`);
-    if (s.queued) return chip('wait', 'ждёт отправки', 'Добавлено в очередь на читалку - запишется там');
+    if (r.onReader === 'same' && !s.queued) return chip('ok', 'на читалке', `Сохранено${when} и уже лежит на читалке`);
+    if (s.queued) return chip('wait', 'в очереди', 'Ждёт записи на странице «На читалку»');
     if (r.onReader === 'diff') return chip('warn', 'на читалке другое', 'На читалке файл с тем же именем, но другого размера');
     return chip('done', 'сохранено', `Сохранено${when} в «Готовое»${s.connected ? ', на читалку ещё не отправлено' : ''}`);
   }

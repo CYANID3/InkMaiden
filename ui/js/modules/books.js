@@ -102,8 +102,10 @@ export default {
     unsub.push(ctx.onDevicesLive(root, () => { if (!root.isConnected) return; const k = devKey();
       if (k.split('|')[0] !== seen.split('|')[0]) S.thumbs.clear();
       const again = k !== seen; seen = k; render(); if (again && S.items.length && !S.busy) refreshReady(); }));
-    // «ждёт отправки» у готовых - по списку «На читалку»
-    unsub.push(Q.onChange(ctx.live(root, () => { if (root.isConnected && S.view !== 'src') render(); })));
+    // «в очереди» - по очереди на читалку, и в списке исходных тоже (1.19.41)
+    unsub.push(Q.onChange(ctx.live(root, () => { if (root.isConnected) render(); })));
+    // запись закончилась - сразу сверить, что теперь на читалке (раньше - только через 15 с после возврата)
+    unsub.push(Q.onWritten(ctx.live(root, () => { S.readyCheckedAt = 0; if (root.isConnected && S.items.length && !S.busy) refreshReady(); })));
     await CV.ready();
     render();
     if (S.root) scan(S.root, true);
@@ -339,6 +341,13 @@ function inPlaceBar() {
       opt('nice', 'Автор — Название', 'Читалка посчитает книги новыми: заметки и место чтения к ним не перейдут'))));
 }
 
+/** готовый файл ждёт в очереди на читалку (по пути источника пункта очереди) */
+let qMemo = null;
+function isQueued(r) {
+  if (!r || !r.path) return false;
+  const q = Q.list(C); if (!qMemo || qMemo.of !== q) qMemo = { of: q, set: new Set(q.map(x => String(x.src || '').replace(/\//g, '\\').toLowerCase())) };
+  return qMemo.set.has(String(r.path).replace(/\//g, '\\').toLowerCase());
+}
 function readyOf(it) {
   if (!S.done.has(it.index)) return null;
   if (!S._rmap || S._rmapOf !== S.ready) { S._rmapOf = S.ready; S._rmap = new Map(S.ready.map(f => [String(f.rel).replace(/\\/g, '/').toLowerCase(), f])); }
@@ -360,7 +369,7 @@ function tags(it) {
     destEl(it),
     it.error && !st ? h('span', { class: 'chip warn', title: it.error }, 'не читается') : null,
     it.error && !st ? null : stateChip({ saving: st && st.ok == null, err: st && st.ok === false ? st.text : null, savedNow: st && st.ok && st.now, note: st && st.note,
-      edited: !st && pending(it.index), ready: readyOf(it), connected: !!C.work().connected, fresh: S.ready.length > 0 || S.done.size > 0 }));
+      edited: !st && pending(it.index), ready: readyOf(it), queued: isQueued(readyOf(it)), connected: !!C.work().connected, fresh: S.ready.length > 0 || S.done.size > 0 }));
 }
 
 // список: шапка (название, сколько, отбор, поиск) и книги под ней - как «Тома» у комиксов
