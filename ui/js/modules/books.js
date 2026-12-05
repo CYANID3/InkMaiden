@@ -390,7 +390,7 @@ function listPanel() {
       extra: groupSeg(), q: S.q, onQ: v => { S.q = v; render(); }, all: { keys: () => visible().filter(i => !i.error).map(i => i.index), sel, onChange: render } }),
     picked.length ? selBar({ count: picked.length, bytes: picked.reduce((a, it) => a + (it.size || 0), 0), onClear: () => { sel.clear(); render(); },
       actions: [h('button', { class: 'btn quiet', disabled: !!S.busy, title: 'Сохранить в папку только выбранные (даже если они уже готовы)', onclick: () => run({ list: picked }) }, 'Сохранить выбранные'),
-        h('button', { class: 'btn apply', disabled: !!S.busy, title: 'Сохранить выбранные и добавить их в «Отправку»', onclick: () => sendSrc(picked) }, h('span', { html: icon('apply') }), `На читалку: ${picked.length}`)] }) : null,
+        h('button', { class: 'btn apply', disabled: !!S.busy, title: 'Сохранить выбранные и добавить их в очередь на читалку', onclick: () => sendSrc(picked) }, h('span', { html: icon('apply') }), `В очередь на читалку (${picked.length})`)] }) : null,
     h('div', { class: 'blist ready-list', role: 'listbox', 'aria-label': 'Книги' },
       rows.length && dirsOn() ? bookTree(rows, bookRow, sel, multi, RL)
       : rows.length ? rows.slice(0, lim).map(bookRow)
@@ -433,7 +433,7 @@ function bookTree(rows, bookRow, sel, multi, RL) {
           S.ready.length || S.done.size ? h('span', { class: 'chip st ' + (saved === n ? (conn && onR === n ? 'ok' : 'done') : 'new'), title: `Сохранено ${saved} из ${n}${conn ? `, на читалке ${onR}` : ''}` },
             saved === n ? (conn && onR === n ? 'на читалке' : 'сохранено') : `${n - saved} не сохр.`) : null],
         menu: [{ label: 'Сохранить папку', hint: `${its.length} в папку готового`, onClick: () => run({ list: its }) },
-          { label: 'На читалку', hint: 'сохранить и добавить в «Отправку»', onClick: () => sendSrc(its) },
+          { label: 'В очередь на читалку', hint: 'сохранить и добавить в очередь', onClick: () => sendSrc(its) },
           { label: 'Показать в папке', onClick: () => openPath(`${S.root}/${k.parts.join('/')}`.replace(/\//g, '\\')).catch(e => toast(String(e))) }],
         onToggle: () => { if (allSel) its.forEach(i => sel.delete(i.index)); else its.forEach(i => sel.add(i.index)); render(); },
         onClick: () => flip(k, depth), onOpen: () => flip(k, depth) }); } });
@@ -445,7 +445,7 @@ function editFromReady(f) {
   if (!it) { toast('Исходной книги в «Скачанном» нет - изменить можно только её.'); return; }
   S.view = 'src'; S.readyCur = null; S.sel = it.index; render(); openBook(it.index);
 }
-/** выбранные из «Ваших файлов» → сохранить и сразу в «Отправку» */
+/** выбранные из «Ваших файлов» → сохранить и сразу в очередь на читалку */
 async function sendSrc(list) {
   await run({ list });
   await refreshReady();
@@ -692,7 +692,7 @@ function versionsTab(it) {
         // на читалке такая же - можно перезаписать нарочно (обложка и название в библиотеке читалки тоже обновятся)
         out && d.connected ? h('button', { class: onR === 'same' ? 'btn' : 'btn apply', title: onR === 'same' ? 'Записать книгу на читалку ещё раз и обновить её обложку и название в библиотеке читалки' : null,
           onclick: () => Q.addAndGo(C, [readerItem(out, onR === 'same')]) },
-          onR === 'same' ? 'Перезаписать на читалке' : 'На читалку') : null))),
+          onR === 'same' ? 'Перезаписать на читалке' : 'В очередь на читалку') : null))),
     h('section', { class: 'vcard' }, h('h3', { class: 'vh-title' }, 'История'),
     h('ol', { class: 'vh' },
       dirty ? ev('now', 'сейчас', 'Ваши правки', 'ещё не в готовой книге - нажмите «Сохранить»', []) : null,

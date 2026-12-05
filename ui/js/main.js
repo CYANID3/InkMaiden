@@ -104,8 +104,8 @@ async function claimAsk() {
     const one = u.candidates.length === 1 ? u.candidates[0] : null;
     let pick = one ? one.id : u.candidates[0].id;
     const ans = await dialog(close => h('div', { class: 'dlg' }, h('h2', {}, `Подключена ${u.model || u.seen.label}`),
-      h('p', { style: { margin: 0 } }, one ? `Это ваша «${one.name}»? На ней нет метки InkMaiden - так бывает после сброса настроек или форматирования памяти. Если это она, всё готовое, папки и список «Отправки» останутся её - заново ничего обрабатывать не нужно.`
-        : 'На ней нет метки InkMaiden - так бывает после сброса настроек или форматирования. Если это одна из ваших, выберите её - папки, готовое и список «Отправки» останутся её.'),
+      h('p', { style: { margin: 0 } }, one ? `Это ваша «${one.name}»? На ней нет метки InkMaiden - так бывает после сброса настроек или форматирования памяти. Если это она, всё готовое, папки и очередь на читалку останутся её - заново ничего обрабатывать не нужно.`
+        : 'На ней нет метки InkMaiden - так бывает после сброса настроек или форматирования. Если это одна из ваших, выберите её - папки, готовое и очередь на читалку останутся её.'),
       one ? null : (() => { const slot = h('div', { style: { marginTop: '12px' } }); const draw = () => fill(slot, selectMenu({ value: pick, label: 'Какая читалка', width: 380, cls: 'wide',
         options: u.candidates.map(c => ({ value: c.id, label: c.name, hint: c.id })), onChange: v => { pick = v; draw(); } })); draw(); return slot; })(),
       h('div', { class: 'dlg-foot' },
@@ -227,8 +227,8 @@ function dropPages() { for (const [id, el] of pages) { const m = ALL.find(x => x
 function show(id) {
   GUIDE.close(); // руководство открыто как отдельный раздел - уходим из него
   const m = ALL.find(x => x.id === id) || MODULES[0];
-  $$('.nav-item, #cur').forEach(b => b.removeAttribute('aria-current'));
-  const navEl = m.id === 'device' ? $('#cur') : $(`.nav-item[data-id="${m.id}"]`); if (navEl) navEl.setAttribute('aria-current', 'page');
+  $$('.nav-item, #cur, #qbtn').forEach(b => b.removeAttribute('aria-current'));
+  const navEl = m.id === 'device' ? $('#cur') : m.id === 'uploads' ? $('#qbtn') : $(`.nav-item[data-id="${m.id}"]`); if (navEl) navEl.setAttribute('aria-current', 'page');
   const main = $('#main');
   const cur = ctx.work() ? ctx.work().id : null;
   if (pagesFor !== cur) {
@@ -275,8 +275,10 @@ async function start() {
   await ctx.refresh();
   $('#ver').textContent = `Версия ${ctx.info.version}`;
   const item = (m, cls = '') => h('button', { class: 'nav-item ' + cls, 'data-id': m.id, title: m.hint ? `${m.title}: ${m.hint}` : m.title, onclick: () => show(m.id) },
-    h('span', { html: icon(m.icon) }), h('b', {}, m.title, m.id === 'uploads' ? h('i', { class: 'badge', id: 'up-badge', hidden: true }) : null), m.hint ? h('small', {}, m.hint) : null);
-  $('#nav').append(h('div', { class: 'nav-cap' }, 'Подготовка'), ...NAV.map(m => item(m)), h('div', { class: 'nav-cap' }, 'Запись'), item(uploads, 'nav-apply'));
+    h('span', { html: icon(m.icon) }), h('b', {}, m.title), m.hint ? h('small', {}, m.hint) : null);
+  $('#nav').append(...NAV.map(m => item(m)));
+  // «На читалку · N» - не раздел, а очередь записи: справа, рядом с читалкой (Этап 3, решение 1.2)
+  $('#qbtn .qi').innerHTML = icon('apply'); $('#qbtn').addEventListener('click', () => show('uploads'));
   navPill(); fitNav(); snapIcons();
   // «?» - руководство «Как пользоваться» (поверх раздела, закрывается крестиком или Esc)
   $('#nav-foot').append(h('button', { class: 'nav-item', 'data-id': 'guide', title: 'Как пользоваться', onclick: () => GUIDE.toggle(ctx) }, h('span', { html: icon('help') }), h('b', {}, 'Как пользоваться')));
@@ -291,6 +293,8 @@ async function start() {
   // число выросло - значок коротко «подпрыгивает»: видно, что добавилось (подтверждение действия)
   let lastN = 0;
   const badge = () => { const b = $('#up-badge'); if (!b) return; const n = ctx.cur() ? Q.list(ctx).length : 0; b.hidden = !n; b.textContent = n;
+    const q = $('#qbtn'); q.classList.toggle('off', !n);
+    q.title = n ? `Запись на читалку: ждёт ${n} ${plural(n, 'пункт', 'пункта', 'пунктов')}` : 'Запись на читалку: пока ничего не ждёт';
     if (n > lastN) { b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); } lastN = n; };
   Q.onChange(badge); ctx.onDevices(badge); badge();
   onDrop(paths => current && current.drop && current.drop(paths), hot => current && current.hover && current.hover(hot));
@@ -306,7 +310,7 @@ async function start() {
     asking = false;
     if (stop) call('app_exit').catch(() => {}); else call('app_close_keep').catch(() => {});
   });
-  // иконка сна, ждавшая подключения в прежних версиях, - пунктом в «Отправку» (сама больше ничего не ставится)
+  // иконка сна, ждавшая подключения в прежних версиях, - пунктом в очередь на читалку (сама больше ничего не ставится)
   const unpend = async () => { const d = ctx.cur(); if (!d || !d.sleep || !d.sleep.pending) return;
     await Q.add(ctx, [{ src: `${d.dirs.sleep}\\${d.sleep.pending}`, dst: 'system/resources', kind: 'sleep', work: d.sleep.pending, label: `Иконка сна «${d.sleep.pending}»` }], { quiet: true });
     await call('sleep_unpend', { device: d.id }).catch(() => {}); d.sleep.pending = null; };
@@ -326,29 +330,33 @@ async function start() {
   UPD.auto(ctx); // новая версия на GitHub - кнопка «Обновить до …» в верхней панели
 }
 /* ---------- подсветка открытого раздела в верхнем меню - одна плашка, плавно переезжает к выбранному разделу.
-   Для «Отправки», настроек, читалки и руководства (они не в ряду разделов) плашка гаснет на месте. */
+   Для «На читалку», настроек, читалки и руководства (они не в ряду разделов) плашка гаснет на месте. */
 /* Значки в верхней панели - точно по пикселям экрана. Ширина подписей дробная («Книги» - 41,3 px), и значок следующего
  * пункта встаёт между пикселями: тонкие линии размываются (особенно при масштабе Windows 125 %). Каждый значок сдвигается
  * на долю пикселя к ближайшему целому - с учётом масштаба экрана. Пересчёт - при изменении размеров и после загрузки шрифтов. */
 /* 1.19.38: подписи разделов вверху - пока помещаются. Не помещаются - у неактивных остаются значки с подсказкой
- * (подпись видна у открытого раздела и у «Отправки»). Проверка по факту, а не по ширине окна: так работает при любом
+ * (подпись видна у открытого раздела и у «На читалку»). Проверка по факту, а не по ширине окна: так работает при любом
  * числе разделов, длине имени читалки и масштабе Windows */
 let resnap = null;
 function fitNav() {
   const nav = $('#nav'); if (!nav) return;
   // сначала - плотнее отступы (подписи остаются), если и так не помещается - значки без подписей
   const over = () => nav.scrollWidth > nav.clientWidth + 1;
-  const check = () => { const was = nav.className; nav.classList.remove('tight', 'compact');
-    if (over()) { nav.classList.add('tight'); if (over()) nav.classList.add('compact'); }
-    if (was !== nav.className && resnap) resnap(); }; // значки сместились - выровнять по пикселям заново
+  const top = $('.top');
+  // 1.19.40: третий шаг - у читалки вверху остаются фото и точка связи (имя - в подсказке), и только потом
+  // разделы теряют подписи (решение 1.6)
+  const check = () => { const was = nav.className + top.className; nav.classList.remove('tight', 'compact'); top.classList.remove('slim');
+    if (over()) { nav.classList.add('tight'); if (over()) { top.classList.add('slim'); if (over()) nav.classList.add('compact'); } }
+    if (was !== nav.className + top.className && resnap) resnap(); }; // значки сместились - выровнять по пикселям заново
   let q = 0; const later = () => { cancelAnimationFrame(q); q = requestAnimationFrame(check); };
   new ResizeObserver(later).observe($('.top')); addEventListener('resize', later);
   new MutationObserver(later).observe(nav, { subtree: true, childList: true, characterData: true, attributeFilter: ['aria-current', 'hidden'] });
+  new MutationObserver(later).observe($('.top-right'), { subtree: true, childList: true, characterData: true, attributeFilter: ['hidden'] });
   document.fonts.ready.then(later); later();
 }
 
 function snapIcons() {
-  const svgs = [...document.querySelectorAll('.top .nav-item svg')]; if (!svgs.length) return;
+  const svgs = [...document.querySelectorAll('.top .nav-item svg, .top .qbtn svg')]; if (!svgs.length) return;
   const run = () => {
     const d = devicePixelRatio || 1;
     svgs.forEach(s => { s.style.transform = 'none'; });
@@ -363,7 +371,7 @@ function snapIcons() {
   let q = 0; const later = () => { cancelAnimationFrame(q); q = requestAnimationFrame(run); }; resnap = later;
   new ResizeObserver(later).observe($('.top'));
   addEventListener('resize', later); // и смена масштаба Windows (другой devicePixelRatio)
-  // значок «Отправки» с числом, другая читалка справа - ширины меняются без изменения размера панели
+  // значок «На читалку» с числом, другая читалка справа - ширины меняются без изменения размера панели
   new MutationObserver(later).observe($('.top'), { subtree: true, childList: true, characterData: true, attributeFilter: ['hidden'] });
   document.fonts.ready.then(later); later();
 }
@@ -373,7 +381,7 @@ function navPill() {
   const pill = h('span', { class: 'nav-pill', 'aria-hidden': 'true' }); nav.prepend(pill);
   let shown = false;
   const place = () => {
-    const a = $('.nav-item[aria-current]:not(.nav-apply)', nav);
+    const a = $('.nav-item[aria-current]', nav);
     if (!a) { pill.classList.remove('on'); return; }
     if (!shown) pill.classList.add('still');
     Object.assign(pill.style, { transform: `translate(${a.offsetLeft}px, ${a.offsetTop}px)`, width: `${a.offsetWidth}px`, height: `${a.offsetHeight}px` });

@@ -45,10 +45,10 @@ async function load(force) {
     D = await call('device_details', { id: d.id });
     // отчёт модуля только что забран с читалки - сказать об этом и подсветить
     justGot = !!(D && D.diagNew);
-    // убрать модуль с читалки - тоже только через «Отправку»: по настройке пункт добавляется сам
+    // убрать модуль с читалки - тоже только через «На читалку»: по настройке пункт добавляется сам
     const qd = justGot && D.diagAutoRemove && D.diagInstalled;
     if (qd) await Q.add(C, [diagItem('diag-remove')], { quiet: true });
-    if (justGot) toast(qd ? 'Отчёт получен. Убрать проверку с читалки - добавлено в «Отправку».' : 'Отчёт снят и загружен на компьютер.', 6000);
+    if (justGot) toast(qd ? 'Отчёт получен. Убрать проверку с читалки - добавлено в очередь на читалку.' : 'Отчёт снят и загружен на компьютер.', 6000);
   } catch (e) { toast(String(e)); }
   loadingNow = false; if (root.isConnected) render();
 }
@@ -82,7 +82,7 @@ function render() {
       h('div', { class: 'where' }, d.connected ? ['Подключена - ', h('b', {}, d.since ? live(t => `${span(t)}, диск ${d.connected.replace(/\\$/, '')}`, d.since) : `диск ${d.connected.replace(/\\$/, '')}`)]
         : d.lastOff ? `${d.ejected ? 'Безопасно извлечена' : 'Отключена'} ${dateTime(d.lastOff)}` : 'Не подключена'),
       d.connected ? h('button', { class: 'btn quiet', disabled: loadingNow, onclick: () => load(true) }, h('span', { html: icon('refresh') }), 'Обновить') : null,
-      Q.applyButton(C, null, { title: 'Открыть «Отправку» - всё, что ждёт записи' })));
+      Q.applyButton(C, null, { title: 'Открыть «На читалку» - всё, что ждёт записи' })));
   const w = root.querySelector('.page-body'); if (w && top) w.scrollTop = top;
 }
 
@@ -232,18 +232,18 @@ function diagnostics(d) {
       h('span', { class: 'ok-mark', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' }),
       h('div', {}, h('b', {}, justGot ? 'Отчёт собран и загружен' : 'Отчёт с читалки'),
         h('small', {}, [`снят ${dateTime(g.time)}`, D.diagFile ? 'сохранён на компьютере' : null,
-          D.diagInstalled ? (queued('diag-remove') ? 'удаление проверки ждёт в «Отправке»' : 'проверка ещё на читалке') : 'проверки на читалке нет'].filter(Boolean).join(' · '))),
+          D.diagInstalled ? (queued('diag-remove') ? 'удаление проверки ждёт в очереди на читалку' : 'проверка ещё на читалке') : 'проверки на читалке нет'].filter(Boolean).join(' · '))),
       h('div', { class: 'row-btns' },
         h('button', { class: 'btn quiet', title: 'Открыть другой файл отчёта', onclick: () => diagLoad(d) }, 'Другой отчёт…'),
         D.diagFile ? h('button', { class: 'btn quiet', onclick: () => openPath(D.diagFile.replace(/[\\/][^\\/]+$/, '')).catch(e => toast(String(e))) }, 'Открыть папку') : null,
         D.diagInstalled ? (queued('diag-remove') ? null : h('button', { class: 'btn', onclick: () => diagRemove(d) }, 'Убрать проверку…')) : h('button', { class: 'btn', onclick: () => diagInstall(d) }, 'Снять заново…')))
     : h('div', { class: 'panel dcard2 diag-steps' }, h('h3', {}, 'Узнать больше о читалке'),
       h('p', { class: 'hint', style: { margin: 0 } }, 'Прошивку, заряд, износ батареи и памяти знает только сама читалка. Их узнает маленькое приложение-проверка - оно только читает и ничего не меняет.'),
-      h('ol', { class: 'steps' }, h('li', {}, '«Поставить проверку» добавит её в «Отправку»; там она и запишется - один файл.'), h('li', {}, 'Отключите читалку, откройте «Приложения» → «@InkMaiden_Diag». Через секунду появится «отчёт готов».'),
-        h('li', {}, C.behavior('diagAutoRemove') ? 'Подключите читалку снова - отчёт скопируется на компьютер, а проверка сама уберётся через «Отправку».' : 'Подключите читалку снова - отчёт скопируется на компьютер. Убрать проверку - «Убрать проверку…».')),
+      h('ol', { class: 'steps' }, h('li', {}, '«Поставить проверку» добавит её в очередь на читалку; там она и запишется - один файл.'), h('li', {}, 'Отключите читалку, откройте «Приложения» → «@InkMaiden_Diag». Через секунду появится «отчёт готов».'),
+        h('li', {}, C.behavior('diagAutoRemove') ? 'Подключите читалку снова - отчёт скопируется на компьютер, а проверка сама уберётся через очередь на читалку.' : 'Подключите читалку снова - отчёт скопируется на компьютер. Убрать проверку - «Убрать проверку…».')),
       h('div', { class: 'row-btns' },
         D.diagInstalled ? [h('span', { class: 'chip ok' }, 'проверка на читалке - запустите её'), queued('diag-remove') ? null : h('button', { class: 'btn quiet', onclick: () => diagRemove(d) }, 'Убрать проверку…')]
-          : queued('diag') ? h('span', { class: 'chip' }, 'проверка ждёт в «Отправке»') : h('button', { class: 'btn primary', onclick: () => diagInstall(d) }, 'Поставить проверку…'),
+          : queued('diag') ? h('span', { class: 'chip' }, 'проверка ждёт в очереди на читалку') : h('button', { class: 'btn primary', onclick: () => diagInstall(d) }, 'Поставить проверку…'),
         // отчёт уже есть (снят раньше, лежит в Diagnostics или на читалке в system/inkmaiden) - открыть его
         h('button', { class: 'btn', onclick: () => diagLoad(d) }, 'Загрузить готовый отчёт…')));
   const cards = [
@@ -278,7 +278,7 @@ async function diagLoad(d) {
   try { D = await call('device_diag_load', { id: d.id, path: f }); toast('Отчёт загружен'); render(); }
   catch (e) { toast(String(e)); }
 }
-// модуль диагностики ставится и убирается только через «Отправку»
+// модуль диагностики ставится и убирается только через «На читалку»
 const diagItem = kind => ({ kind, src: '', dst: 'applications', label: kind === 'diag' ? 'Проверка читалки (InkMaiden_Diag)' : 'Убрать проверку с читалки' });
 const queued = kind => Q.list(C).some(x => x.kind === kind);
 const diagInstall = () => Q.addAndGo(C, [diagItem('diag')]);

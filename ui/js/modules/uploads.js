@@ -19,7 +19,7 @@ const base = p => p.split(/[\\/]/).filter(Boolean).pop() || p;
 const SHOW = 6; // сколько пунктов группы видно сразу
 
 export default {
-  id: 'uploads', title: 'Отправка', hint: 'всё, что запишется на читалку', icon: 'apply',
+  id: 'uploads', title: 'Запись на читалку', hint: 'всё, что запишется на читалку', icon: 'apply',
   mount(main, ctx) {
     C = ctx; root = h('div', { class: 'page' }); main.append(root);
     offs.push(ctx.onDevicesLive(root, () => { if (root.isConnected && !R) { P = null; render(); } }), Q.onChange(ctx.live(root, () => { if (root.isConnected && !R) { P = null; render(); } })));
@@ -40,11 +40,11 @@ function render() {
   const d = C.cur(), items = Q.list(C);
   const acts = items.filter(x => Q.ACTIONS.has(x.kind)), files = items.filter(x => !Q.ACTIONS.has(x.kind));
   fill(root,
-    h('header', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Отправка'),
-      h('p', {}, `Всё, что нужно записать на «${d.name}». Проверьте список и нажмите «Проверить и записать».`))),
+    h('header', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Запись на читалку'),
+      h('p', {}, `Всё, что нужно записать на «${d.name}». Проверьте список и нажмите «Записать на читалку» - сначала покажу, что запишется.`))),
     h('section', { class: 'panel up-bar' + (d.connected ? '' : ' off') },
       h('div', { class: 'up-dev' }, d.photo ? h('img', { src: d.photo, alt: '' }) : h('span', { html: icon('readers') }),
-        h('div', {}, h('b', {}, d.name), h('small', {}, h('i', { class: 'dot' + (d.connected ? ' on' : '') }), d.connected ? `подключена${d.seen.free != null ? ` · свободно ${size(d.seen.free)}` : ''}` : 'не подключена'))),
+        h('div', {}, h('b', {}, 'Запись на читалку'), h('small', {}, h('i', { class: 'dot' + (d.connected ? ' on' : '') }), d.name + ' · ', d.connected ? `подключена${d.seen.free != null ? ` · свободно ${size(d.seen.free)}` : ''}` : 'не подключена'))),
       h('span', { class: 'grow' }),
       groupKeys(items).length > 1 ? h('button', { class: 'btn quiet', onclick: () => { const all = groupKeys(items), was = all.every(k => shut.has(k)); all.forEach(k => was ? shut.delete(k) : shut.add(k)); render(); } },
         groupKeys(items).every(k => shut.has(k)) ? 'Развернуть все' : 'Свернуть все') : null,
@@ -64,8 +64,8 @@ function render() {
         : P && P !== 'checking'
           ? [h('button', { class: 'btn quiet', onclick: check }, 'Проверить заново'),
             h('button', { class: 'btn apply', disabled: !d.connected || !todo().length || P.short,
-              title: !d.connected ? `${d.name} не подключена` : P.short ? 'На читалке не хватит места - уберите часть из списка или освободите место' : !todo().length ? 'Записывать нечего: всё это уже есть на читалке' : null, onclick: run }, h('span', { html: icon('apply') }), `Записать: ${todo().length}`)]
-          : !items.length ? null : h('button', { class: 'btn apply' + (P === 'checking' ? ' working' : ''), 'aria-busy': P === 'checking' ? 'true' : null, disabled: !items.length || !d.connected || P === 'checking', title: d.connected ? 'Проверить, что и куда запишется' : `${d.name} не подключена`, onclick: check }, h('span', { html: icon('apply') }), P === 'checking' ? 'Проверяю…' : 'Проверить и записать')));
+              title: !d.connected ? `${d.name} не подключена` : P.short ? 'На читалке не хватит места - уберите часть из списка или освободите место' : !todo().length ? 'Записывать нечего: всё это уже есть на читалке' : null, onclick: run }, h('span', { html: icon('apply') }), `Записать на читалку (${todo().length})`)]
+          : !items.length ? null : h('button', { class: 'btn apply' + (P === 'checking' ? ' working' : ''), 'aria-busy': P === 'checking' ? 'true' : null, disabled: !items.length || !d.connected || P === 'checking', title: d.connected ? 'Проверить, что и куда запишется' : `${d.name} не подключена`, onclick: check }, h('span', { html: icon('apply') }), P === 'checking' ? 'Проверяю…' : `Записать на читалку (${items.length})`)));
   if (R) drawRun();
 }
 
@@ -105,7 +105,7 @@ function summary(d, items) {
       forced ? h('div', {}, h('b', {}, forced), h('small', {}, 'перезапишу, даже если уже есть')) : null),
     free != null && known && bytes ? h('div', { class: 'sum-bar' + (short ? ' bad' : ''), title: `Нужно до ${size(bytes)} из ${size(free)} свободных` }, h('i', { style: { width: `${Math.min(100, Math.max(1, bytes / free * 100)).toFixed(1)}%` } })) : null,
     h('p', { class: 'hint sum-next' }, d.connected
-      ? 'Дальше - «Проверить и записать»: покажу, что новое, что уже есть на читалке и что заменится. То, что уже есть, повторно не копируется, поэтому места и времени обычно нужно меньше.'
+      ? 'Дальше - «Записать на читалку»: сначала покажу, что новое, что уже есть на читалке и что заменится. То, что уже есть, повторно не копируется, поэтому места и времени обычно нужно меньше.'
       : `Подключите «${d.name}» кабелем и выберите на ней «Связь с ПК» - тогда можно будет записать всё сразу. Список сохранится.`));
 }
 
@@ -127,7 +127,7 @@ function emptyView(d) {
     h('div', { class: 'up-empty-art' }, maidy('sleep', 'mz-breathe')),
     h('div', { class: 'up-empty-text' },
       h('h2', {}, 'Пока ничего нет'),
-      h('p', {}, 'В любом разделе нажмите «На читалку» внизу - готовое появится здесь. Или перетащите сюда файлы.'),
+      h('p', {}, 'В любом разделе нажмите «В очередь на читалку» внизу - готовое появится здесь. Или перетащите сюда файлы.'),
       h('div', { class: 'mz-btns' },
         h('button', { class: 'btn', disabled: !!R, title: R ? 'Идёт запись на читалку - дождитесь окончания или остановите её' : null, onclick: addFiles }, h('span', { html: icon('plus') }), 'Добавить файлы'),
         h('button', { class: 'btn quiet', disabled: !!R, title: R ? 'Идёт запись на читалку - дождитесь окончания или остановите её' : null, onclick: addFolder }, h('span', { html: icon('folder') }), 'Папку')),
