@@ -6,7 +6,7 @@
 //   desktop - изменения рабочего стола (plan), desktop-restore - рабочий стол из копии или заводской (stamp),
 //   fonts-remove - убрать шрифт с читалки (work - семейство, files - имена файлов в system/fonts; копия - на компьютер).
 // Разделы готовят данные и добавляют их сюда одной кнопкой «На читалку»; переносит и применяет - только этот раздел.
-import { h, icon, toast, dialog, maidy } from './ui.js';
+import { h, icon, toast, working, dialog, maidy } from './ui.js';
 
 export const ACTIONS = new Set(['sleep', 'sleep-restore', 'diag', 'diag-remove', 'desktop', 'desktop-restore', 'fonts-remove']);
 const subs = new Set();
@@ -45,6 +45,8 @@ export async function add(ctx, items, { quiet = false } = {}) {
 }
 export const remove = (ctx, ids) => save(ctx, ctx.cur().id, list(ctx).filter(x => !ids.includes(x.id)));
 export const updateMany = (ctx, ids, patch) => save(ctx, ctx.cur().id, list(ctx).map(x => ids.includes(x.id) ? { ...x, ...patch } : x));
+/** вернуть список как был (для «Отменить») */
+export const restore = (ctx, items) => save(ctx, ctx.cur().id, items);
 export const clear = ctx => save(ctx, ctx.cur().id, []);
 
 /** добавить и сразу открыть «Отправку» */
@@ -65,7 +67,7 @@ export function applyButton(ctx, prepare, { title } = {}) {
     const k = ctx.cur() ? list(ctx).length : 0; n.textContent = k || ''; n.hidden = !k;
     if (was != null && k > was) { n.classList.remove('bump'); void n.offsetWidth; n.classList.add('bump'); } was = k; };
   const btn = h('button', { class: 'btn apply', title: title || (prepare ? 'Добавить готовое в «Отправку» и открыть её - запись на читалку только оттуда' : 'Открыть «Отправку» - всё, что ждёт записи'),
-    onclick: async () => { if (!ctx.cur()) return needReader(); btn.disabled = true; try { if (prepare && (await prepare()) === false) return; ctx.show('uploads'); } catch (e) { toast(String(e.message || e)); } finally { btn.disabled = false; } } },
+    onclick: async () => { if (!ctx.cur()) return needReader(); btn.disabled = true; const back = prepare ? working(btn, 'Готовлю…') : () => {}; try { if (prepare && (await prepare()) === false) return; ctx.show('uploads'); } catch (e) { toast(String(e.message || e)); } finally { back(); btn.disabled = false; } } },
     // без prepare кнопка только переходит в «Отправку» - так и подписана, чтобы не путать с «На читалку» (добавить и перейти)
     h('span', { html: icon('apply') }), prepare ? 'На читалку' : 'Открыть «Отправку»', n);
   let off = () => {}; draw(); off = onChange(draw); btn._off = off;

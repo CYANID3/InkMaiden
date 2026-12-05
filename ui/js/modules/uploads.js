@@ -50,7 +50,7 @@ function render() {
         groupKeys(items).every(k => shut.has(k)) ? 'Развернуть все' : 'Свернуть все') : null,
       h('button', { class: 'btn icon-only flow-help', title: 'Как это работает: из разделов - сюда, отсюда - на читалку', 'aria-label': 'Как это работает', onclick: howItWorks }, h('span', { html: icon('help') })),
       lock(menuButton('Добавить', [{ label: 'Файлы…', onClick: addFiles }, { label: 'Папку…', onClick: addFolder }], { icon: 'folder' }), !!R),
-      d.connected ? h('button', { class: 'btn quiet', disabled: !!R, title: 'Отключить читалку от компьютера безопасно', onclick: () => eject(C) }, 'Безопасно извлечь') : null),
+      d.connected ? h('button', { class: 'btn quiet', disabled: !!R, title: R ? 'Идёт запись на читалку - дождитесь окончания или остановите её' : 'Отключить читалку от компьютера безопасно', onclick: () => eject(C) }, 'Безопасно извлечь') : null),
     // что ждёт - сводкой: по видам, объём, хватит ли места, сколько займёт, что дальше (пока не идёт проверка или запись)
     items.length && !R && !P ? summary(d, items) : null,
     // читалка не подключена, а в списке что-то есть - узкая полоса «как подключить» над списком
@@ -59,12 +59,13 @@ function render() {
     R ? (R.el || (R.el = h('section', { class: 'panel xf-panel', id: 'run', role: 'progressbar', 'aria-label': 'Запись на читалку', 'aria-valuemin': 0, 'aria-valuemax': 100 }))) : P ? checkPanel() : null,
     h('div', { class: 'actions' },
       h('div', { class: 'where' }, items.length ? `Ждёт: ${items.length} ${plural(items.length, 'пункт', 'пункта', 'пунктов')}` : null),
-      items.length ? h('button', { class: 'btn quiet', disabled: !!R, onclick: async () => { if (await confirm('Очистить список?', 'Файлы на компьютере не удаляются - только список того, что ждёт записи.', 'Очистить')) { await Q.clear(C); P = null; render(); } } }, 'Очистить') : null,
+      items.length ? h('button', { class: 'btn quiet', disabled: !!R, title: R ? 'Идёт запись на читалку - дождитесь окончания или остановите её' : null, onclick: async () => { if (await confirm('Очистить список?', 'Файлы на компьютере не удаляются - только список того, что ждёт записи.', 'Очистить')) { await Q.clear(C); P = null; render(); } } }, 'Очистить') : null,
       R ? h('button', { class: 'btn', onclick: () => call('job_cancel', { id: 'queue' }) }, 'Остановить')
         : P && P !== 'checking'
           ? [h('button', { class: 'btn quiet', onclick: check }, 'Проверить заново'),
-            h('button', { class: 'btn apply', disabled: !d.connected || !todo().length || P.short, onclick: run }, h('span', { html: icon('apply') }), `Записать: ${todo().length}`)]
-          : !items.length ? null : h('button', { class: 'btn apply', disabled: !items.length || !d.connected || P === 'checking', title: d.connected ? 'Проверить, что и куда запишется' : `${d.name} не подключена`, onclick: check }, h('span', { html: icon('apply') }), 'Проверить и записать')));
+            h('button', { class: 'btn apply', disabled: !d.connected || !todo().length || P.short,
+              title: !d.connected ? `${d.name} не подключена` : P.short ? 'На читалке не хватит места - уберите часть из списка или освободите место' : !todo().length ? 'Записывать нечего: всё это уже есть на читалке' : null, onclick: run }, h('span', { html: icon('apply') }), `Записать: ${todo().length}`)]
+          : !items.length ? null : h('button', { class: 'btn apply' + (P === 'checking' ? ' working' : ''), 'aria-busy': P === 'checking' ? 'true' : null, disabled: !items.length || !d.connected || P === 'checking', title: d.connected ? 'Проверить, что и куда запишется' : `${d.name} не подключена`, onclick: check }, h('span', { html: icon('apply') }), P === 'checking' ? 'Проверяю…' : 'Проверить и записать')));
   if (R) drawRun();
 }
 
@@ -128,8 +129,8 @@ function emptyView(d) {
       h('h2', {}, 'Пока ничего нет'),
       h('p', {}, 'В любом разделе нажмите «На читалку» внизу - готовое появится здесь. Или перетащите сюда файлы.'),
       h('div', { class: 'mz-btns' },
-        h('button', { class: 'btn', disabled: !!R, onclick: addFiles }, h('span', { html: icon('plus') }), 'Добавить файлы'),
-        h('button', { class: 'btn quiet', disabled: !!R, onclick: addFolder }, h('span', { html: icon('folder') }), 'Папку')),
+        h('button', { class: 'btn', disabled: !!R, title: R ? 'Идёт запись на читалку - дождитесь окончания или остановите её' : null, onclick: addFiles }, h('span', { html: icon('plus') }), 'Добавить файлы'),
+        h('button', { class: 'btn quiet', disabled: !!R, title: R ? 'Идёт запись на читалку - дождитесь окончания или остановите её' : null, onclick: addFolder }, h('span', { html: icon('folder') }), 'Папку')),
       d.connected ? null : h('p', { class: 'up-empty-off', title: `Подключите кабелем и выберите на читалке «Связь с ПК».${when ? ` Последний раз подключалась ${dateTime(when)}.` : ''}` }, h('i', { class: 'dot' }),
         `${d.name} не подключена`)));
 }
@@ -204,13 +205,13 @@ function listView(acts, files) {
   for (const it of files) (groups[it.dst] = groups[it.dst] || []).push(it);
   // один общий список (как «Ваши файлы» в разделах): группы по папкам на читалке - заголовками внутри
   const body = h('div', { class: 'panel up-list' },
-    acts.length ? group(ACTS, 'readers', 'Изменения на читалке', acts, [{ label: 'Убрать все изменения', onClick: () => Q.remove(C, acts.map(x => x.id)) }],
-      acts.map(it => row(it, [{ label: 'Убрать из списка', onClick: () => Q.remove(C, [it.id]) }]))) : null,
+    acts.length ? group(ACTS, 'readers', 'Изменения на читалке', acts, [{ label: 'Убрать все изменения', onClick: () => dropUndo(acts.map(x => x.id)) }],
+      acts.map(it => row(it, [{ label: 'Убрать из списка', onClick: () => dropUndo([it.id]) }]))) : null,
     Object.entries(groups).map(([dst, list]) => {
       const all = open.has(dst) || list.length <= SHOW + 1, shown = all ? list : list.slice(0, SHOW);
       return group(dst, 'folder', dst || 'корень читалки', list,
-        [...moveMenu(list.map(x => x.id), dst), { sep: '' }, forceItem(list), { label: 'Убрать всю группу', onClick: () => Q.remove(C, list.map(x => x.id)) }],
-        [...shown.map(it => row(it, [...moveMenu([it.id], it.dst), { sep: '' }, forceItem([it]), { label: 'Убрать из списка', onClick: () => Q.remove(C, [it.id]) }])),
+        [...moveMenu(list.map(x => x.id), dst), { sep: '' }, forceItem(list), { label: 'Убрать всю группу', onClick: () => dropUndo(list.map(x => x.id)) }],
+        [...shown.map(it => row(it, [...moveMenu([it.id], it.dst), { sep: '' }, forceItem([it]), { label: 'Убрать из списка', onClick: () => dropUndo([it.id]) }])),
           all ? null : h('button', { class: 'btn quiet up-more', onclick: () => { open.add(dst); render(); } }, `Показать ещё ${list.length - SHOW}`)]);
     }));
   return R ? busy(body, 'Идёт запись на читалку…') : P === 'checking' ? busy(body, 'Проверяю…') : body;
@@ -218,6 +219,13 @@ function listView(acts, files) {
 
 /* ---------------------------------------------------------------- проверка */
 const todo = () => P && P.files ? P.files.filter(f => f.state === 'new' || f.state === 'icon' || f.state === 'act' || ((f.state === 'changed' || (f.state === 'same' && !f.act)) && P.replace.has(f.dst))) : [];
+/** убрать из списка с возможностью «Отменить» (решение 2.7) */
+async function dropUndo(ids) {
+  const was = Q.list(C), dev = C.cur() && C.cur().id;
+  await Q.remove(C, ids);
+  const n = ids.length;
+  toast(n === 1 ? 'Убрано из списка' : `Убрано из списка: ${n}`, 6000, { label: 'Отменить', run: async () => { if (!C.cur() || C.cur().id !== dev || R) return; await Q.restore(C, was); P = null; render(); } });
+}
 async function check() {
   P = 'checking'; render();
   try {
