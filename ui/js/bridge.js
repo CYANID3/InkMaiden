@@ -19,7 +19,7 @@ window.inkmaidenBridge = {
   /** папка: wallpapers / sleep - на компьютере, readerWallpapers - на читалке */
   folder: kind => { const d = cur(); return kind === 'readerWallpapers' ? d.readerDirs.wallpapers : d.dirs[kind]; },
   /** сохранить обои: раздел «Обои» подставляет сюда свою функцию */
-  saveWall: (name, blob, up) => window.inkmaidenBridge.onWallSave ? window.inkmaidenBridge.onWallSave(name, blob, up) : Promise.reject(new Error('Раздел «Обои» не открыт')),
+  saveWall: (name, blob, up) => window.inkmaidenBridge.onWallSave ? window.inkmaidenBridge.onWallSave(name, blob, up) : Promise.reject(new Error('Раздел «Заставки» не открыт')),
 
   /* ---- иконка сна: размер экрана текущей читалки ---- */
   sleepModels() { const d = cur(), s = d.reader.screen; return { [d.id]: [s.width, s.height, d.name, Math.round(s.inches * 10) / 10, d.code || ''] }; },

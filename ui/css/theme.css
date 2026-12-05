@@ -785,10 +785,11 @@ dialog:has(.gd-hint) { width: min(920px, 94vw); }
 /* узкое окно (до ~1230 px): у неактивных разделов вверху остаются значки с подсказкой - иначе разделы налезали
    на «На читалку» и имя читалки. Подпись остаётся у открытого раздела и у «На читалку» */
 .top nav#nav { container: topnav / inline-size; }
-@container topnav (max-width: 790px) {
-  .top .nav-item:not([aria-current]):not(.nav-apply) { padding: 0 10px; }
-  .top .nav-item:not([aria-current]):not(.nav-apply) b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-}
+/* 1.19.38: порог считает main.js (fitNav) по факту - помещаются ли подписи. Раньше был порог 790 px, рассчитанный
+   на 6 пунктов; с «Шрифтами» на 1280 px «Отправка» наезжала на плашку читалки */
+.top nav#nav.tight { gap: 0; } .top nav#nav.tight .nav-item { padding: 0 9px; gap: 6px; }
+.top nav#nav.compact .nav-item:not([aria-current]):not(.nav-apply) { padding: 0 10px; }
+.top nav#nav.compact .nav-item:not([aria-current]):not(.nav-apply) b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* отклик на нажатие и мягкие переходы */
 .gd-nav button { transition: background-color .12s, color .2s, transform var(--t-fast); }
 .btn, .chip, .nav-item, .seg button { transition: background-color var(--t), color var(--t), border-color var(--t), box-shadow var(--t), transform var(--t-fast); }
@@ -1017,11 +1018,12 @@ dialog[open]::backdrop { animation: im-fade .22s ease; }
 .check input:active::after { width: 18px; }
 .check input:checked:active::after { transform: translateX(12px); }
 /* сегменты: выбранный вариант мягко «встаёт» */
-.seg button[aria-pressed="true"] { animation: im-seg .28s cubic-bezier(.22,1,.36,1); }
+/* 1.19.38: только у того, по которому щёлкнули (класс ставит main.js), а не у каждого нажатого при перерисовке */
+.seg button.press-anim { animation: im-seg .28s cubic-bezier(.22,1,.36,1); }
 @keyframes im-seg { from { transform: scale(.94); } }
 /* всплывающее сообщение - выезжает снизу и уходит вниз */
 @media (prefers-reduced-motion: reduce) {
-  .nav-pill { transition: none; } .bump, .seg button[aria-pressed="true"] { animation: none; }
+  .nav-pill { transition: none; } .bump, .seg button.press-anim { animation: none; }
   .check input::after { transition: none; }
 }
 /* приветствие: верхняя панель видна, но неактивна (кроме знака программы) */
@@ -1277,3 +1279,25 @@ dialog:has(.name-dlg) { width: min(500px, 92vw); } .name-dlg { width: auto; }
 .pa-fonts .b .pa-ph::after { opacity: 1; transform: none; }
 @keyframes pa-ok { 0%, 28% { opacity: 0; transform: scale(.4) } 34%, 100% { opacity: 1; transform: none } }
 @media (prefers-reduced-motion: reduce) { .pa-fonts .a .pa-ph::after { opacity: 1; transform: none; } }
+
+/* 1.19.38: появление и исчезновение - одной парой. Окна, меню «…» и панель настроек раздела уходят так же
+   плавно, как появляются (раньше окна исчезали рывком, меню - мгновенно в обе стороны) */
+dialog.closing { animation: im-dlg-out .16s ease forwards; }
+dialog.closing::backdrop { animation: im-out .16s ease forwards; }
+@keyframes im-dlg-out { to { opacity: 0; transform: translateY(6px) scale(.985); } }
+.hist-menu.opening, .opts-pop.opening { animation: im-menu .14s var(--ease); } /* класс - только при открытии щелчком: перерисовка открытой панели не «моргает» */
+.hist-menu.leaving, .opts-pop.leaving { animation: im-menu-out .12s ease forwards; pointer-events: none; }
+@keyframes im-menu { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes im-menu-out { to { opacity: 0; transform: translateY(-4px); } }
+.hist-menu.up.opening { animation-name: im-menu-up; } .hist-menu.up.leaving { animation-name: im-menu-up-out; }
+@keyframes im-menu-up { from { opacity: 0; transform: translateY(4px); } }
+@keyframes im-menu-up-out { to { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) {
+  dialog.closing, dialog.closing::backdrop, .hist-menu.opening, .opts-pop.opening, .hist-menu.leaving, .opts-pop.leaving { animation: none !important; }
+}
+
+/* 1.19.38: «Как называть файлы» - варианты без отдельной прокрутки внутри окна. Раньше список был зажат в 46 %
+   высоты экрана и на невысоком окне резал карточки прямо по тексту; теперь прокручивается всё окно целиком,
+   а кнопки «Отмена / Готово» остаются внизу на виду */
+.tpl-list { max-height: none; overflow: visible; }
+dialog:has(.tpl-list) .dlg-foot { position: sticky; bottom: -20px; margin: 0 -26px -20px; padding: 12px 26px 20px; background: var(--sheet, var(--card)); border-top: 1px solid var(--line); z-index: 1; }

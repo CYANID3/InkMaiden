@@ -8,7 +8,7 @@ import { pathAnimSwitch } from '../pathanim.js';
 import * as GUIDE from '../guide.js';
 
 let C, root, tab = 'general', off, animKind = 'books';
-const KINDS = [['books', 'Книги', 'Books'], ['comics', 'Комиксы', 'Comics'], ['manga', 'Манга', 'Manga'], ['wallpapers', 'Обои', 'Wallpapers'], ['sleep', 'Иконки сна', 'Sleep_icons'], ['other', 'Другое', 'Other']];
+const KINDS = [['books', 'Книги', 'Books'], ['comics', 'Комиксы', 'Comics'], ['manga', 'Манга', 'Manga'], ['wallpapers', 'Заставки', 'Wallpapers'], ['sleep', 'Иконки сна', 'Sleep_icons'], ['other', 'Другое', 'Other']];
 const READER = { books: true, comics: true, manga: true, wallpapers: true, other: true };
 const sep = () => (C.info.root.includes('\\') ? '\\' : '/');
 
@@ -52,11 +52,6 @@ function general() {
     h('section', { class: 'panel' }, h('h2', {}, 'Тема'),
       h('div', { class: 'seg', role: 'group', 'aria-label': 'Тема' },
         [['light', 'Светлая'], ['dark', 'Тёмная'], ['auto', 'Как в Windows']].map(([v, t]) => h('button', { 'aria-pressed': theme === v, onclick: () => { C.setTheme(v); C.config.theme = v; render(); C.set('theme', v).catch(() => {}); } }, t)))),
-    // как называть раздел картинок на экран сна: кто-то привык к «обоям», кто-то - к «заставкам»
-    h('section', { class: 'panel' }, h('h2', {}, 'Раздел картинок'),
-      h('p', { class: 'hint', style: { margin: '0 0 10px' } }, 'Как называть раздел с картинками на экран выключенной читалки.'),
-      h('div', { class: 'seg', role: 'group', 'aria-label': 'Название раздела картинок' },
-        [['wall', 'Обои'], ['screens', 'Заставки']].map(([v, t]) => h('button', { 'aria-pressed': (C.config.wallLabel || 'wall') === v, onclick: () => { C.config.wallLabel = v; C.wallLabel(v).catch(() => {}); render(); } }, t)))),
     h('section', { class: 'panel' }, h('h2', {}, 'Удобства'),
       toggle('autoSave', 'Запоминать новые читалки', 'Подключили новую читалку - программа её запомнит и узнает в следующий раз.'),
       toggle('backup', 'Сохранять прежнюю иконку сна', 'Перед заменой старая иконка копируется на компьютер - её можно вернуть.'),
@@ -69,7 +64,7 @@ function general() {
     h('section', { class: 'panel' }, h('div', { class: 'mz-about' }, h('div', {},
       h('div', { class: 'brandline' }, h('img', { src: 'img/icon.png', alt: '' }), h('b', {}, 'InkMaiden')),
       h('p', { class: 'hint', style: { margin: '8px 0 0' } }, `Версия ${C.info.version} · знает ${C.info.models.length} ${plural(C.info.models.length, 'модель', 'модели', 'моделей')} PocketBook`),
-      h('p', { style: { margin: '14px 0 0', maxWidth: '52ch' } }, 'Мэйди - помощница InkMaiden. Готовит книги, мангу и обои под вашу читалку и следит, чтобы на неё не попало лишнее.'),
+      h('p', { style: { margin: '14px 0 0', maxWidth: '52ch' } }, 'Мэйди - помощница InkMaiden. Готовит книги, мангу и заставки под вашу читалку и следит, чтобы на неё не попало лишнее.'),
       h('div', { class: 'mz-btns' }, h('button', { class: 'btn', onclick: () => C.welcome && C.welcome() }, 'Показать приветствие'))),
       maidy('sit', 'mz-breathe')),
       C.info.modelErrors && C.info.modelErrors.length ? h('p', { class: 'hint', style: { color: 'var(--err)', margin: 0 } }, C.info.modelErrors.join('; ')) : null,
@@ -174,7 +169,7 @@ function flowTable() {
       h('div', { class: 'ft-r ft-hr' }, h('span'), head(1, 'inbox', 'Скачанное', 'куда вы скачиваете'), head(2, 'folder', 'Готовое', 'на компьютере'), head(3, 'readers', 'На читалке', 'папка на самой читалке')),
       row('Книги', srcRow('books', books, 'с книгами'), ready('books'), onReader(books, d) ? h('div', { class: 'ft-two' }, inPlace, h('small', { class: 'hint' }, `на место исходных, в ${short(books)}`)) : rd('books')),
       row('Манга и комиксы', srcRow('comics', comics, 'с мангой и комиксами'), both(ready('manga'), ready('comics')), both(rd('manga'), rd('comics'))),
-      row('Обои', h('span', { class: 'hint ft-none' }, 'картинки выбираете в разделе «Обои»'), ready('wallpapers'), rd('wallpapers')),
+      row('Заставки', h('span', { class: 'hint ft-none' }, 'картинки выбираете в разделе «Заставки»'), ready('wallpapers'), rd('wallpapers')),
       // шрифты - одна папка на все читалки (набор и свои); на читалке - только system/fonts, другую прошивка не смотрит
       row('Шрифты', h('span', { class: 'hint ft-none' }, 'свои шрифты добавляете в разделе «Шрифты»'), fontsDir('Шрифты: папка на компьютере'),
         h('div', { class: 'prow reader' }, h('input', { class: 'input', value: 'system/fonts', readonly: true, 'aria-label': 'Шрифты: на читалке', title: 'Читалка берёт шрифты только из этой папки - поменять её нельзя' })))
@@ -230,7 +225,7 @@ function data() {
       h('small', {}, note),
       path ? h('button', { class: 'btn quiet', onclick: () => open(path) }, 'Открыть') : h('span')),
     kids && kids.length ? h('div', { class: 'ftree-kids' }, kids) : null);
-  const KIND = { books: 'книги', comics: 'комиксы', manga: 'манга', wallpapers: 'обои', sleep: 'иконки сна' };
+  const KIND = { books: 'книги', comics: 'комиксы', manga: 'манга', wallpapers: 'заставки', sleep: 'иконки сна' };
   return [
     h('section', { class: 'panel' }, h('h2', {}, 'Где лежат данные'),
       h('p', { class: 'hint', style: { margin: 0 } }, C.info.beside ? 'Всё рядом с программой: перенесите папку - переедут и настройки, и готовые файлы.' : 'Папка программы закрыта для записи, поэтому данные лежат в папке пользователя.'),

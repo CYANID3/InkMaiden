@@ -24,7 +24,7 @@ export function whereDrawer(ctx, focus = 'books') {
       ...row('Книги', srcBooks, d.dirs.books, d.readerDirs.books),
       ...row('Манга', srcComics, d.dirs.manga, d.readerDirs.manga),
       ...row('Комиксы', srcComics, d.dirs.comics, d.readerDirs.comics),
-      ...row('Обои', '', d.dirs.wallpapers, d.readerDirs.wallpapers),
+      ...row('Заставки', '', d.dirs.wallpapers, d.readerDirs.wallpapers),
       ...row('Иконка сна', '', d.dirs.sleep, 'system/resources')),
     h('p', { class: 'hint' }, 'Папки внутри «Скачанного» сохраняются: Фантастика\\Лем\\Солярис.fb2 ляжет на читалку в Books\\Фантастика\\Лем\\. Скачанное программа не меняет - пишет только в «Готовое», а на читалку - только через «Отправку».'));
   const books = () => h('section', { class: 'wr-sec' },

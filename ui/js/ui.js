@@ -71,7 +71,12 @@ export function toast(text, ms = 4200) {
 export function dialog(build) {
   const d = h('dialog'); document.body.append(d);
   return new Promise(res => {
-    const close = v => { d.close(); d.remove(); res(v); };
+    // 1.19.38: окно уходит так же плавно, как появилось (раньше исчезало рывком); ответ - сразу, без ожидания анимации
+    let gone = false;
+    const close = v => { if (gone) return; gone = true; res(v);
+      const end = () => { d.close(); d.remove(); };
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return end();
+      d.classList.add('closing'); d.addEventListener('animationend', end, { once: true }); setTimeout(end, 260); };
     d.append(build(close)); d.addEventListener('cancel', e => { e.preventDefault(); close(null); }); d.showModal();
   });
 }
@@ -171,8 +176,12 @@ export function menuButton(label, items, opts = {}) {
   const btn = h('button', { class: 'btn ' + (opts.cls || ''), 'aria-haspopup': 'menu', 'aria-expanded': 'false', title: opts.title || null,
     onclick: e => { e.stopPropagation(); toggle(e.detail === 0); } }, opts.icon ? h('span', { html: icon(opts.icon) }) : null, label ? h('span', { class: 'lbl' }, label) : null, h('span', { class: 'caret', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10l5 5 5-5"/></svg>' }));
   // меню открывается поверх всего окна (не обрезается краем списка) и само выбирает сторону: вниз или вверх
-  const close = () => { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); menu.remove(); wrap.append(menu);
-    removeEventListener('scroll', onScroll, true); removeEventListener('resize', close); };
+  // 1.19.38: меню и появляется, и уходит коротким затуханием (раньше - мгновенно в обе стороны)
+  const close = () => { if (menu.hidden || menu.classList.contains('leaving')) return; btn.setAttribute('aria-expanded', 'false');
+    removeEventListener('scroll', onScroll, true); removeEventListener('resize', close);
+    const end = () => { menu.classList.remove('leaving'); menu.hidden = true; menu.remove(); wrap.append(menu); };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return end();
+    menu.classList.add('leaving'); setTimeout(end, 120); };
   const onScroll = e => { if (!menu.contains(e.target)) close(); };
   const place = () => {
     const r = btn.getBoundingClientRect(), vw = innerWidth, vh = innerHeight, gap = 6, pad = 8;
@@ -195,6 +204,7 @@ export function menuButton(label, items, opts = {}) {
           class: (it.depth ? `lvl lvl-${Math.min(it.depth, 4)}` : '') || null, style: it.depth ? { paddingLeft: `${12 + 16 * Math.min(it.depth, 4)}px` } : null,
           onclick: () => { close(); it.onClick(); } }, it.side != null ? h('span', { class: 'mi-row' }, h('span', { class: 'mi-l' }, it.label), h('span', { class: 'mi-side' }, it.side)) : it.label, it.hint ? h('small', {}, it.hint) : null)));
     (btn.closest('dialog') || document.body).append(menu); menu.hidden = false; btn.setAttribute('aria-expanded', 'true'); place();
+    menu.classList.add('opening'); menu.addEventListener('animationend', () => menu.classList.remove('opening'), { once: true });
     // с клавиатуры - фокус на первый пункт; мышью - без рамки
     const f = menu.querySelector('button[aria-checked="true"]') || menu.querySelector('button'); if (f && kb) f.focus({ preventScroll: true });
     const cur = menu.querySelector('button[aria-checked="true"]'); if (cur) cur.scrollIntoView({ block: 'nearest' });
