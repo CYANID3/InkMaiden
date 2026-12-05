@@ -1,6 +1,6 @@
 // «Заставки»: редактор заставок из «Мастерской» (tools/wallpaper.html) под текущую читалку.
 // «Сохранить» кладёт обои в каталог «Мои работы» (PB743K3\Wallpapers) вместе с проектом; «На читалку» - сохраняет
-// и добавляет файл в общий список «Отправки» (папка обоев на читалке, по умолчанию Wallpapers). Прямой записи на читалку нет.
+// и добавляет файл в общий очередь на читалку (папка обоев на читалке, по умолчанию Wallpapers). Прямой записи на читалку нет.
 import { call, pickFolder } from '../api.js';
 import { h, fill, toast, icon, plural, size, loading } from '../ui.js';
 import { editorModule, tileView, thumbOf, canvasB64, toB64, dataUrl } from './editor.js';
@@ -25,7 +25,7 @@ function folderTab(api) { return (body, D) => {
       thumb: x => x.thumb, title: x => x.name.replace(/\.[^.]+$/, ''), sub: x => `${x.name.split('.').pop().toUpperCase()}, ${size(x.size || 0)}`,
       onOpen: edit, openTip: 'Открыть в редакторе', top: [other()],
       note: 'Отмеченные уходят на читалку как есть. Подогнать под экран - двойной щелчок по картинке.',
-      actions: [h('button', { class: 'btn apply', disabled: !sel.length, onclick: () => toQ(sel) }, h('span', { html: icon('apply') }), 'На читалку', sel.length > 1 ? h('i', { class: 'n' }, String(sel.length)) : null)] }));
+      actions: [h('button', { class: 'btn apply', disabled: !sel.length, onclick: () => toQ(sel) }, h('span', { html: icon('apply') }), 'В очередь на читалку', sel.length > 1 ? h('i', { class: 'n' }, String(sel.length)) : null)] }));
   };
   const load = async () => {
     if (!dir) { fill(body, h('div', { class: 'drop', style: { padding: '36px' } }, h('h2', {}, 'Папка заставок не указана'), h('p', {}, 'Выберите папку с картинками - она запомнится в «Настройках».'), h('button', { class: 'btn primary', onclick: choose }, 'Выбрать папку'))); return; }
@@ -44,10 +44,10 @@ export default editorModule({
   id: 'wallpapers', title: 'Заставки', hint: 'картинка на выключенном экране', icon: 'wallpaper', kind: 'wallpapers', what: 'заставки',
   desc: 'Картинка на экран читалки: обрежьте, поправьте и добавьте текст.',
   src: 'tools/wallpaper.html',
-  applyTitle: 'Сохранить открытую заставку и добавить в «Отправку»',
+  applyTitle: 'Сохранить открытую заставку и добавить в очередь на читалку',
   help: api => ({ title: `${api.module.title}: как это работает`, chapter: 'wall', art: pathAnim('wall'), lines: ['Откройте картинку - рамка показывает ровно то, что поместится на экран читалки.',
-    'Подвиньте и увеличьте её мышью; справа - вид, надписи и формат файла.', '«Сохранить» кладёт заставку в «Мои работы» на компьютере, «На читалку» - ещё и в «Отправку».',
-    'В «Отправке» нажмите «Проверить и записать». На читалке заставка выбирается в её настройках.'] }),
+    'Подвиньте и увеличьте её мышью; справа - вид, надписи и формат файла.', '«Сохранить» кладёт заставку в «Мои работы» на компьютере, «В очередь на читалку» - ещё и в очередь.',
+    'На странице «На читалку» (вверху справа) нажмите «Записать на читалку». На читалке заставка выбирается в её настройках.'] }),
   // редактор отдаёт картинку через мост (onWallSave) - ждём, пока сохранится
   srcRef: api => api.win().__pbw.srcRef(),
   autoName: api => api.win().__pbw.srcName(),
@@ -96,7 +96,7 @@ export default editorModule({
 });
 
 const ready = api => api.win().__pbw && api.win().__pbw.st.src;
-/** выгрузить картинку из редактора и дождаться, пока она сохранится (и при up - попадёт в «Отправку») */
+/** выгрузить картинку из редактора и дождаться, пока она сохранится (и при up - попадёт в очередь на читалку) */
 function exportNow(api, up) {
   if (!ready(api)) { toast('Сначала откройте картинку'); return false; }
   return new Promise(res => { const t = setTimeout(() => { api.waiting = null; res(false); }, 60000);

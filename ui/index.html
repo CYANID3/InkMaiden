@@ -17,7 +17,11 @@
     <div class="brand"><img src="img/icon.png" alt=""><b>InkMaiden</b></div>
     <nav id="nav" aria-label="Разделы"></nav>
     <div class="top-right">
-      <button class="cur" id="cur" type="button" title="Текущая читалка: память, библиотека, диагностика"></button>
+      <!-- 1.19.40: читалка и «На читалку» - одна группа: куда пишем и что ждёт записи -->
+      <div class="dq" role="group" aria-label="Читалка и запись на неё">
+        <button class="cur" id="cur" type="button" title="Текущая читалка: память, библиотека, диагностика"></button>
+        <button class="qbtn off" id="qbtn" data-id="uploads" type="button" title="Запись на читалку: всё, что ждёт записи"><span class="qi"></span><b>На читалку</b><i class="qn" id="up-badge" hidden></i></button>
+      </div>
       <nav id="nav-foot" aria-label="Настройки"></nav>
     </div>
     <div class="ver" id="ver" hidden></div>

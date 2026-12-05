@@ -422,7 +422,7 @@ function listPanel() {
       tags: [h('span', { class: 'kchip ' + g.kind }, KIND_NAME[g.kind]), ss.prog, ss.st],
       menu: [{ label: `Это ${other === 'manga' ? 'манга' : 'комикс'}`, hint: `готовое уйдёт в ${C.work().readerDirs[other]}`, onClick: () => setKind(g, other) },
         { label: 'Сохранить серию', hint: `${n} ${plural(n, 'том', 'тома', 'томов')} в папку готового`, onClick: () => run('copies', { list: g.idx }) },
-        { label: 'На читалку', hint: 'сохранить и добавить в «Отправку»', onClick: () => sendSel(g.idx) },
+        { label: 'В очередь на читалку', hint: 'сохранить и добавить в очередь', onClick: () => sendSel(g.idx) },
         { label: 'Как будет на читалке', onClick: () => openPreview(g.idx[0]) },
         { label: 'Показать в папке', onClick: () => openPath(`${g.root}/${g.rel}`.replace(/\//g, '\\')).catch(e => toast(String(e))) }],
       onToggle: () => { if (allSel) g.idx.forEach(i => sel.delete(i)); else g.idx.forEach(i => sel.add(i)); render(); },
@@ -437,7 +437,7 @@ function listPanel() {
         cover: twisty(k, open), title: sd || 'в папке серии', sub: `${idx.length} ${plural(idx.length, 'файл', 'файла', 'файлов')} · ${size(bytes)}`,
         tags: [ss.prog, ss.st],
         menu: [{ label: 'Сохранить эту папку', hint: `${idx.length} в папку готового`, onClick: () => run('copies', { list: idx }) },
-          { label: 'На читалку', onClick: () => sendSel(idx) },
+          { label: 'В очередь на читалку', onClick: () => sendSel(idx) },
           { label: 'Показать в папке', onClick: () => openPath(`${g.root}/${g.rel ? g.rel + '/' : ''}${sd}`.replace(/\//g, '\\')).catch(e => toast(String(e))) }],
         onToggle: () => { if (allSel) idx.forEach(i => sel.delete(i)); else idx.forEach(i => sel.add(i)); render(); },
         onClick: () => { open ? S.open.delete(k) : S.open.add(k); render(); }, onOpen: () => { open ? S.open.delete(k) : S.open.add(k); render(); } }),
@@ -474,7 +474,7 @@ function listPanel() {
           : { label: 'Всё здесь - манга', onClick: () => setKinds(seriesOf(idx), 'manga', `Папка «${k.name}»`) },
         kind ? null : { label: 'Всё здесь - комиксы', onClick: () => setKinds(seriesOf(idx), 'comics', `Папка «${k.name}»`) },
         { label: 'Сохранить папку', hint: `${idx.length} в папку готового`, onClick: () => run('copies', { list: idx }) },
-        { label: 'На читалку', hint: 'сохранить и добавить в «Отправку»', onClick: () => sendSel(idx) },
+        { label: 'В очередь на читалку', hint: 'сохранить и добавить в очередь', onClick: () => sendSel(idx) },
         { label: 'Показать в папке', onClick: () => openPath(`${p.root}/${p.rel}`.replace(/\//g, '\\')).catch(e => toast(String(e))) }].filter(Boolean),
       onToggle: () => { if (allSel) idx.forEach(i => sel.delete(i)); else idx.forEach(i => sel.add(i)); render(); },
       onClick: () => { S.selDir = k.key; render(); }, onOpen: () => flipDir(k, depth) }); };
@@ -499,7 +499,7 @@ function listPanel() {
         h('button', { class: 'btn', disabled: !!S.busy, onclick: addExtra }, h('span', { html: icon('plus') }), 'Добавить папку')) : null,
     picked.length ? selBar({ count: picked.length, bytes: picked.reduce((a, i) => a + (S.items[i].size || 0), 0), onClear: () => { sel.clear(); render(); },
       actions: [h('button', { class: 'btn quiet', disabled: !!S.busy, title: 'Сохранить в папку только выбранные (даже если уже готовы)', onclick: () => run('copies', { list: picked }) }, 'Сохранить выбранные'),
-        h('button', { class: 'btn apply', disabled: !!S.busy, onclick: () => sendSel(picked) }, h('span', { html: icon('apply') }), `На читалку: ${picked.length}`)] }) : null,
+        h('button', { class: 'btn apply', disabled: !!S.busy, onclick: () => sendSel(picked) }, h('span', { html: icon('apply') }), `В очередь на читалку (${picked.length})`)] }) : null,
     h('div', { class: 'blist ready-list', role: 'listbox', 'aria-label': dirs ? 'Папки и тома' : 'Серии' }, dirs ? (treeList() || treeEmpty()) : shown.length
       ? shown.slice(0, lim).flatMap(g => [serRow(g), ...(S.open.has(g.key) || g.hit ? subRows(g) : [])])
       : q ? mzEmpty('ask', `По «${(S.q || '').trim()}» ничего нет`, 'Поиск идёт по названию серии, папке и именам томов.', [h('button', { class: 'btn quiet', onclick: () => { S.q = ''; render(); } }, 'Очистить поиск')])
@@ -532,7 +532,7 @@ function serCard() {
     h('div', { class: 'ser-btns' },
       h('button', { class: 'btn grow', disabled: !!S.busy, style: { flex: 1 }, title: todo.length ? 'Сохранить несохранённые тома серии' : 'Сохранить серию заново', onclick: () => run('copies', { list: todo.length ? todo : g.idx }) },
         todo.length ? `Сохранить ${todo.length} ${plural(todo.length, 'том', 'тома', 'томов')}` : 'Сохранить заново'),
-      h('button', { class: 'btn apply', disabled: !!S.busy, onclick: () => sendSel(g.idx) }, h('span', { html: icon('apply') }), 'На читалку')));
+      h('button', { class: 'btn apply', disabled: !!S.busy, onclick: () => sendSel(g.idx) }, h('span', { html: icon('apply') }), 'В очередь на читалку')));
 }
 /** справа сверху: выбранная папка - что внутри, манга или комикс (сразу для всей папки), куда ляжет */
 function dirCard(k) {
@@ -549,9 +549,9 @@ function dirCard(k) {
     h('div', { class: 'ser-btns' },
       h('button', { class: 'btn grow', disabled: !!S.busy, style: { flex: 1 }, title: todo.length ? 'Сохранить несохранённые тома папки' : 'Сохранить папку заново', onclick: () => run('copies', { list: todo.length ? todo : idx }) },
         todo.length ? `Сохранить ${todo.length} ${plural(todo.length, 'том', 'тома', 'томов')}` : 'Сохранить заново'),
-      h('button', { class: 'btn apply', disabled: !!S.busy, onclick: () => sendSel(idx) }, h('span', { html: icon('apply') }), 'На читалку')));
+      h('button', { class: 'btn apply', disabled: !!S.busy, onclick: () => sendSel(idx) }, h('span', { html: icon('apply') }), 'В очередь на читалку')));
 }
-/** выбранные тома → сохранить и сразу в «Отправку» (каждый - в Manga или Comics) */
+/** выбранные тома → сохранить и сразу в очередь на читалку (каждый - в Manga или Comics) */
 async function sendSel(list) {
   const todo = list.filter(i => !isSaved(i));
   if (todo.length) await run('copies', { list: todo });

@@ -1,6 +1,6 @@
 // «Шрифты»: шрифты для чтения на читалке. Набор InkMaiden (встроен в программу), свои шрифты и те, что уже лежат
 // на читалке (system/fonts). Свои файлы перед добавлением проверяются (fonts_add): формат, русские буквы, начертания,
-// переменный ли шрифт. Записывает и убирает только «Отправка»: файлы - пункты kind 'fonts' (dst system/fonts, name -
+// переменный ли шрифт. Записывает и убирает только «На читалку»: файлы - пункты kind 'fonts' (dst system/fonts, name -
 // единое имя «Семейство-Начертание.ttf»), удаление - действие 'fonts-remove' (с копией на компьютер).
 import { call, pickFiles, openPath } from '../api.js';
 import { h, fill, icon, toast, dialog, plural, busy, mzEmpty } from '../ui.js';
@@ -41,7 +41,7 @@ function loadFile(f, file) {
 const loadRegular = f => { const r = f.files.find(x => x.to && x.path === f.preview) || f.files.find(x => x.to); return r ? loadFile(f, r) : Promise.resolve(false); };
 const loadAll = f => Promise.all(sendFiles(f).map(x => loadFile(f, x)));
 
-/* ---------------------------------------------------------------- состояние в «Отправке» */
+/* ---------------------------------------------------------------- состояние в очереди на читалку */
 const queued = f => Q.list(C).filter(x => x.kind === 'fonts' && x.fam === f.fam);
 const removing = f => Q.list(C).find(x => x.kind === 'fonts-remove' && x.work === f.fam);
 function state(f) {
@@ -113,7 +113,7 @@ async function toQueue(list) {
   const cancel = Q.list(C).filter(x => x.kind === 'fonts-remove' && fams.some(f => f.fam === x.work)).map(x => x.id);
   if (cancel.length) await Q.remove(C, cancel);
   const n = await Q.add(C, fams.flatMap(itemsOf), { quiet: true });
-  toast(n ? `В «Отправку»: ${fams.length} ${plural(fams.length, 'шрифт', 'шрифта', 'шрифтов')}` : 'Это уже есть в «Отправке»');
+  toast(n ? `В очередь на читалку: ${fams.length} ${plural(fams.length, 'шрифт', 'шрифта', 'шрифтов')}` : 'Это уже есть в очереди на читалку');
   S.checked.clear(); render(); return true;
 }
 async function unqueue(f) {
@@ -125,14 +125,14 @@ async function removeFromReader(f) {
   const names = f.files.filter(x => x.on).map(x => x.to || x.name);
   if (!names.length) return;
   const ok = await dialog(close => h('div', { class: 'dlg' }, h('h2', {}, `Убрать «${f.fam}» с читалки?`),
-    h('p', { style: { margin: 0 } }, `Файлы шрифта уберутся из папки system/fonts на читалке (${names.length} ${plural(names.length, 'файл', 'файла', 'файлов')}) при записи из «Отправки». `
+    h('p', { style: { margin: 0 } }, `Файлы шрифта уберутся из папки system/fonts на читалке (${names.length} ${plural(names.length, 'файл', 'файла', 'файлов')}) при записи из очереди на читалку. `
       + 'Копия сохранится на компьютере, в «Бэкапах». Книги, где он выбран, откроются встроенным шрифтом.'),
     h('div', { class: 'dlg-foot' }, h('span', { class: 'grow' }), h('button', { class: 'btn', autofocus: true, onclick: () => close(false) }, 'Отмена'),
       h('button', { class: 'btn danger-solid', onclick: () => close(true) }, 'Убрать с читалки'))));
   if (!ok) return;
   const cancel = queued(f).map(x => x.id); if (cancel.length) await Q.remove(C, cancel);
   await Q.add(C, [{ kind: 'fonts-remove', work: f.fam, files: names, label: `Шрифт «${f.fam}»: убрать с читалки` }], { quiet: true });
-  toast(`«${f.fam}» уберётся с читалки при записи из «Отправки»`); render();
+  toast(`«${f.fam}» уберётся с читалки при записи из очереди на читалку`); render();
 }
 async function deleteMine(f) {
   const ok = await dialog(close => h('div', { class: 'dlg' }, h('h2', {}, `Удалить «${f.fam}» из программы?`),
@@ -151,10 +151,10 @@ const shown = () => fams().filter(f => (S.filter === 'all' || (S.filter === 'bad
   && (!S.q.trim() || f.fam.toLowerCase().includes(S.q.trim().toLowerCase())));
 function chip(f) {
   const st = state(f), first = (f.checks || []).find(c => c.st === f.worst) || {};
-  if (st === 'removing') return h('span', { class: 'chip st edit', title: 'Уберётся с читалки при записи из «Отправки»' }, 'уберётся');
-  if (st === 'queued') return h('span', { class: 'chip st wait', title: 'Запишется на читалку из «Отправки»' }, 'в отправке');
+  if (st === 'removing') return h('span', { class: 'chip st edit', title: 'Уберётся с читалки при записи из очереди на читалку' }, 'уберётся');
+  if (st === 'queued') return h('span', { class: 'chip st wait', title: 'Запишется на читалку из очереди на читалку' }, 'в отправке');
   if (st === 'reader') return h('span', { class: 'chip st done', title: 'Этот шрифт уже есть в меню шрифтов читалки' }, 'на читалке');
-  if (st === 'some') return h('span', { class: 'chip st off', title: 'На читалке не все начертания - «На читалку» допишет недостающие' }, 'на читалке не весь');
+  if (st === 'some') return h('span', { class: 'chip st off', title: 'На читалке не все начертания - «Дописать на читалку» добавит недостающие' }, 'на читалке не весь');
   if (f.worst === 'bad') return h('span', { class: 'chip fp-bad', title: first.s || '' }, String(first.t || '').toLowerCase());
   if (f.worst === 'warn') return h('span', { class: 'chip warn', title: first.s || '' }, String(first.t || '').toLowerCase());
   return null;
@@ -165,8 +165,8 @@ function row(f) {
   loadRegular(f).then(ok => { if (ok) cov.style.fontFamily = `"${cssName(f)}", serif`; });
   const nStyles = sendFiles(f).length || f.files.length;
   const menu = [
-    can ? { label: 'На читалку', onClick: () => toQueue([f]) } : null,
-    state(f) === 'queued' || state(f) === 'removing' ? { label: 'Убрать из «Отправки»', onClick: () => unqueue(f) } : null,
+    can ? { label: 'В очередь на читалку', onClick: () => toQueue([f]) } : null,
+    state(f) === 'queued' || state(f) === 'removing' ? { label: 'Убрать из очереди на читалку', onClick: () => unqueue(f) } : null,
     f.files.some(x => x.on) && state(f) !== 'removing' ? { label: 'Убрать с читалки…', onClick: () => removeFromReader(f) } : null,
     f.group === 'my' ? { sep: '' } : null,
     f.group === 'my' ? { label: 'Удалить из программы…', onClick: () => deleteMine(f) } : null,
@@ -193,12 +193,12 @@ function inspector() {
   const steps = [
     [f.group === 'reader' ? 'Найден на читалке' : GROUP[f.group], f.group === 'reader' ? 'не через программу' : 'есть', true],
     ['Проверка', f.worst === 'bad' ? 'читалка не покажет' : f.worst === 'warn' ? 'покажет, с оговорками' : 'всё хорошо', f.worst !== 'bad'],
-    ['На читалке', st === 'reader' ? 'в меню шрифтов' : st === 'some' ? 'не все начертания' : st === 'queued' ? 'ждёт в «Отправке»' : st === 'removing' ? 'уберётся при записи' : S.data && !S.data.connected ? 'читалка не подключена' : 'ещё нет', st === 'reader'],
+    ['На читалке', st === 'reader' ? 'в меню шрифтов' : st === 'some' ? 'не все начертания' : st === 'queued' ? 'ждёт в очереди на читалку' : st === 'removing' ? 'уберётся при записи' : S.data && !S.data.connected ? 'читалка не подключена' : 'ещё нет', st === 'reader'],
   ];
-  const main = st === 'queued' || st === 'removing' ? h('button', { class: 'btn grow', onclick: () => unqueue(f) }, h('span', { html: icon('undo') }), 'Убрать из «Отправки»')
-    : sendable(f) ? h('button', { class: 'btn grow', onclick: () => toQueue([f]) }, h('span', { html: icon('apply') }), st === 'some' ? 'Дописать на читалку' : 'На читалку')
+  const main = st === 'queued' || st === 'removing' ? h('button', { class: 'btn grow', onclick: () => unqueue(f) }, h('span', { html: icon('undo') }), 'Убрать из очереди на читалку')
+    : sendable(f) ? h('button', { class: 'btn grow', onclick: () => toQueue([f]) }, h('span', { html: icon('apply') }), st === 'some' ? 'Дописать на читалку' : 'В очередь на читалку')
     : f.files.some(x => x.on) ? h('button', { class: 'btn grow', onclick: () => removeFromReader(f) }, h('span', { html: icon('trash') }), 'Убрать с читалки')
-    : h('button', { class: 'btn grow', disabled: true, title: 'Читалка этот шрифт не покажет' }, h('span', { html: icon('apply') }), 'На читалку');
+    : h('button', { class: 'btn grow', disabled: true, title: 'Читалка этот шрифт не покажет' }, h('span', { html: icon('apply') }), 'В очередь на читалку');
   const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Начертание' }, [['Regular', 'Обычный'], ['Bold', 'Жирный'], ['Italic', 'Курсив']].map(([k, t]) =>
     h('button', { 'aria-pressed': String(face === k), disabled: !has.has(k) && k !== 'Regular', title: !has.has(k) && k !== 'Regular' ? `У шрифта нет начертания «${t.toLowerCase()}»: читалка покажет обычный` : null,
       onclick: () => { S.style = k; render(); } }, t)));
@@ -267,7 +267,7 @@ function render() {
       h('small', {}, 'перетащите файлы TTF или OTF в окно или нажмите - программа проверит каждый')));
   const stack = h('div', { class: 'stack busy-block' }, h('div', { class: 'split' }, panel, inspector()));
   if (S.applyBtn && S.applyBtn._off) S.applyBtn._off(); // прежняя кнопка больше не на экране - отписать
-  S.applyBtn = Q.applyButton(C, n ? () => toQueue(all.filter(f => S.checked.has(f.id))) : null, { title: n ? `Добавить отмеченные шрифты (${n}) в «Отправку»` : 'Открыть «Отправку»' });
+  S.applyBtn = Q.applyButton(C, n ? () => toQueue(all.filter(f => S.checked.has(f.id))) : null, { title: n ? `Добавить отмеченные шрифты (${n}) в очередь на читалку` : 'Открыть «На читалку»' });
   const actions = h('div', { class: 'actions' },
     h('div', { class: 'where' }, h('button', { class: 'btn quiet', title: S.data ? `Открыть папку со шрифтами: ${S.data.dir}` : '', onclick: () => S.data && openPath(S.data.dir) }, h('span', { html: icon('folder') }), 'Папка шрифтов')),
     h('button', { class: 'btn', onclick: () => add() }, h('span', { html: icon('plus') }), 'Добавить шрифты…'),
@@ -282,7 +282,7 @@ function help() {
   GUIDE.about(C, { title: 'Как шрифты попадают на читалку', art: pathAnim('fonts'), chapter: 'fonts', lines: [
     'Набор InkMaiden - шрифты, которые хорошо выглядят на e-ink и умеют русские буквы. Свои шрифты добавляются кнопкой или перетаскиванием файлов TTF и OTF в окно.',
     'Каждый свой файл программа проверяет: покажет ли его читалка, есть ли русские буквы, есть ли жирный и курсив. Что не подойдёт - не добавится, с объяснением почему.',
-    '«На читалку» кладёт шрифт в «Отправку». После записи он появится в меню шрифтов читалки (папка system/fonts) - если не появился, перезагрузите читалку.',
-    'Убрать шрифт с читалки - тоже через «Отправку». Копия убранного сохраняется на компьютере, в «Бэкапах».',
+    '«В очередь на читалку» кладёт шрифт в очередь. После записи он появится в меню шрифтов читалки (папка system/fonts) - если не появился, перезагрузите читалку.',
+    'Убрать шрифт с читалки - тоже через очередь на читалку. Копия убранного сохраняется на компьютере, в «Бэкапах».',
   ] });
 }

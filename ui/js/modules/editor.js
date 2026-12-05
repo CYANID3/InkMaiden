@@ -30,8 +30,8 @@ export async function thumbOf(src, w = 300) {
  * Раздел-редактор. opt: { id, title, hint, icon, kind ('wallpapers'|'sleep'), src (html), what (подпись работ),
  *   extra(api) → элементы в заголовок, tabs(api) → [{ id, label, render(body, D) }] - вкладки панели «Мои работы»,
  *   single - на читалку можно отправить только одну работу (иконка сна),
- *   save(api) → сохранить в «Мои работы», apply(api) → сохранить и добавить в «Отправку» (false - остаться),
- *   queueWork(api, work) → добавить сохранённую работу в «Отправку», open(api, work, loaded), drop(win, file),
+ *   save(api) → сохранить в «Мои работы», apply(api) → сохранить и добавить в очередь на читалку (false - остаться),
+ *   queueWork(api, work) → добавить сохранённую работу в очередь на читалку, open(api, work, loaded), drop(win, file),
  *   bulk: [{ label, primary, run(api, works) }] - действия над отмеченными работами }
  */
 export function editorModule(opt) {
@@ -109,7 +109,7 @@ export function editorModule(opt) {
         actions: [
           h('button', { class: 'btn quiet', disabled: !sel.length, onclick: () => remove(sel) }, 'Удалить'),
           ...(opt.bulk || []).map(b => h('button', { class: 'btn quiet', disabled: !sel.length, onclick: () => b.run(api, sel) }, b.label)),
-          opt.single && sel.length > 1 ? null : h('button', { class: 'btn apply', disabled: !sel.length, onclick: () => toReader(sel) }, h('span', { html: icon('apply') }), 'На читалку', sel.length > 1 ? h('i', { class: 'n' }, String(sel.length)) : null)],
+          opt.single && sel.length > 1 ? null : h('button', { class: 'btn apply', disabled: !sel.length, onclick: () => toReader(sel) }, h('span', { html: icon('apply') }), 'В очередь на читалку', sel.length > 1 ? h('i', { class: 'n' }, String(sel.length)) : null)],
         empty: h('div', { class: 'drop', style: { padding: '36px' } }, h('span', { html: icon(opt.icon) }), h('h2', {}, 'Пока пусто'), h('p', {}, `Сохранённые ${opt.what} появятся здесь - их можно открыть и поправить.`)) }));
     };
     const load = async () => {

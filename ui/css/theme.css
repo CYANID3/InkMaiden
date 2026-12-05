@@ -794,7 +794,7 @@ dialog:has(.gd-hint) { width: min(920px, 94vw); }
 .btn, .chip, .nav-item, .seg button { transition: background-color var(--t), color var(--t), border-color var(--t), box-shadow var(--t), transform var(--t-fast); }
 .btn:active:not(:disabled), .nav-item:active, .gd-nav button:active { transform: scale(.97); }
 /* смена раздела - короткое появление; диалоги - всплывают, фон затемняется плавно */
-.page-host:not([hidden]) > .page { animation: im-page .22s var(--ease); }
+.page-host:not([hidden]) > .page { animation: im-page var(--d-3) var(--e-out); }
 @keyframes im-page { from { opacity: 0; transform: translateY(6px); } }
 dialog[open] { animation: im-dlg .22s var(--ease); }
 dialog[open]::backdrop { animation: im-fade .22s ease; }
@@ -1300,3 +1300,27 @@ dialog.closing::backdrop { animation: im-out .16s ease forwards; }
    а кнопки «Отмена / Готово» остаются внизу на виду */
 .tpl-list { max-height: none; overflow: visible; }
 dialog:has(.tpl-list) .dlg-foot { position: sticky; bottom: -20px; margin: 0 -26px -20px; padding: 12px 26px 20px; background: var(--sheet, var(--card)); border-top: 1px solid var(--line); z-index: 1; }
+
+/* ---------------------------------------------------------------- 1.19.40, Этап 3: главная навигация
+   Справа - одна группа: читалка (куда пишем) и «На читалку · N» (что ждёт записи). «На читалку» - не раздел,
+   поэтому не в ряду разделов. Есть что записать - кнопка оливковая с числом; пусто - контурная. */
+.top .dq { display: inline-flex; align-items: center; gap: 2px; height: 40px; padding: 2px; border-radius: var(--r-pill); background: var(--top-hover); flex: none; }
+.top .dq .cur { background: none; height: 36px; max-width: 300px; }
+.top .dq .cur:hover { background: rgba(255,255,255,.08); }
+.top .dq .cur.off { box-shadow: none; }
+.top .dq .cur[aria-current="page"] { background: var(--top-pill); }
+.top .qbtn { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px 0 12px; border-radius: var(--r-pill); border: 0; background: var(--top-pill); color: var(--top-pill-fg);
+  font: 500 var(--t-body) Onest, sans-serif; cursor: pointer; white-space: nowrap; transition: background var(--d-1) var(--e-out), box-shadow var(--d-1) var(--e-out), color var(--d-1) var(--e-out); }
+.top .qbtn .qi svg { width: 18px; height: 18px; display: block; }
+.top .qbtn b { font-weight: 500; }
+.top .qbtn:hover { background: color-mix(in srgb, var(--top-pill) 88%, #fff); }
+.top .qbtn .qn { font-style: normal; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-pill); background: var(--top-pill-fg); color: var(--top-pill); font: 600 var(--t-cap)/20px Onest, sans-serif; text-align: center; }
+.top .qbtn.off { background: transparent; color: var(--top-fg); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
+.top .qbtn.off:hover { background: var(--top-hover); }
+.top .qbtn[aria-current="page"] { box-shadow: 0 0 0 2px var(--top-bg), 0 0 0 4px var(--top-pill); }
+.top .qbtn.off[aria-current="page"] { background: var(--top-pill); color: var(--top-pill-fg); box-shadow: none; }
+.top .qbtn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--top-bg), 0 0 0 4px var(--top-pill); }
+/* мало места: у читалки остаются фото и точка связи, имя - в подсказке */
+.top.slim .dq .cur:not(.off) { padding: 0 8px 0 6px; gap: 4px; }
+.top.slim .dq .cur:not(.off) b { display: none; }
+.top.slim .dq .cur:not(.off) small { font-size: 0; gap: 0; margin: 0; }
