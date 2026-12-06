@@ -1008,6 +1008,21 @@ main.js держит по контейнеру `.page-host` на раздел и
 - theme.css: stroke-width 1.9 у значков верхней панели. ui.js: новый значок type.
 - pathanim: в состоянии done у кольца .prg снимается CSS-анимация (иначе она держала его на 90 %, где стоит картинка).
 
+## 1.19.48 - Доделки обновления и аудит
+- settings.js: вкладки general/paths/saving/comfort/data («Основное / Папки / Как сохраняются файлы / Удобства /
+  Для опытных»); toggle() вынесен; comicsBackup - в saving(); список моделей - в data(). pathRow проверяет путь
+  (guard: компьютер - X:\ или \\, читалка - readerPathProblem) и не сохраняет неверный.
+- ui.js: guard(inp, check, {hint, ok, el}) - .field/.invalid + подпись с alert и выключение кнопки;
+  nameProblem, readerPathProblem, firmwareProblem; skelRows(n) - заглушка списка (.skel из ds.css).
+- uploads.js: listView по видам (KG, kindKey), QC/checkOf - метка проверки у пункта, dstLine - «на читалке: …»;
+  askDir с guard. comics.js: templateProblem + поля-кнопки (.tpl-fields) в шаблоне; sumCard (ничего не выбрано);
+  обложки томов (COV, covIO, covAsk/covPump по 2, covPatch без перерисовки, volCover; .ser-head/.ser-cov).
+- app/src/comics.rs: comics_cover(index) - первая страница тома (archive::read с want=[0]) → JPEG 168 px data-URL.
+- books.js: S.groupBy 'grid' - bookTile (.btiles/.btile), groupSeg «По папкам / Списком / Обложками».
+- editor.js askName, desktop.js rename, device.js firmware - через guard/nameProblem. editor.js: подпись works-note.
+- theme.css: удалены неиспользуемые .flow-steps/.fstep/.fic/.ftx/.fn/.farr. fonts.rs: комментарии без «Отправки».
+- pathanim.js sendAnim: 6 источников (SRC_Y), летят 4 примера (.ps-it.ft - «Аа» для шрифтов); bridge/editor - «Заставки» в комментариях.
+
 ## 1.19.47 - Этап 10: финальная полировка
 - upload.js: flowBar всегда отдаёт spaceBar - классическая цепочка .fstep удалена; stateChip удалён (readyView по
   умолчанию - stateChip2). Неиспользуемые правила .flow-steps/.fstep в CSS остались (безвредны).

@@ -3,7 +3,7 @@
 // (по USB их не узнать); версию прошивки можно вписать вручную. Подробности с диска (что занимает память,
 // библиотека, настройки, приложения) читаются при открытии раздела и запоминаются - без подключения виден последний снимок.
 import { call, on, openPath, pickFiles } from '../api.js';
-import { h, fill, icon, size, inch, date, dateTime, dialog, toast, plural, progress, busy, span, live, maidy } from '../ui.js';
+import { h, fill, icon, size, inch, date, dateTime, dialog, toast, plural, progress, busy, span, live, maidy, guard, firmwareProblem } from '../ui.js';
 import { eject } from './uploads.js';
 import * as Q from '../queue.js';
 import * as GUIDE from '../guide.js';
@@ -285,10 +285,11 @@ const diagInstall = () => Q.addAndGo(C, [diagItem('diag')]);
 const diagRemove = () => Q.addAndGo(C, [diagItem('diag-remove')]);
 
 async function firmware(d) {
-  const v = await dialog(close => h('form', { class: 'dlg', onsubmit: e => { e.preventDefault(); close(e.target.f.value) } },
+  const f = h('input', { class: 'input', name: 'f', value: d.firmware || '', placeholder: 'U743K3.6.10.2433', autofocus: true, 'aria-label': 'Версия прошивки' }), ff = guard(f, firmwareProblem);
+  const v = await dialog(close => h('form', { class: 'dlg', onsubmit: e => { e.preventDefault(); if (ff.check()) close(f.value.trim()); } },
     h('h2', {}, 'Версия прошивки'),
     h('p', { class: 'hint', style: { margin: 0 } }, 'Читалка не пишет её ни в один файл, видимый по USB. Посмотрите на читалке: Настройки → Об устройстве → Программное обеспечение - и впишите сюда, например U743K3.6.10.2433.'),
-    h('input', { class: 'input', name: 'f', value: d.firmware || '', placeholder: 'U743K3.6.10.2433', autofocus: true }),
+    ff,
     h('div', { class: 'dlg-foot' }, h('button', { class: 'btn', type: 'button', onclick: () => close(null) }, 'Отмена'), h('button', { class: 'btn primary' }, 'Сохранить'))));
   if (v == null) return;
   try { await call('device_update', { id: d.id, firmware: v }); await C.refreshDevices(); toast('Версия прошивки сохранена'); } catch (e) { toast(String(e)); }

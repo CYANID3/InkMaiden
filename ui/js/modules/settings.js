@@ -1,8 +1,8 @@
-// «Настройки»: общие, папки и история, данные и сброс, и по разделу на каждую сохранённую читалку
+// «Настройки»: основное, папки, как сохраняются файлы, удобства, для опытных (данные и сброс), и по разделу на каждую сохранённую читалку
 // (название, папки на компьютере и на читалке, профиль, «Сделать текущей», «Забыть»).
 import * as UPD from '../update.js';
 import { call, openPath, pickFolder } from '../api.js';
-import { h, fill, toast, size, inch, date, icon, dialog, menuButton, plural, maidy } from '../ui.js';
+import { h, fill, toast, size, inch, date, icon, dialog, menuButton, plural, maidy, guard, readerPathProblem, firmwareProblem } from '../ui.js';
 import { confirm } from './editor.js';
 import { pathAnimSwitch } from '../pathanim.js';
 import * as GUIDE from '../guide.js';
@@ -20,7 +20,7 @@ export default {
     render();
   },
   unmount() { off && off(); },
-  /** открыть подраздел: general | paths | data | dev:<id> */
+  /** открыть подраздел: general | paths | saving | comfort | data | dev:<id> */
   open(t) { tab = t; if (root && root.isConnected) render(); },
 };
 
@@ -31,19 +31,16 @@ function render() {
     h('header', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Настройки'), h('p', {}, 'Тема, папки и ваши читалки.'))),
     h('div', { class: 'settings' },
       h('nav', { class: 'snav', 'aria-label': 'Подразделы настроек' },
-        nav('general', 'Общие'), nav('paths', 'Папки'), nav('data', 'Сброс'),
+        nav('general', 'Основное'), nav('paths', 'Папки'), nav('saving', 'Как сохраняются файлы'), nav('comfort', 'Удобства'), nav('data', 'Для опытных'),
         h('button', { class: 'snav-guide', title: 'Открыть руководство с картинками', onclick: () => GUIDE.open(C) }, 'Как пользоваться', h('span', { class: 'go', html: icon('arrow') })),
         C.dev.devices.length ? h('div', { class: 'sep' }, 'Читалки') : null,
         C.dev.devices.map(d => nav(`dev:${d.id}`, C.dev.devices.filter(o => o.name === d.name).length > 1 ? `${d.name} · ${d.id}` : d.name, d.photo ? h('img', { src: d.photo, alt: '' }) : h('span', { html: icon('readers'), style: { width: '18px' } })))),
-      h('div', { class: 'sbody' }, tab === 'paths' ? paths() : tab === 'data' ? data() : tab.startsWith('dev:') ? device(C.device(tab.slice(4))) : general())));
+      h('div', { class: 'sbody' }, tab === 'paths' ? paths() : tab === 'saving' ? saving() : tab === 'comfort' ? comfort() : tab === 'data' ? data() : tab.startsWith('dev:') ? device(C.device(tab.slice(4))) : general())));
 }
 
 /* ---------------------------------------------------------------- общие */
 function general() {
   const theme = C.config.theme || (() => { try { return localStorage.getItem('inkmaiden-theme'); } catch (e) { return null; } })() || 'light';
-  const toggle = (key, label, hint) => h('label', { class: 'check', style: { alignItems: 'flex-start' } },
-    h('input', { type: 'checkbox', checked: C.behavior(key), onchange: async e => { await C.set('behavior', Object.assign({}, C.config.behavior, { [key]: e.target.checked })); } }),
-    h('span', {}, label, h('small', { class: 'hint', style: { display: 'block', margin: 0 } }, hint)));
   const cur = C.cur();
   return [
     h('section', { class: 'panel' }, h('h2', {}, 'Текущая читалка'),
@@ -52,11 +49,6 @@ function general() {
     h('section', { class: 'panel' }, h('h2', {}, 'Тема'),
       h('div', { class: 'seg', role: 'group', 'aria-label': 'Тема' },
         [['light', 'Светлая'], ['dark', 'Тёмная'], ['auto', 'Как в Windows']].map(([v, t]) => h('button', { 'aria-pressed': theme === v, onclick: () => { C.setTheme(v); C.config.theme = v; render(); C.set('theme', v).catch(() => {}); } }, t)))),
-    h('section', { class: 'panel' }, h('h2', {}, 'Удобства'),
-      toggle('autoSave', 'Запоминать новые читалки', 'Подключили новую читалку - программа её запомнит и узнает в следующий раз.'),
-      toggle('backup', 'Сохранять прежнюю иконку сна', 'Перед заменой старая иконка копируется на компьютер - её можно вернуть.'),
-      toggle('openFolderAfterSave', 'Открывать папку с готовым', 'После сохранения книг и комиксов открывать её в проводнике. Обычно не нужно - готовое и так видно в разделе: «Готовое» в строке сверху.'),
-      toggle('diagAutoRemove', 'Убирать проверку с читалки после отчёта', 'Когда отчёт о читалке получен, программа сама уберёт с неё свою проверку.')),
     h('section', { class: 'panel' }, h('h2', {}, 'Обновления'),
       h('div', { class: 'upd-row' }, h('b', {}, `Версия ${C.info.version}`),
         h('button', { class: 'btn', onclick: async e => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Проверяю…'; await UPD.check(C); b.disabled = false; b.textContent = 'Проверить обновления'; } }, 'Проверить обновления')),
@@ -66,11 +58,38 @@ function general() {
       h('p', { class: 'hint', style: { margin: '8px 0 0' } }, `Версия ${C.info.version} · знает ${C.info.models.length} ${plural(C.info.models.length, 'модель', 'модели', 'моделей')} PocketBook`),
       h('p', { style: { margin: '14px 0 0', maxWidth: '52ch' } }, 'Мэйди - помощница InkMaiden. Готовит книги, мангу и заставки под вашу читалку и следит, чтобы на неё не попало лишнее.'),
       h('div', { class: 'mz-btns' }, h('button', { class: 'btn', onclick: () => C.welcome && C.welcome() }, 'Показать приветствие'))),
-      maidy('sit', 'mz-breathe')),
-      C.info.modelErrors && C.info.modelErrors.length ? h('p', { class: 'hint', style: { color: 'var(--err)', margin: 0 } }, C.info.modelErrors.join('; ')) : null,
-      h('details', { class: 'fine' }, h('summary', {}, 'Какие модели'),
-        h('table', { class: 'models-table' }, h('thead', {}, h('tr', {}, h('th', {}, 'Модель'), h('th', {}, 'Код'), h('th', {}, 'Экран'), h('th', {}, 'Год'))),
-          h('tbody', {}, C.info.models.map(m => h('tr', {}, h('td', {}, m.name), h('td', {}, m.code), h('td', {}, `${inch(m.inches)}, ${m.width}×${m.height}${m.color ? ', цвет' : ''}`), h('td', {}, m.year || '')))))))];
+      maidy('sit', 'mz-breathe')))];
+}
+
+/** переключатель из behavior: подпись и пояснение под ней */
+function toggle(key, label, hint) {
+  return h('label', { class: 'check', style: { alignItems: 'flex-start' } },
+    h('input', { type: 'checkbox', checked: C.behavior(key), onchange: async e => { await C.set('behavior', Object.assign({}, C.config.behavior, { [key]: e.target.checked })); } }),
+    h('span', {}, label, h('small', { class: 'hint', style: { display: 'block', margin: 0 } }, hint)));
+}
+
+/* ---------------------------------------------------------------- как сохраняются файлы */
+function saving() {
+  return [
+    h('section', { class: 'panel' }, h('h2', {}, 'Ваши файлы не меняются'),
+      h('p', { class: 'hint', style: { margin: 0, maxWidth: '64ch' } }, 'Программа берёт копию вашего файла, готовое кладёт в свою папку на компьютере, а на читалку отправляет через очередь. Исключение - режим «Изменить на месте» у комиксов: там оригинал сначала убирается в запасную папку.')),
+    h('section', { class: 'panel' }, h('h2', {}, 'Куда убирать оригиналы при «Изменить на месте»'),
+      pathRow((C.config.paths || {}).comicsBackup, 'папка «_backup» рядом с комиксами', v => setPath('comicsBackup', v), { label: 'Куда класть оригиналы' })),
+    h('section', { class: 'panel' }, h('h2', {}, 'Запасные копии и папка с готовым'),
+      toggle('backup', 'Сохранять прежнюю иконку сна', 'Перед заменой старая иконка копируется на компьютер - её можно вернуть.'),
+      toggle('openFolderAfterSave', 'Открывать папку с готовым', 'После сохранения книг и комиксов открывать её в проводнике. Обычно не нужно - готовое и так видно в разделе.'))];
+}
+
+/* ---------------------------------------------------------------- удобства */
+function comfort() {
+  return [
+    h('section', { class: 'panel' }, h('h2', {}, 'Удобства'),
+      toggle('autoSave', 'Запоминать новые читалки', 'Подключили новую читалку - программа её запомнит и узнает в следующий раз.'),
+      toggle('diagAutoRemove', 'Убирать проверку с читалки после отчёта', 'Когда отчёт о читалке получен, программа сама уберёт с неё свою проверку.')),
+    h('section', { class: 'panel' }, h('h2', {}, 'Подсказки'),
+      h('div', { class: 'mz-btns' },
+        h('button', { class: 'btn', onclick: () => GUIDE.open(C) }, 'Открыть руководство'),
+        h('button', { class: 'btn', onclick: () => C.welcome && C.welcome() }, 'Показать приветствие')))];
 }
 
 /* ---------------------------------------------------------------- папки и история */
@@ -81,10 +100,14 @@ function general() {
 function pathRow(value, placeholder, onSave, opts = {}) {
   // длинный путь: виден конец (сама папка), полный - в подсказке
   const end = () => { inp.title = inp.value || placeholder || ''; requestAnimationFrame(() => { if (document.activeElement !== inp) inp.scrollLeft = inp.scrollWidth; }); };
-  const inp = h('input', { class: 'input', value: value || '', placeholder, 'aria-label': opts.label || placeholder, onchange: e => onSave(e.target.value.trim()), onblur: end });
+  // неверный путь не сохраняется: красная рамка и подсказка, что сделать
+  const inp = h('input', { class: 'input', value: value || '', placeholder, 'aria-label': opts.label || placeholder, onchange: e => { if (box.check()) onSave(e.target.value.trim()); }, onblur: end });
+  const check = opts.reader ? readerPathProblem
+    : v => !v || /^([a-z]:[\\/]|\\\\)/i.test(v) ? null : 'Нужен полный путь, например D:\\Книги, - или выберите папку кнопкой справа.';
+  let box;
   end(); setTimeout(end, 60);
-  if (opts.reader) return h('div', { class: 'prow reader' }, inp);
-  const set = p => { inp.value = p; onSave(p); };
+  if (opts.reader) { box = guard(inp, check, { el: h('div', { class: 'prow reader' }, inp) }); return box; }
+  const set = p => { inp.value = p; box.check(); onSave(p); };
   // одна кнопка-меню вместо трёх: выбрать на диске, открыть, мои пути, недавние, сохранить под названием
   const menu = menuButton('', () => {
     const saved = C.savedPaths(), recent = [...new Set(Object.values(C.config.history || {}).flat())].slice(0, 8);
@@ -97,15 +120,18 @@ function pathRow(value, placeholder, onSave, opts = {}) {
       recent.length ? { sep: 'Недавние' } : null, ...recent.map(p => ({ label: short(p), hint: p, title: p, onClick: () => set(p) })),
     ];
   }, { icon: 'folder', title: 'Выбрать, открыть, мои пути', cls: 'icon-only' });
-  return h('div', { class: 'prow' }, inp, menu);
+  box = guard(inp, check, { el: h('div', { class: 'prow' }, inp, menu) });
+  return box;
 }
 
 /** сохранить путь под названием: общий (в Config.json) или для читалки (в её файле) */
 async function saveNamed(path, deviceId, oldName) {
-  const name = await dialog(close => h('form', { class: 'dlg', onsubmit: e => { e.preventDefault(); close(e.target.n.value.trim()) } },
+  const n = h('input', { class: 'input', name: 'n', value: oldName || path.split(/[\\/]/).filter(Boolean).pop() || '', placeholder: 'Например: Скачанное', autofocus: true });
+  const nf = guard(n, v => v ? null : 'Пусто - введите название, по нему папку будет легко найти.');
+  const name = await dialog(close => h('form', { class: 'dlg', onsubmit: e => { e.preventDefault(); if (nf.check()) close(n.value.trim()); } },
     h('h2', {}, oldName ? 'Новое название' : 'Сохранить путь'),
     h('p', { class: 'hint', style: { margin: 0 } }, path),
-    h('input', { class: 'input', name: 'n', value: oldName || path.split(/[\\/]/).filter(Boolean).pop() || '', placeholder: 'Например: Скачанное', autofocus: true }),
+    nf,
     h('div', { class: 'dlg-foot' }, h('button', { class: 'btn', type: 'button', onclick: () => close(null) }, 'Отмена'), h('button', { class: 'btn primary' }, 'Сохранить'))));
   if (!name) return;
   if (deviceId) {
@@ -206,8 +232,6 @@ function paths() {
     h('section', { class: 'panel' }, h('h2', {}, 'Мои папки'),
       h('p', { class: 'hint', style: { margin: 0 } }, 'Папки под своими названиями - их можно выбрать в любом поле и в разделах (кнопка «Другая папка»).'),
       namedList((C.config.paths || {}).saved || [])),
-    h('section', { class: 'panel' }, h('h2', {}, 'Куда убирать оригиналы при «Изменить на месте»'),
-      pathRow((C.config.paths || {}).comicsBackup, 'папка «_backup» рядом с комиксами', v => setPath('comicsBackup', v), { label: 'Куда класть оригиналы' })),
     h('section', { class: 'panel' }, h('h2', {}, 'Недавние папки'),
       kinds.length ? kinds.map(([k, list]) => h('div', {}, h('b', {}, names[k] || k), h('div', { class: 'tree', style: { marginTop: '6px' } }, list.join('\n'))))
         : h('p', { class: 'hint', style: { margin: 0 } }, 'Пока пусто.'),
@@ -227,6 +251,11 @@ function data() {
     kids && kids.length ? h('div', { class: 'ftree-kids' }, kids) : null);
   const KIND = { books: 'книги', comics: 'комиксы', manga: 'манга', wallpapers: 'заставки', sleep: 'иконки сна' };
   return [
+    h('section', { class: 'panel' }, h('h2', {}, 'Какие модели знает программа'),
+      C.info.modelErrors && C.info.modelErrors.length ? h('p', { class: 'hint', style: { color: 'var(--err)', margin: 0 } }, C.info.modelErrors.join('; ')) : null,
+      h('details', { class: 'fine' }, h('summary', {}, `Список: ${C.info.models.length}`),
+        h('table', { class: 'models-table' }, h('thead', {}, h('tr', {}, h('th', {}, 'Модель'), h('th', {}, 'Код'), h('th', {}, 'Экран'), h('th', {}, 'Год'))),
+          h('tbody', {}, C.info.models.map(m => h('tr', {}, h('td', {}, m.name), h('td', {}, m.code), h('td', {}, `${inch(m.inches)}, ${m.width}×${m.height}${m.color ? ', цвет' : ''}`), h('td', {}, m.year || ''))))))),
     h('section', { class: 'panel' }, h('h2', {}, 'Где лежат данные'),
       h('p', { class: 'hint', style: { margin: 0 } }, C.info.beside ? 'Всё рядом с программой: перенесите папку - переедут и настройки, и готовые файлы.' : 'Папка программы закрыта для записи, поэтому данные лежат в папке пользователя.'),
       h('div', { class: 'ftree' },
@@ -323,7 +352,7 @@ function device(d) {
         h('div', { class: 'spec' }, h('small', {}, 'Память'), h('b', {}, d.seen.total ? `${size(d.seen.free)} свободно из ${size(d.seen.total)}` : 'неизвестно')),
         h('div', { class: 'spec' }, h('small', {}, 'Проверка'), h('b', {}, d.verified ? 'подключалась к этому компьютеру' : 'не подключалась'))),
       h('div', { class: 'field' }, h('span', {}, 'Версия прошивки'),
-        h('input', { class: 'input', value: d.firmware || '', placeholder: 'по USB не видно - например, U743K3.6.10.2433', onchange: e => save({ firmware: e.target.value }) }),
+        (() => { const f = h('input', { class: 'input', value: d.firmware || '', placeholder: 'по USB не видно - например, U743K3.6.10.2433', 'aria-label': 'Версия прошивки', onchange: e => { if (b.check()) save({ firmware: e.target.value.trim() }); } }), b = guard(f, firmwareProblem); return b; })(),
         h('small', {}, 'На читалке: Настройки → Об устройстве → Программное обеспечение.'))),
     // одна и та же читалка записана дважды или её прежняя папка осталась без записи (после сброса / «Забыть»)
     sameReader(d),

@@ -83,6 +83,29 @@ export function working(btn, text) {
   return () => { if (!btn.isConnected) return; btn.classList.remove('working'); btn.removeAttribute('aria-busy'); btn.replaceChildren(...keep); btn.disabled = was; };
 }
 
+/** «Защита от дураков» у поля ввода: check(значение) -> null или «что не так - что сделать».
+ *  Поле оборачивается в .field, при ошибке - красная рамка и подсказка под полем (с иконкой), кнопка ok выключается.
+ *  Возвращает обёртку; box.check() - проверить сейчас (true - всё в порядке). */
+export function guard(inp, check, { hint = '', ok = null, el = null } = {}) {
+  const note = h('small', { 'aria-live': 'polite' }, hint);
+  const box = h('div', { class: 'field' }, el || inp, note);
+  const run = () => { const m = check(inp.value.trim());
+    box.classList.toggle('invalid', !!m); inp.setAttribute('aria-invalid', m ? 'true' : 'false');
+    if (m) { note.innerHTML = icon('alert'); note.append(m); } else note.textContent = hint;
+    if (ok) ok.disabled = !!m; return !m; };
+  inp.addEventListener('input', run); box.check = run;
+  return box;
+}
+/** имя файла или папки для Windows и читалки */
+export const nameProblem = (v, what = 'название') => !v ? `Пусто - введите ${what}.`
+  : /[\\/:*?"<>|]/.test(v) ? 'Нельзя знаки \\ / : * ? " < > | - уберите их.'
+  : /[. ]$/.test(v) ? 'Не ставьте точку или пробел в конце - Windows такое имя не примет.' : null;
+/** версия прошивки: U743K3.6.10.2433, 6.10.2433 (пусто - можно) */
+export const firmwareProblem = v => !v || /^(U[0-9A-Z]{3,8}\.)?\d+(\.\d+){1,3}$/i.test(v) ? null : 'Похоже не на версию. Посмотрите на читалке: Настройки → Об устройстве → Программное обеспечение, например U743K3.6.10.2433.';
+/** путь на читалке: Books/Новое */
+export const readerPathProblem = v => !v ? null : /^[a-z]:|^[\\/]/i.test(v) ? 'Нужен путь от корня читалки, без буквы диска, например Books/Новое.'
+  : /[:*?"<>|]/.test(v) ? 'Нельзя знаки : * ? " < > | - уберите их.' : /(^|[\\/])\.\.([\\/]|$)/.test(v) ? 'Нельзя «..» - укажите папку прямо.' : null;
+
 export function dialog(build) {
   const d = h('dialog'); document.body.append(d);
   return new Promise(res => {
@@ -179,6 +202,8 @@ export function progress({ stage, value = -1, detail = '', compact = false } = {
 }
 
 /** заглушка «Загрузка» там, где результата ещё нет */
+/** заглушка списка, пока идёт поиск файлов: серые строки вместо пустого места (без анимации при «меньше движения») */
+export const skelRows = (n = 6) => h('div', { class: 'skel-list', 'aria-hidden': 'true' }, Array.from({ length: n }, () => h('div', { class: 'skel' }, h('i', { class: 'sq' }), h('i', { class: 'cv' }), h('div', { class: 'two' }, h('i'), h('i')), h('i'))));
 export const loading = (text = 'Загрузка', detail, pose) => h('div', { class: 'loading-box' + (pose ? ' with-maidy' : '') }, pose ? maidy(pose, 'mz-breathe') : h('span', { class: 'op-spin', 'aria-hidden': 'true' }), h('b', {}, text), detail ? h('small', {}, detail) : null);
 
 /**

@@ -141,21 +141,23 @@ const SEND = [
   'Всё ждёт здесь: видно, что новое, что уже есть и что заменится',
   '«Записать на читалку» - и всё уходит на читалку одной записью',
   'Итог: на читалке всё сразу, её можно безопасно извлечь'];
-const SOURCES = [['books', 'Книги', 'bk'], ['comics', 'Комиксы', 'mg'], ['wallpaper', 'Заставки', 'wp'], ['moon', 'Иконка сна', 'sl']];
+// 20.11: все разделы, что кладут в очередь; летят 4 примера (книга, том, заставка, шрифт) - у сна и стола только пунктир
+const SOURCES = [['books', 'Книги', 'bk'], ['comics', 'Комиксы', 'mg'], ['wallpaper', 'Заставки', 'wp'], ['moon', 'Иконка сна', null], ['type', 'Шрифты', 'ft'], ['grid', 'Рабочий стол', null]];
+const SRC_Y = [14, 58, 102, 146, 190, 234];
 export function sendAnim(names = {}) {
   const fig = h('figure', { class: 'pathanim pa-send', role: 'img', 'aria-label': SEND.join('. ') },
     h('div', { class: 'pa-steps', 'aria-hidden': 'true' }, SEND.map((t, i) => h('span', { class: `pa-step s${i + 1}` }, i < 3 ? h('i', {}) : h('i', { class: 'ok', html: icon('check') }), t))),
     h('div', { class: 'pa-stage', 'aria-hidden': 'true' },
       h('span', { class: 'ps-road' }),
       // от каждого раздела - пунктир в очередь на читалку
-      h('span', { class: 'ps-fan', html: '<svg viewBox="0 0 100 250" preserveAspectRatio="none">' + [22, 74, 126, 178].map(y => `<path d="M0 ${y} C55 ${y} 45 100 100 100"/>`).join('') + '</svg>' }),
+      h('span', { class: 'ps-fan', html: '<svg viewBox="0 0 100 254" preserveAspectRatio="none">' + SRC_Y.map(y => `<path d="M0 ${y} C55 ${y} 45 100 100 100"/>`).join('') + '</svg>' }),
       SOURCES.map(([ic, t], i) => h('span', { class: `ps-src r${i + 1}` }, h('span', { html: icon(ic) }), t)),
       h('span', { class: 'pa-tile ps-hub', html: icon('apply') }),
       h('span', { class: 'ps-badge' }, [1, 2, 3, 4].map(n => h('i', { class: `n${n}` }, String(n)))),
       h('span', { class: 'pa-cap ps-hubcap' }, h('b', {}, 'На читалку'), h('small', {}, 'всё, что ждёт записи')),
       h('span', { class: 'pa-tile reader ps-rd', html: icon('readers') }),
       h('span', { class: 'pa-cap ps-rdcap' }, h('b', {}, 'На читалке'), h('small', {}, names.reader || 'Books, Manga, Wallpapers…')),
-      SOURCES.map(([, , c], i) => h('span', { class: `ps-it ${c} f${i + 1}` }))));
+      SOURCES.filter(x => x[2]).map(([, , c], i) => h('span', { class: `ps-it ${c} f${i + 1}` }))));
   return reduced() ? fig : controls(fig, T_SEND);
 }
 

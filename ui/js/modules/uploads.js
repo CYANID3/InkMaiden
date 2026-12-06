@@ -3,7 +3,7 @@
 // её возврат из копии, модуль диагностики и его удаление. Здесь - проверка (что, куда, сколько места и времени) и запись.
 // Файлы переносятся по одному с проверкой размера; отличающиеся заменяются только с согласия.
 import { call, on, pickFolder, pickFiles } from '../api.js';
-import { $, h, fill, icon, size, plural, toast, progress, busy, dialog, lock, menuButton, maidy, dateTime } from '../ui.js';
+import { $, h, fill, icon, size, plural, toast, progress, busy, dialog, lock, menuButton, maidy, dateTime, guard, readerPathProblem } from '../ui.js';
 import * as Q from '../queue.js';
 import { confirm } from './editor.js';
 import { sendAnim } from '../pathanim.js';
@@ -151,7 +151,7 @@ function dstOptions(cur) {
 // куда положить: меню вместо выпадающего списка в каждой строке
 const moveMenu = (ids, cur) => [{ sep: 'Папка на читалке' },
   ...dstOptions(cur).map(o => ({ label: o === cur ? `${o}  ✓` : o, disabled: o === cur, onClick: () => Q.updateMany(C, ids, { dst: o }) })),
-  { label: 'Другая папка…', onClick: async () => { const v = await askDir(cur); Q.updateMany(C, ids, { dst: v.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '') }); } }];
+  { label: 'Другая папка…', onClick: async () => { const v = await askDir(cur || ''); if (v == null) return; Q.updateMany(C, ids, { dst: v.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '') }); } }];
 
 // что именно сделает действие - заранее и подробно
 function note(it) {
@@ -171,16 +171,39 @@ function note(it) {
     h('div', {}, 'Удалит ', h('code', {}, 'applications/InkMaiden_Diag.app'), ' и папку ', h('code', {}, 'system/inkmaiden'), '. Ещё не забранный отчёт сначала скопируется на компьютер.'));
   return null;
 }
+/** 1.19.48 (решение 1.4): итог проверки у каждого пункта - что будет на читалке */
+const QC = { new: ['new', 'plus', 'новое', 'На читалке такого нет - запишется'], same: ['same', 'check', 'уже есть', 'На читалке такой же файл - пропущу'],
+  redo: ['repl', 'refresh', 'перепишу', 'На читалке такой же - перепишу заново'], changed: ['repl', 'refresh', 'заменит', 'На читалке другая версия - заменится'],
+  keep: ['same', 'check', 'не трогаю', 'На читалке другая версия - оставлю её (отметка снята)'], missing: ['del', 'alert', 'нет на компьютере', 'Файла нет на компьютере - сначала «Подготовить» в разделе'],
+  icon: ['repl', 'refresh', 'заменит', 'Заменит текущую - прежняя сохранится на компьютере'], act: ['repl', 'refresh', 'изменит', 'Изменит настройки читалки - прежние сохранятся на компьютере'],
+  del: ['del', 'trash', 'уберёт', 'Уберёт с читалки - копия сохранится на компьютере'] };
+function checkOf(it) {
+  if (!P || P === 'checking' || !P.files) return null;
+  const i = P.items.findIndex(x => x.id === it.id); if (i < 0) return null;
+  const fs = P.files.filter(f => f.item === i); if (!fs.length) return null;
+  const one = f => f.act && /remove$/.test(f.act) ? 'del' : f.state === 'same' && !f.act ? (P.replace.has(f.dst) ? 'redo' : 'same') : f.state === 'changed' ? (P.replace.has(f.dst) ? 'changed' : 'keep') : f.state;
+  const ks = [...new Set(fs.map(one))], k = ks.includes('missing') ? 'missing' : ks.length === 1 ? ks[0] : ks.find(x => x !== 'same') || ks[0];
+  const [cls, ic, text, tip] = QC[k] || QC.act;
+  return h('span', { class: 'qcheck ' + cls, title: tip }, h('span', { html: icon(ic) }), text);
+}
+const dstLine = it => Q.ACTIONS.has(it.kind) ? null : h('small', { title: it.src ? `С компьютера: ${it.src}` : null }, 'на читалке: ', h('code', {}, it.dst || 'корень'));
 const row = (it, menu) => h('div', { class: 'up-item' + (it.force ? ' forced' : '') },
   h('span', { class: 'up-ic', html: icon(KIND[it.kind] || 'folder') }),
-  h('div', { class: 'up-name' }, h('b', { title: it.src || it.label }, it.label || base(it.src)), it.src && !Q.ACTIONS.has(it.kind) ? h('small', { title: it.src }, `с компьютера: …\\${String(it.src).split(/[\\/]/).filter(Boolean).slice(-3, -1).join('\\')}`) : null, note(it)),
+  h('div', { class: 'up-name' }, h('b', { title: it.src || it.label }, it.label || base(it.src)), dstLine(it), note(it)),
   h('div', { class: 'up-end' },
     it.force ? h('span', { class: 'chip st warn', title: 'Запишется, даже если на читалке такой же файл; обложка и название книги в библиотеке читалки обновятся' }, 'перезапишу') : null,
+    checkOf(it),
     lock(menuButton('', menu, { cls: 'quiet icon-only', icon: 'more', title: 'Действия' }), !!R)));
 
-// ключи групп: '*' - изменения на читалке, иначе папка на читалке
+// группы - по видам (решение 1.4): что это, а не в какую папку
 const ACTS = '*';
-const groupKeys = items => [...new Set(items.map(x => Q.ACTIONS.has(x.kind) ? ACTS : x.dst))];
+const KG = [['books', 'books', 'Книги', x => x.kind === 'books'], ['comics', 'comics', 'Комиксы', x => x.kind === 'comics' || x.kind === 'manga'],
+  ['wall', 'wallpaper', 'Заставки', x => x.kind === 'wallpapers'], ['sleep', 'moon', 'Иконка сна', x => x.kind === 'sleep' || x.kind === 'sleep-restore'],
+  ['fonts', 'type', 'Шрифты', x => x.kind === 'fonts'], ['desk', 'grid', 'Рабочий стол', x => x.kind === 'desktop' || x.kind === 'desktop-restore'],
+  ['diag', 'settings', 'Проверка читалки', x => x.kind === 'diag'], ['del', 'trash', 'Убрать с читалки', x => x.kind === 'fonts-remove' || x.kind === 'diag-remove'],
+  ['other', 'folder', 'Другие файлы', () => true]];
+const kindKey = x => KG.find(g => g[3](x))[0];
+const groupKeys = items => [...new Set(items.map(kindKey))];
 const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 // группа: заголовок сворачивает и разворачивает её (щелчок по всей строке), справа - «⋯» для всей группы
 function group(key, ic, title, list, menu, rows) {
@@ -201,19 +224,18 @@ const forceItem = list => { const on = list.every(x => x.force);
   return { label: on ? 'Не перезаписывать' : 'Перезаписать на читалке', hint: on ? 'если там такой же - пропустить' : 'даже если там такой же',
     onClick: async () => { await Q.updateMany(C, list.map(x => x.id), { force: !on }); P = null; render(); } }; };
 function listView(acts, files) {
-  const groups = {};
-  for (const it of files) (groups[it.dst] = groups[it.dst] || []).push(it);
-  // один общий список (как «Ваши файлы» в разделах): группы по папкам на читалке - заголовками внутри
-  const body = h('div', { class: 'panel up-list' },
-    acts.length ? group(ACTS, 'readers', 'Изменения на читалке', acts, [{ label: 'Убрать все изменения', onClick: () => dropUndo(acts.map(x => x.id)) }],
-      acts.map(it => row(it, [{ label: 'Убрать из списка', onClick: () => dropUndo([it.id]) }]))) : null,
-    Object.entries(groups).map(([dst, list]) => {
-      const all = open.has(dst) || list.length <= SHOW + 1, shown = all ? list : list.slice(0, SHOW);
-      return group(dst, 'folder', dst || 'корень читалки', list,
-        [...moveMenu(list.map(x => x.id), dst), { sep: '' }, forceItem(list), { label: 'Убрать всю группу', onClick: () => dropUndo(list.map(x => x.id)) }],
-        [...shown.map(it => row(it, [...moveMenu([it.id], it.dst), { sep: '' }, forceItem([it]), { label: 'Убрать из списка', onClick: () => dropUndo([it.id]) }])),
-          all ? null : h('button', { class: 'btn quiet up-more', onclick: () => { open.add(dst); render(); } }, `Показать ещё ${list.length - SHOW}`)]);
-    }));
+  const all = [...acts, ...files], by = {};
+  for (const it of all) (by[kindKey(it)] = by[kindKey(it)] || []).push(it);
+  const itemMenu = it => Q.ACTIONS.has(it.kind) ? [{ label: 'Убрать из списка', onClick: () => dropUndo([it.id]) }]
+    : [...moveMenu([it.id], it.dst), { sep: '' }, forceItem([it]), { label: 'Убрать из списка', onClick: () => dropUndo([it.id]) }];
+  const body = h('div', { class: 'panel up-list' }, KG.filter(([k]) => by[k]).map(([k, ic, title]) => {
+    const list = by[k], plain = list.filter(x => !Q.ACTIONS.has(x.kind)), dsts = [...new Set(plain.map(x => x.dst))];
+    const showAll = open.has(k) || list.length <= SHOW + 1, shown = showAll ? list : list.slice(0, SHOW);
+    const menu = [...(plain.length ? [...moveMenu(plain.map(x => x.id), dsts.length === 1 ? dsts[0] : null), { sep: '' }, forceItem(plain)] : []),
+      { label: 'Убрать всю группу', onClick: () => dropUndo(list.map(x => x.id)) }];
+    return group(k, ic, title, list, menu, [...shown.map(it => row(it, itemMenu(it))),
+      showAll ? null : h('button', { class: 'btn quiet up-more', onclick: () => { open.add(k); render(); } }, `Показать ещё ${list.length - SHOW}`)]);
+  }));
   return R ? busy(body, 'Идёт запись на читалку…') : P === 'checking' ? busy(body, 'Проверяю…') : body;
 }
 
@@ -461,8 +483,9 @@ export async function eject(ctx) {
 }
 
 /** своя папка на читалке */
-const askDir = cur => dialog(close => h('form', { class: 'dlg', onsubmit: e => { e.preventDefault(); close(e.target.d.value.trim() || cur) } },
+const askDir = cur => { const d = h('input', { class: 'input', name: 'd', value: cur, autofocus: true, 'aria-label': 'Папка на читалке' }), df = guard(d, readerPathProblem);
+  return dialog(close => h('form', { class: 'dlg', onsubmit: e => { e.preventDefault(); if (df.check()) close(d.value.trim().replace(/\\/g, '/') || cur); } },
   h('h2', {}, 'Папка на читалке'),
   h('p', { class: 'hint', style: { margin: 0 } }, 'Путь от корня читалки, например Books/Новое. Папки, которой нет, появится.'),
-  h('input', { class: 'input', name: 'd', value: cur, autofocus: true }),
-  h('div', { class: 'dlg-foot' }, h('button', { class: 'btn', type: 'button', onclick: () => close(cur) }, 'Отмена'), h('button', { class: 'btn primary' }, 'Готово')))).then(v => v || cur);
+  df,
+  h('div', { class: 'dlg-foot' }, h('button', { class: 'btn', type: 'button', onclick: () => close(cur) }, 'Отмена'), h('button', { class: 'btn primary' }, 'Готово')))).then(v => v || cur); };
