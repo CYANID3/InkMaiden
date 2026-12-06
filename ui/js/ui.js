@@ -140,6 +140,9 @@ export const icon = name => {
     italic: '<path d="M10 5h8M6 19h8M14 5l-4 14" stroke-width="2"/>',
     // буквы «Аа»: раздел «Шрифты»
     type: '<path d="M1.5 19 7 5l5.5 14"/><path d="M3.6 14h6.8"/><circle cx="17.6" cy="15.85" r="3.25"/><path d="M20.85 12.6V19"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4"/><path d="M12 17v.2"/>',
+    pc: '<rect x="3" y="4.5" width="18" height="12" rx="1.8"/><path d="M8.5 20h7M12 16.5V20"/>',
     trash: '<path d="M4 7h16"/><path d="M9.5 7V4.8h5V7"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/>',
     left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
   }[name] || '';

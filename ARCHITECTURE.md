@@ -1008,6 +1008,18 @@ main.js держит по контейнеру `.page-host` на раздел и
 - theme.css: stroke-width 1.9 у значков верхней панели. ui.js: новый значок type.
 - pathanim: в состоянии done у кольца .prg снимается CSS-анимация (иначе она держала его на 90 %, где стоит картинка).
 
+## 1.19.42 - Этап 5: Книги (ux/UX_DECISIONS.md, решения 5.1-5.6)
+- upload.flowBar(o.spaces) → spaceBar(): .flow.spaces = .space (Компьютер → view src, Читалка → view reader) +
+  .space-where (папка, folderMenu) + .flow-tools (scope, .ready-btn «Готовое · N» → view ready, справка, настройки).
+  Комиксы пока на старом flowBar (Этап 6).
+- upload.st2(key, title), stateKey(s), stateChip2(s, need): статусы по словарю (busy/err/broken/edit/need/ready/queue/reader).
+  readyView(opts.chip, opts.verb), freshBar({ verb }).
+- books.js: keyOf(it), FK (отборы need/ready/queue/reader), todoOf(it) («что сделаю»), summaryCard() (без выбора,
+  S.picked=false), pathline(k) (Компьютер › Готово › В очереди › На читалке), одна главная кнопка по статусу.
+  Подготовить вместо «Сохранить в папку» (кнопки, меню, toast, runMsg); run() больше не переключает на «Готовое».
+  scan(): «Обновить» сохраняет выбранную книгу (S.picked переносится по rel).
+- ui.js: значки clock, alert, pc.
+
 ## 1.19.41 - Этап 4: хранение и передача (ux/UX_DECISIONS.md, решения 4.1-4.3)
 - Модель: Компьютер (исходные + «Готовое» на читалку) · Очередь (config.queue[device id]) · Читалка.
   Статус - только по фактам: books_done/ready_list (копия в «Готовом»), путь копии в очереди, ready_list.onReader

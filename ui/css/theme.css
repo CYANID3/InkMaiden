@@ -1324,3 +1324,50 @@ dialog:has(.tpl-list) .dlg-foot { position: sticky; bottom: -20px; margin: 0 -26
 .top.slim .dq .cur:not(.off) { padding: 0 8px 0 6px; gap: 4px; }
 .top.slim .dq .cur:not(.off) b { display: none; }
 .top.slim .dq .cur:not(.off) small { font-size: 0; gap: 0; margin: 0; }
+
+/* ---------------------------------------------------------------- 1.19.42, Этап 5: «Компьютер / Читалка» вместо трёх шагов */
+.flow.spaces { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; padding: 8px 10px; position: relative; }
+.flow.spaces .src-prog { position: absolute; left: 14px; right: 14px; top: 0; height: 3px; }
+.space { display: inline-flex; padding: 3px; gap: 3px; border-radius: var(--r-3); background: var(--fill); flex: none; }
+.space button { display: inline-flex; align-items: center; gap: 10px; padding: 7px 16px 7px 12px; border: 0; border-radius: 11px; background: none; color: var(--ink-2); font: inherit; cursor: pointer; text-align: left;
+  transition: background var(--d-1) var(--e-out), box-shadow var(--d-1) var(--e-out); }
+.space button > span:first-child svg { width: 20px; height: 20px; display: block; }
+.space button b { display: block; font-weight: 600; font-size: var(--t-body); color: var(--ink); line-height: 1.25; }
+.space button small { display: block; font-size: var(--t-cap); color: var(--muted); white-space: nowrap; }
+.space button:hover:not(:disabled):not([aria-pressed="true"]) { background: color-mix(in srgb, var(--card) 55%, transparent); }
+.space button[aria-pressed="true"] { background: var(--card); box-shadow: var(--elev-1); }
+.space button[aria-pressed="true"] > span:first-child { color: var(--olive); }
+.space button:disabled { opacity: .55; cursor: default; }
+.space button:focus-visible { outline: none; box-shadow: var(--focus); }
+.flow.spaces .space-where { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--muted); font-size: var(--t-small); }
+.flow.spaces .space-where code { font: var(--t-small) Onest, sans-serif; color: var(--ink-2); background: var(--fill); padding: 4px 10px; border-radius: var(--r-1); max-width: 30ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flow.spaces .flow-tools { display: flex; align-items: center; gap: var(--s2); }
+.flow.spaces .ready-btn .n { font: 600 var(--t-cap)/20px Onest, sans-serif; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-pill); background: var(--fill-2); color: var(--ink-2); text-align: center; }
+.flow.spaces .ready-btn[aria-pressed="true"] { background: var(--olive-wash); color: var(--olive-strong); }
+/* сводка справа, когда книга не выбрана */
+.insp-sum { display: grid; gap: var(--s3); }
+.insp-sum .big { font-size: var(--t-num); font-weight: 600; line-height: 1.1; }
+.insp-sum .sbar { display: flex; height: 8px; border-radius: var(--r-pill); overflow: hidden; background: var(--fill); }
+.insp-sum .sbar i { display: block; height: 100%; }
+.insp-sum .legend { display: grid; gap: 6px; }
+.insp-sum .legend button { display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 2px 0; color: var(--ink-2); font: var(--t-small) Onest, sans-serif; cursor: pointer; text-align: left; }
+.insp-sum .legend button:hover { color: var(--ink); } .insp-sum .legend button b { margin-left: auto; font-weight: 600; color: var(--ink); }
+.insp-sum .legend i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+/* путь книги: Компьютер › Готово › В очереди › На читалке */
+.pathline { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; font-size: var(--t-small); color: var(--muted); }
+.pathline > span { padding: 3px 8px; border-radius: var(--r-pill); }
+.pathline > span.done { color: var(--ink-2); }
+.pathline > span.on { background: var(--olive-wash); color: var(--olive-strong); font-weight: 600; }
+.pathline svg { width: 14px; height: 14px; opacity: .6; }
+.insp-main { display: grid; gap: var(--s2); }
+.insp-main .row { display: flex; gap: var(--s2); flex-wrap: wrap; } .insp-main .row .btn { flex: 1 1 auto; }
+.insp-todo { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: var(--t-small); }
+.insp-todo li { display: flex; gap: 8px; align-items: center; } .insp-todo svg { width: 15px; height: 15px; color: var(--ok); flex: none; }
+.tags .st2 { flex: none; }
+.flow.spaces .space-where { flex: 0 1 auto; }
+.flow.spaces .space-where .icon-only { flex: none; width: 34px; min-height: 34px; padding: 0; overflow: hidden; justify-content: center; }
+.pathline > span { padding: 2px 7px; }
+.flow.spaces .space-where .icon-only .lbl, .flow.spaces .space-where .icon-only .caret { display: none; }
+.insp-sum { min-width: 0; }
+.insp-sum .btn { white-space: normal; text-align: left; height: auto; min-height: 38px; padding-block: 8px; line-height: 1.25; }
+.insp-main .btn { white-space: normal; height: auto; min-height: 36px; padding-block: 7px; line-height: 1.25; }
