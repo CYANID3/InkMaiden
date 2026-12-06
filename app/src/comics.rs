@@ -48,7 +48,7 @@ pub fn comics_use(h: AppHandle, kind: String) -> Result<Value, String> {
 /// ключ оценки: том узнаётся по размеру и времени изменения (после переименования они те же)
 /// Кэш оценок на диске (Cache/comics-estimates.json рядом с программой): после перезапуска оценка папки берётся из него
 /// мгновенно - ключ включает путь, размер, время изменения и настройки, так что изменённые тома пересчитаются.
-fn cache_path(root: &std::path::Path) -> PathBuf { root.join("Cache").join("comics-estimates.json") }
+fn cache_path(root: &std::path::Path) -> PathBuf { root.join(crate::layout::SERVICE).join("Кэш").join("comics-estimates.json") }
 pub fn load_cache(root: &std::path::Path) -> std::collections::HashMap<String, f64> {
     std::fs::read_to_string(cache_path(root)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
 }
@@ -107,7 +107,9 @@ pub async fn comics_scan(h: AppHandle, args: ScanArgs) -> Result<Value, String> 
     let mut roots = vec![root.clone()];
     roots.extend(args.extra.iter().map(|x| PathBuf::from(x.trim().trim_matches('"'))).filter(|p| p.is_dir() && *p != root));
     let mut skip: Vec<PathBuf> = roots.iter().map(|r| r.join("_backup")).collect();
-    skip.push(args.folders.out(&root));
+    // папку готового пропускаем, только если это не сама библиотека (1.20: готовое = библиотека - иначе пропадала вся манга)
+    let out = args.folders.out(&root);
+    if !roots.iter().any(|r| *r == out || r.starts_with(&out)) { skip.push(out) }
     skip.extend(args.skip.iter().filter(|x| !x.trim().is_empty()).map(PathBuf::from));
     let plan = tauri::async_runtime::spawn_blocking(move || {
         let mut p = Plan::scan_many(&roots, args.recurse, args.rename, &skip);

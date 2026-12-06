@@ -38,6 +38,10 @@ let config = scene === 'badcfg' ? { welcomed: true, comics: 'oops', books: [1, 2
   : scene === 'welcome' || scene === 'fresh' ? {} : scene === 'manga' ? { welcomed: true, comics: { root: D.mainItems[0].root } } : scene === 'tree' ? { welcomed: true }
   // старые проверки щёлкают по книгам простым списком; вид по папкам - ?scene=tree
   : { welcomed: true, books: { groupBy: 'list' } };
+// 1.21: соглашение принято во всех сценах, кроме ?scene=agree (первый запуск с окном соглашения)
+if (scene !== 'agree' && config && typeof config === 'object') config.agreed = 1;
+// ?scene=upd - только что обновились с 1.20: окно «Что изменилось» и точка на настройках
+if (scene === 'upd') config.lastVersion = '1.20.0';
 // ?onreader - «Скачанное» книг лежит на самой читалке (F:\Загруженное), как у тестировщицы с Dropbox
 if (location.search.includes('onreader')) config.books = { groupBy: 'list', root: 'F:\\Загруженное' };
 const cancelled = {};
@@ -65,7 +69,8 @@ const DETAILS = { at: now(), settings: { font: 'Roboto', readerFont: 'PTSerif', 
   apps: ['Bloknot', 'Dela', 'Kontakty', 'Chasy'], fonts: 14, dictionaries: ['PocketBook Dictionary (En-Ru)'],
   library: { total: 1284, reading: 7, finished: 213, recent: [{ title: 'Пикник на обочине', author: 'Стругацкие', page: 112, pages: 240, opened: now() - 3600 },
     { title: 'Солярис', author: 'Станислав Лем', page: 300, pages: 300, opened: now() - 86400 * 3 }, { title: 'Дюна', author: 'Фрэнк Герберт', page: 40, pages: 700, opened: now() - 86400 * 9 }] } };
-const KINDS = { books: 'Books', comics: 'Comics', manga: 'Manga', wallpapers: 'Wallpapers', sleep: 'Sleep_icons' };
+// 1.21: как в программе - Читалки\<имя>\Книги, Заставки, Иконки сна…
+const KINDS = { books: 'Книги', comics: 'Комиксы', manga: 'Манга', wallpapers: 'Заставки', sleep: 'Иконки сна' };
 const RDEF = { books: 'Books', comics: 'Comics', manga: 'Manga', wallpapers: 'Wallpapers', other: 'Download' };
 const mk = (id, name, code, seen, last, connected) => ({ id, name, code, verified: true, remembered: 1795010000, lastSeen: last, seen, reader: reader(code, id, name),
   photo: PH[code] || null, on: connected, paths: { pc: {}, reader: {} }, firmware: code === '629' ? 'U629.6.11.2433' : null, sleep: { pending: null, installed: null, installed_at: null }, model: model(code), details: null });
@@ -73,11 +78,11 @@ let devices = scene === 'none' || scene === 'fresh' ? [] : [mk('PB743K3', 'InkPa
 const T0 = now() - 754; // подключена ~12 минут назад
 const json = d => Object.assign({}, d, {
   connected: d.on ? d.seen.root : null, since: d.on ? T0 : null, lastOff: d.on ? null : d.offAt || null,
-  dirs: Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, d.paths.pc[k] || `${ROOT}\\${d.id}\\${v}`])),
+  dirs: Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, d.paths.pc[k] || `${ROOT}\\Читалки\\${d.name}\\${v}`])),
   readerDirs: Object.fromEntries(Object.entries(RDEF).map(([k, v]) => [k, d.paths.reader[k] || v])) });
 const DISK = { fs: 'FAT32', cluster: 32768, dirty: false, partition: 29.1e9, diskSize: 31.2e9, bus: 'USB', removable: true, serial: '0123456789ABCDEF', volumeSerial: '4A1F-09C2', smart: false };
 // шрифты: свои (семейство → начертания и проверки) и имена файлов, лежащих на читалке в system/fonts
-const FONTS_MY = { Lobster: { files: ['Regular'], checks: [{ st: 'ok', t: 'TTF - читалка откроет' }, { st: 'ok', t: 'Русские буквы и «ё» есть' }, { st: 'warn', t: 'Только обычное начертание', s: 'жирный и курсив в книгах будут обычным шрифтом' }] } };
+const FONTS_MY = { Lobster: { files: ['Regular'], checks: [{ st: 'ok', t: 'Читалка его откроет (формат TTF)' }, { st: 'ok', t: 'Русский текст покажет полностью, с «ё»' }, { st: 'warn', t: 'Нет жирного и курсива', s: 'выделенные места в книгах будут обычным шрифтом' }] } };
 const FONTS_ON = new Set(['literata-regular.ttf', 'literata-bold.ttf', 'literata-italic.ttf', 'literata-bolditalic.ttf', 'georgia.ttf']);
 const DIAG = await (await fetch(new URL('./diag_sample.json', import.meta.url))).json();
 let sleepLower = location.search.includes('lower');
@@ -152,6 +157,8 @@ const findings = i => i % 3 === 1 ? [
 
 /* ---------------------------------------------------------------- каталог работ и иконка сна */
 const works = { wallpapers: [], sleep: [] };
+// ?scene=works - уже сохранено несколько заставок (проверка панели «Мои работы»)
+if (scene === 'works') for (let i = 1; i <= 7; i++) works.wallpapers.push({ name: `Заставка с длинным названием номер ${i}`, saved: 1795180000 + i * 3600, files: ['w.png'], thumb: null, state: {}, source: null });
 const backups = [{ stamp: '2026-11-02_18-22-40', files: ['taskmgr_lock_background.bmp', 'taskmgr_lock_background_landscape.bmp'] }];
 
 export function on(ev, cb) { (subs[ev] = subs[ev] || []).push(cb); return () => { subs[ev] = subs[ev].filter(x => x !== cb); }; }
@@ -162,8 +169,10 @@ export async function call(cmd, a = {}) {
   (globalThis.__mockArgs ||= []).push([cmd, a]);
   await wait(30);
   switch (cmd) {
-    case 'app_info': return { version: '1.20.0', models: MODELS, modelsSource: 'встроенный справочник', modelErrors: [], modes: D.info.modes, templates: D.info.templates,
-      config: structuredClone(config), root: ROOT, beside: true, firstRun: scene === 'welcome' || scene === 'fresh', configBroken: null };
+    case 'app_info': return { version: '1.21.2', models: MODELS, modelsSource: 'встроенный справочник', modelErrors: [], modes: D.info.modes, templates: D.info.templates,
+      config: structuredClone(config), root: ROOT, beside: true,
+      lib: { books: `${ROOT}\\Библиотека\\Книги`, manga: `${ROOT}\\Библиотека\\Манга`, comics: `${ROOT}\\Библиотека\\Комиксы`, fonts: `${ROOT}\\Библиотека\\Шрифты` },
+      backups: `${ROOT}\\Бэкапы`, readersDir: `${ROOT}\\Читалки`, service: `${ROOT}\\Служебное`, firstRun: scene === 'welcome' || scene === 'fresh', configBroken: null };
     case 'config_set': config[a.key] = structuredClone(a.value); return null;
     case 'config_reset': config = {}; return null;
     case 'config_delete_all': config = {}; devices = []; return null;
@@ -197,7 +206,7 @@ export async function call(cmd, a = {}) {
       const fixed = sleepLower; sleepLower = false;
       return { installed: true, real: ['E:\\system\\resources\\Line\\taskmgr_lock_background.bmp', 'E:\\system\\resources\\Line\\taskmgr_lock_background_landscape.bmp'], log: [...(fixed ? ['папка line переименована в Line - так её ищет читалка'] : []), 'прежняя иконка → system/resources/Line/old/' + backups[0].stamp, 'записан system/resources/Line/taskmgr_lock_background.bmp', 'записан system/resources/Line/taskmgr_lock_background_landscape.bmp'] }; }
     case 'sleep_plan': if (!dev(a.device).on) throw new Error('Читалка не подключена.'); await wait(150);
-      return ['taskmgr_lock_background.bmp', 'taskmgr_lock_background_landscape.bmp'].map((f, i) => ({ src: `D:\\InkMaiden\\${a.device}\\Sleep_icons\\${a.name}\\${f}`, dst: `system/resources/Line/${f}`, size: 2808054 + i * 10, state: 'changed', fix: sleepLower ? ['папка line будет переименована в Line'] : [] }));
+      return ['taskmgr_lock_background.bmp', 'taskmgr_lock_background_landscape.bmp'].map((f, i) => ({ src: `D:\\InkMaiden\\Читалки\\${(devices.find(x => x.id === a.device) || { name: a.device }).name}\\Иконки сна\\${a.name}\\${f}`, dst: `system/resources/Line/${f}`, size: 2808054 + i * 10, state: 'changed', fix: sleepLower ? ['папка line будет переименована в Line'] : [] }));
     case 'sleep_path': { const d = dev(a.device); if (!d.on) return { connected: false };
       return { connected: true, real: `E:\\system\\resources\\${sleepLower ? 'line' : 'Line'}`, want: 'system\\resources\\Line', exists: true, fix: sleepLower ? ['папка line будет переименована в Line'] : [], files: ['taskmgr_lock_background.bmp', 'taskmgr_lock_background_landscape.bmp'] }; }
     case 'sleep_backups': return structuredClone(backups).map((b, i) => Object.assign(b, { thumb: i ? null : PH['743K3'] || null }));
@@ -207,7 +216,7 @@ export async function call(cmd, a = {}) {
     case 'window_ready': return null;
     case 'update_done': return location.search.includes('updated');
     case 'update_check': { await wait(300); const newer = location.search.includes('upd');
-      return { current: '1.20.0', latest: newer ? '1.19.34' : '1.19.33', newer, title: newer ? '1.19.34' : '1.19.33', page: 'https://github.com/CYANID3/InkMaiden/releases',
+      return { current: '1.21.2', latest: newer ? '1.19.34' : '1.19.33', newer, title: newer ? '1.19.34' : '1.19.33', page: 'https://github.com/CYANID3/InkMaiden/releases',
         notes: newer ? '<img width="3200" height="1800" alt="image"\nsrc="https://github.com/user-attachments/assets/x" />\n\n![InkMaiden](https://example.com/a.png)\n\n## Главное с версии 1.19.27\n\n- **Быстрее** списки манги.\n- Новая сводка в «На читалку».\n\n**Как поставить:** скачайте `InkMaiden.exe` ниже и запустите.' : '',
         asset: { name: 'InkMaiden.exe', size: 17082880, url: 'https://github.com/CYANID3/InkMaiden/releases/download/1.19.23/InkMaiden.exe', digest: null } }; }
     case 'update_install': { for (let i = 1; i <= 10; i++) { await wait(120); emit('update://progress', { done: a.asset.size * i / 10, total: a.asset.size }); } throw 'Тестовый режим: файл программы не заменяется.'; }
@@ -233,6 +242,7 @@ export async function call(cmd, a = {}) {
     case 'books_scan': for (let i = 0; i <= 10; i++) { emit('books://scan', { done: i * 50, total: 500 }); await wait(60); }
       books = (scene === 'big' ? Array.from({ length: 64 }, (_, k) => BOOKS.map(b => [`Полка ${k}/${b[0]}`, ...b.slice(1)])).flat() : BOOKS).map(([rel, format, author, title, series, number, hasCover, genres], index) => ({ index, rel, name: rel.split('/').pop(), format, fmt: format.toLowerCase(),
         size: 180000 + index * 97000, author, title, series, number, hasCover, genres, error: rel.includes('Сломанная') ? 'Не удалось прочитать OPF: файл повреждён' : null }));
+      if (scene === 'emptylib') books = [];
       return { root: a.args.path, items: books, skipped: { mobi: 1, pdf: 1 }, total: books.reduce((s, b) => s + b.size, 0) };
     case 'books_cover': { const b = books[a.index]; if (!b.hasCover) return null;
       const c = document.createElement('canvas'); c.width = 300; c.height = 420; const g = c.getContext('2d');
@@ -255,10 +265,10 @@ export async function call(cmd, a = {}) {
     // рабочий стол читалки
     // ---- шрифты: набор, свои (FONTS_MY), на читалке - Literata и Georgia; удалённые с читалки помнятся
     case 'fonts_list': {
-      const d = a.device ? dev(a.device) : null, on = !!(d && d.on), FD = ((config.paths || {}).out || {}).fonts || `${ROOT}\\Шрифты`;
+      const d = a.device ? dev(a.device) : null, on = !!(d && d.on), FD = ((config.paths || {}).out || {}).fonts || `${ROOT}\\Библиотека\\Шрифты`;
       const fam = (id, group, name, note, files, checks) => ({ id, fam: name, group, note, checks, worst: checks.some(c => c.st === 'bad') ? 'bad' : checks.some(c => c.st === 'warn') ? 'warn' : 'ok', files,
         onReader: group === 'reader' ? 'all' : files.filter(f => f.to).every(f => f.on) && files.some(f => f.to) ? 'all' : files.some(f => f.on) ? 'some' : 'none', preview: (files.find(f => f.style === 'Regular') || files[0] || {}).path });
-      const OK4 = [{ st: 'ok', t: 'TTF - читалка откроет' }, { st: 'ok', t: 'Русские буквы и «ё» есть' }, { st: 'ok', t: 'Все 4 начертания' }];
+      const OK4 = [{ st: 'ok', t: 'Читалка его откроет (формат TTF)' }, { st: 'ok', t: 'Русский текст покажет полностью, с «ё»' }, { st: 'ok', t: 'Есть жирный и курсив' }];
       const four = (dir, name) => ['Regular', 'Bold', 'Italic', 'BoldItalic'].map(st => { const to = `${name.replace(/ /g, '')}-${st}.ttf`;
         return { path: `${FD}\\${dir}\\${name}\\${to}`, name: to, to, style: st, size: 300000 + st.length * 1000, on: on && FONTS_ON.has(to.toLowerCase()) }; });
       const SET = [['Literata', 'Сделан для электронных книг'], ['PT Serif', 'Классика с засечками'], ['Charis SIL', 'Плотный и тёмный'], ['Merriweather', 'Крупный глаз'], ['PT Sans', 'Без засечек'], ['Source Serif 4', 'Современные засечки']];
@@ -267,7 +277,7 @@ export async function call(cmd, a = {}) {
         return { path: `${FD}\\Мои\\${n}\\${to}`, name: to, to, style: st, size: 200000, on: on && FONTS_ON.has(to.toLowerCase()) }; }), m.checks));
       if (on && FONTS_ON.has('georgia.ttf')) out.push(fam('reader:Georgia', 'reader', 'Georgia', 'Уже лежит на читалке, добавлен не через программу',
         [{ path: `${d.seen.root}system\\fonts\\georgia.ttf`, name: 'georgia.ttf', to: 'georgia.ttf', style: 'Regular', size: 210000, on: true }],
-        [{ st: 'ok', t: 'TTF - читалка откроет' }, { st: 'ok', t: 'Русские буквы и «ё» есть' }, { st: 'warn', t: 'Только обычное начертание', s: 'жирный и курсив в книгах будут обычным шрифтом' }]));
+        [{ st: 'ok', t: 'Читалка его откроет (формат TTF)' }, { st: 'ok', t: 'Русский текст покажет полностью, с «ё»' }, { st: 'warn', t: 'Нет жирного и курсива', s: 'выделенные места в книгах будут обычным шрифтом' }]));
       await wait(120);
       return { families: out, connected: on, readerDir: on ? `${d.seen.root}system\\fonts` : null, dir: FD };
     }
@@ -283,7 +293,7 @@ export async function call(cmd, a = {}) {
         (by[fam] = by[fam] || []).push(st); }
       for (const [fam, sts] of Object.entries(by)) { const merged = !!FONTS_MY[fam]; const m = FONTS_MY[fam] || (FONTS_MY[fam] = { files: [], checks: [] });
         m.files = [...new Set([...m.files, ...sts])];
-        m.checks = [{ st: 'ok', t: 'TTF - читалка откроет' }, { st: 'ok', t: 'Русские буквы и «ё» есть' }, m.files.length === 4 ? { st: 'ok', t: 'Все 4 начертания' } : { st: 'warn', t: 'Только обычное начертание', s: 'жирный и курсив в книгах будут обычным шрифтом' }];
+        m.checks = [{ st: 'ok', t: 'Читалка его откроет (формат TTF)' }, { st: 'ok', t: 'Русский текст покажет полностью, с «ё»' }, m.files.length === 4 ? { st: 'ok', t: 'Есть жирный и курсив' } : { st: 'warn', t: 'Нет жирного и курсива', s: 'выделенные места в книгах будут обычным шрифтом' }];
         added.push({ fam, files: sts.length, merged, id: 'my:' + fam }); }
       return { added, rejected };
     }
@@ -320,6 +330,22 @@ export async function call(cmd, a = {}) {
         { name: 'Знаки препинания', total: 21, missing: '', important: true }, { name: 'Кыргызские и казахские буквы', total: 18, missing: 'ҢңӨөҮүӘәҒғҚқҰұҺһ', important: false },
         { name: 'Украинские и белорусские буквы', total: 10, missing: '', important: false }, { name: 'Буквы с ударениями (европейские)', total: 44, missing: '', important: false },
         { name: 'Греческие буквы', total: 48, missing: 'ΑΒΓΔ', important: false }, { name: 'Знаки и символы', total: 20, missing: '→←', important: false }, { name: 'Ударение в словарях (комбинируемый знак)', total: 1, missing: '', important: false }] };
+    case 'reader_files': { await wait(200); // читалка: книги в «Книги» и «Фантастика», манга в «Манга»
+      const b = /cbz|cbr/.test(a.exts.join(',')), r = a.root.replace(/[\\/]+$/, '');
+      const l = b ? [['Манга/Дзюндзи Ито/01-1 Томиэ.cbz', 3.6e6], ['Манга/Дзюндзи Ито/01-2 Фотография.cbz', 11e6], ['Комиксы/Kick-Ass #01.cbz', 9.7e6]]
+        : [['Книги/175 способов расширить границы сознания.epub', 5.1e6], ['Книги/Аркадий Натанович Стругацкий — Трудно быть богом.epub', 1.5e6], ['Книги/Лавина.epub', 8.7e5], ['Фантастика/Солярис.fb2', 6.1e5]];
+      return l.map(([rel, size]) => ({ rel, path: `${r}\\${rel.replace(/\//g, '\\')}`, size, mtime: 1764000000 })); }
+    case 'layout_info': { const n = (name, desc, files, bytes, kids = [], device = null) => ({ name, path: `${ROOT}\\${name}`, dir: true, desc, files, bytes, kids, device });
+      return { root: ROOT, extra: [], items: [
+        n('Библиотека', 'ваши книги, манга, комиксы и шрифты - программа правит их здесь', 812, 11.2e9, [n('Книги', 'книги: правятся здесь и уходят на читалку', 46, 9.1e7, ['Солярис.fb2', 'Пикник на обочине.epub', 'Мастер и Маргарита.fb2', 'Дюна.epub', 'Гиперион.epub'].map((f, i) => ({ name: f, path: `${ROOT}\\Библиотека\\Книги\\${f}`, dir: false, bytes: 6e5 + i * 3e5 }))), n('Манга', 'манга: сжимается здесь', 542, 9.8e9), n('Комиксы', 'комиксы: сжимаются здесь', 124, 1.9e9), n('Шрифты', 'свои шрифты и шрифты с читалки', 24, 1.2e7)]),
+        n('Читалки', 'у каждой читалки своя папка: то, что сделано под её экран', 40, 2.1e8, [n('InkPad Color 3', '', 38, 2e8, [n('Заставки', 'заставки под экран этой читалки и «Мои работы»', 33, 1.8e8), n('Иконки сна', 'иконки сна под эту читалку', 5, 2e7)], 'PB743K3'), n('Verse', '', 2, 1e7, [], 'PB629')]),
+        n('Бэкапы', 'копии на всякий случай - можно удалить в «Настройки» → «Для опытных»', 760, 6.9e9, [n('Библиотека', 'самые первые оригиналы файлов библиотеки', 12, 4.4e7), n('InkPad Color 3', '', 9, 3e7), n('Старое готовое', 'копии из прежней папки «Готовое» (до 1.20)', 739, 6.8e9)]),
+        n('Служебное', 'настройки и данные программы - руками не трогать', 30, 2e6, [n('Config.json', 'общие настройки', 1, 24e3), n('Читалки', 'записи сохранённых читалок (JSON и фото)', 6, 1e6), n('Кэш', 'временные данные, можно удалить', 3, 1e5)])] }; }
+    case 'backups_delete': await wait(200); return a.paths.length;
+    case 'reader_tidy_plan': await wait(150); return { stay: 1, clash: [],
+      moves: [{ from: 'Books/175 способов.epub', to: 'Книги/175 способов.epub', kind: 'books', size: 5e6 }, { from: 'Фантастика/Солярис.fb2', to: 'Книги/Фантастика/Солярис.fb2', kind: 'books', size: 6e5 }, { from: 'Download/Лавина.epub', to: 'Книги/Лавина.epub', kind: 'books', size: 8e5 }],
+      before: [['Books', 1], ['Download', 1], ['Книги', 1], ['Фантастика', 1]], after: [['Книги', 3], ['Книги/Фантастика', 1]] };
+    case 'reader_tidy_apply': await wait(300); return { moved: a.moves.length, db: a.moves.length, covers: 0, failed: [] };
     case 'library_add': await wait(300); return { copied: a.paths.length ? 3 : 0, same: 0, failed: [], bytes: 2.4e6 };
     case 'library_count': return { count: /Библиотека|Загрузки|Downloads/i.test(a.path) ? 46 : 12, bytes: 9.8e7 };
     case 'comics_done': { const k = /Manga$/i.test(a.out) ? 'manga' : /Comics$/i.test(a.out) ? 'comics' : ckind; return [...(savedIdx[k] || [])]; }
@@ -327,7 +353,7 @@ export async function call(cmd, a = {}) {
       // что лежит в папке готового: сохранённые книги и тома; onReader - по тому, что записано через «На читалку»
       const mark = list => a.reader ? list.map((f, i) => ({ ...f, onReader: onReader.has(f.rel.split('/').pop()) || (i < 3) ? 'same' : 'none' })) : list;
       return mark((() => {
-      const kb = /Books$/i.test(a.dir), km = /Manga$/i.test(a.dir) ? 'manga' : /Comics$/i.test(a.dir) ? 'comics' : null;
+      const kb = /(Books|Книги)$/i.test(a.dir), km = /(Manga|Манга)$/i.test(a.dir) ? 'manga' : /(Comics|Комиксы)$/i.test(a.dir) ? 'comics' : null;
       if (kb) return [...savedIdx.books].sort((x, y) => x - y).map(i => ({ rel: bookOut(i), path: a.dir + '\\' + bookOut(i).replace(/\//g, '\\'), size: Math.round(books[i].size * 0.9), mtime: now() - i * 60 }));
       if (km) return [...(savedIdx[km] || [])].sort((x, y) => x - y).map(i => ({ rel: (D.items[i].rel ? D.items[i].rel + '/' : '') + D.items[i].newName, path: a.dir + '\\' + D.items[i].newName, size: Math.round(D.items[i].size * 0.4), mtime: now() - i * 60 }));
       return [];
@@ -338,6 +364,7 @@ export async function call(cmd, a = {}) {
     case 'comics_mode_opt': { const o = structuredClone(D.opts[optKey(a.reader, a.mode)]); o.reader = a.reader; return o; }
     case 'comics_scan': await wait(400);
       if (scene === 'manga') { D.items = [...D.mainItems, ...((a.args.extra || []).length ? D.extraItems : [])]; D.total = D.items.reduce((x, y) => x + y.size, 0); }
+      if (scene === 'emptylib') return (cplans[ckind] = { root: a.args.path, total: 0, items: [] });
       cplans[ckind] = { root: a.args.path, total: D.total, items: D.items }; return cplans[ckind];
     case 'device_claim': { unknown = []; const d = a.id ? dev(a.id) : (devices.push(mk('PB743K3-2', 'InkPad Color 3', '743K3', seenC3, now(), true)), devices[devices.length - 1]); d.on = true; return d.id; }
     case 'device_merge': { const i = devices.findIndex(x => x.id === a.from); const was = devices[i]; if (i >= 0) devices.splice(i, 1); dev(a.into).on = !!(was && was.on); emit('devices://changed'); return { moved: 12, kept: 1 }; }
@@ -347,7 +374,7 @@ export async function call(cmd, a = {}) {
     case 'list_images': await wait(300); return Array.from({ length: 7 }, (_, i) => ({ path: `${a.dir}\\фото ${i + 1}.jpg`, name: `фото ${i + 1}.jpg`, rel: `фото ${i + 1}.jpg`, size: 1.2e6 + i * 3e5, thumb: wthumb(i) }));
     case 'copy_files': return a.files.length;
     case 'device_diag_load': return Object.assign({}, dev(a.id).details || {}, { diag: structuredClone(DIAG), diagFile: a.path });
-    case 'dir_has_files': return saved.has(a.path) || /Wallpapers|Sleep_icons/.test(a.path);
+    case 'dir_has_files': return saved.has(a.path) || /Wallpapers|Sleep_icons|Заставки|Иконки сна/.test(a.path);
     case 'comics_use': ckind = a.kind; return cplans[a.kind] || null;
     case 'comics_name_samples': {
       const v = { series: 'Nochnoy gorod', vol: '1', ch: '12', title: 'Ночной патруль', n: '2', folder: 'Манга', name: 'Nochnoy gorod v01 Глава 012 Ночной патруль' };

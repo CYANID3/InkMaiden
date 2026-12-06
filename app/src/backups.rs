@@ -15,14 +15,8 @@ pub const READER: &str = "С читалки";
 
 /// Папка «Бэкапы» читалки. Старые копии иконки сна (Sleep_backups, до 0.12.8) переезжают сюда при первом обращении.
 pub fn dir(app: &App, device: &str) -> PathBuf {
-    let base = app.root.join(device);
-    let d = base.join("Бэкапы");
-    let old = base.join("Sleep_backups");
-    if old.exists() {
-        let to = d.join(SLEEP);
-        if pb_core::files::move_tree(&old, &to).is_ok() { let _ = std::fs::remove_dir_all(&old); }
-    }
-    d
+    // 1.21: «Бэкапы\<имя читалки>» (прежние PB743K3\Бэкапы переносятся при запуске)
+    app.dev_backups(device)
 }
 
 fn walk(root: &Path, at: &Path, out: &mut Vec<Value>) {

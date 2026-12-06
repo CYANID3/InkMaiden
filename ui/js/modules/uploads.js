@@ -6,7 +6,7 @@ import { call, on, pickFolder, pickFiles } from '../api.js';
 import { $, h, fill, icon, size, plural, toast, progress, busy, dialog, lock, menuButton, maidy, dateTime, guard, readerPathProblem } from '../ui.js';
 import * as Q from '../queue.js';
 import { confirm } from './editor.js';
-import { sendAnim } from '../pathanim.js';
+import { sendAnim, writeAnim } from '../pathanim.js';
 import * as GUIDE from '../guide.js';
 
 let C, root, offs = [], P = null, R = null; // P - проверка, R - идёт запись
@@ -39,9 +39,11 @@ export default {
 function render() {
   const d = C.cur(), items = Q.list(C);
   const acts = items.filter(x => Q.ACTIONS.has(x.kind)), files = items.filter(x => !Q.ACTIONS.has(x.kind));
+  // 1.21: подпись главной кнопки по смыслу: только убрать - «Убрать с читалки», вперемешку - «Записать и убрать»
+  const isDel = x => /-remove$/.test(x.kind), nDel = items.filter(isDel).length, verb = nDel === items.length ? 'Убрать с читалки' : nDel ? 'Записать и убрать' : 'Записать на читалку';
   fill(root,
     h('header', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Запись на читалку'),
-      h('p', {}, `Всё, что нужно записать на «${d.name}». Проверьте список и нажмите «Записать на читалку» - сначала покажу, что запишется.`))),
+      h('p', {}, `Всё, что нужно записать на «${d.name}». Проверьте список и нажмите «Проверить и записать» - сначала покажу, что и куда запишется, потом запишу.`))),
     h('section', { class: 'panel up-bar' + (d.connected ? '' : ' off') },
       h('div', { class: 'up-dev' }, d.photo ? h('img', { src: d.photo, alt: '' }) : h('span', { html: icon('readers') }),
         h('div', {}, h('b', {}, 'Запись на читалку'), h('small', {}, h('i', { class: 'dot' + (d.connected ? ' on' : '') }), d.name + ' · ', d.connected ? `подключена${d.seen.free != null ? ` · свободно ${size(d.seen.free)}` : ''}` : 'не подключена'))),
@@ -64,8 +66,8 @@ function render() {
         : P && P !== 'checking'
           ? [h('button', { class: 'btn quiet', onclick: check }, 'Проверить заново'),
             h('button', { class: 'btn apply', disabled: !d.connected || !todo().length || P.short,
-              title: !d.connected ? `${d.name} не подключена` : P.short ? 'На читалке не хватит места - уберите часть из списка или освободите место' : !todo().length ? 'Записывать нечего: всё это уже есть на читалке' : null, onclick: run }, h('span', { html: icon('apply') }), `Записать на читалку (${todo().length})`)]
-          : !items.length ? null : h('button', { class: 'btn apply' + (P === 'checking' ? ' working' : ''), 'aria-busy': P === 'checking' ? 'true' : null, disabled: !items.length || !d.connected || P === 'checking', title: d.connected ? 'Проверить, что и куда запишется' : `${d.name} не подключена`, onclick: check }, h('span', { html: icon('apply') }), P === 'checking' ? 'Проверяю…' : `Записать на читалку (${items.length})`)));
+              title: !d.connected ? `${d.name} не подключена` : P.short ? 'На читалке не хватит места - уберите часть из списка или освободите место' : !todo().length ? 'Записывать нечего: всё это уже есть на читалке' : null, onclick: run }, h('span', { html: icon('apply') }), `${verb} (${todo().length})`)]
+          : !items.length ? null : h('button', { class: 'btn apply' + (P === 'checking' ? ' working' : ''), 'aria-busy': P === 'checking' ? 'true' : null, disabled: !items.length || !d.connected || P === 'checking', title: d.connected ? 'Проверить, что и куда запишется' : `${d.name} не подключена`, onclick: check }, h('span', { html: icon('apply') }), P === 'checking' ? 'Проверяю…' : nDel === items.length ? `Проверить и убрать (${items.length})` : `Проверить и записать (${items.length})`)));
   if (R) drawRun();
 }
 
@@ -105,14 +107,14 @@ function summary(d, items) {
       forced ? h('div', {}, h('b', {}, forced), h('small', {}, 'перезапишу, даже если уже есть')) : null),
     free != null && known && bytes ? h('div', { class: 'sum-bar' + (short ? ' bad' : ''), title: `Нужно до ${size(bytes)} из ${size(free)} свободных` }, h('i', { style: { width: `${Math.min(100, Math.max(1, bytes / free * 100)).toFixed(1)}%` } })) : null,
     h('p', { class: 'hint sum-next' }, d.connected
-      ? 'Дальше - «Записать на читалку»: сначала покажу, что новое, что уже есть на читалке и что заменится. То, что уже есть, повторно не копируется, поэтому места и времени обычно нужно меньше.'
+      ? 'Дальше - «Проверить и записать»: сначала покажу, что новое, что уже есть на читалке и что заменится. То, что уже есть, повторно не копируется, поэтому места и времени обычно нужно меньше.'
       : `Подключите «${d.name}» кабелем и выберите на ней «Связь с ПК» - тогда можно будет записать всё сразу. Список сохранится.`));
 }
 
 /** «?»: из разных разделов всё собирается здесь, а отсюда одной записью - на читалку */
 function howItWorks() {
   return dialog(close => h('div', { class: 'dlg gd-hint' },
-    h('h2', {}, 'Как файлы попадают на читалку'), sendAnim({ reader: readerNames() }),
+    h('h2', {}, 'Как файлы попадают на читалку'), sendAnim({ reader: readerNames() }), writeAnim(),
     h('div', { class: 'dlg-foot' },
       h('button', { class: 'btn quiet', onclick: () => { close(); GUIDE.open(C, 'upload'); } }, 'Подробнее в «Как пользоваться»'),
       h('span', { class: 'grow' }),

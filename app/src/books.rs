@@ -77,7 +77,7 @@ pub async fn books_process(h: AppHandle, args: ProcessArgs) -> Result<Value, Str
     let in_place = pb_books::scan::is_in_place(&book, &out);
     let done = if in_place { pb_books::scan::is_done_in_place(&book, &out, args.name.as_deref()) } else { pb_books::scan::is_done_as(&book, &out, args.name.as_deref()) };
     if args.skip_done && done { return Ok(json!({ "skipped": true, "rel": pb_books::scan::out_rel(&book, args.name.as_deref()), "links": 0, "bytes": 0 })) }
-    let backup = if in_place { Some(h.state::<App>().root.join("Бэкапы").join("Библиотека").join("Книги")) }
+    let backup = if in_place { Some(h.state::<App>().root.join(crate::layout::BACKUPS).join(crate::layout::LIBRARY).join("Книги")) }
         else { (!args.device.is_empty()).then(|| crate::backups::dir(&h.state::<App>(), &args.device).join(crate::backups::BOOKS)) };
     tauri::async_runtime::spawn_blocking(move || {
         // сбой на одной книге - её ошибка, а не падение всей обработки
@@ -116,7 +116,7 @@ pub fn books_cover_keep(h: AppHandle, device: String, name: String, data: String
     let dev: String = device.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect();
     if clean.is_empty() || dev.is_empty() { return Err("Неверное имя.".into()) }
     let bytes = base64::engine::general_purpose::STANDARD.decode(data.trim()).map_err(|e| e.to_string())?;
-    let dir = app.root.join(dev).join("Covers");
+    let dir = app.dev_dir(&dev).join("Обложки");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let p = dir.join(format!("{clean}.jpg"));
     std::fs::write(&p, bytes).map_err(|e| format!("{}: {e}", p.display()))?;

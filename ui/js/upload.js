@@ -2,6 +2,7 @@
 import { call, pickFolder, pickFiles, openPath } from './api.js';
 import { h, fill, icon, toast, lock, busy, menuButton, selectMenu, dialog, size, plural, maidy, mzEmpty } from './ui.js';
 import * as Q from './queue.js';
+import { tidyAnim } from './pathanim.js';
 
 /**
  * Без читалки «Сохранить в папку» готовит под выбранную модель (размер экрана - для обложек и сжатия).
@@ -36,34 +37,111 @@ export async function modelReady(ctx, force = false) {
  */
 /* ---------- 1.20: библиотека в папке программы. Всё, что лежит в InkMaiden\Books (Manga, Comics), видно в разделе и
    правится прямо там; оригинал при первой правке - в «Бэкапы\Библиотека». Файлы сюда копируются, ваши остаются на месте. */
-export const LIB = { books: ['Books', 'книги', ['fb2', 'fb2.zip', 'epub', 'fb3', 'txt', 'pdf', 'djvu', 'mobi', 'azw3', 'rtf', 'doc', 'docx', 'chm']],
-  manga: ['Manga', 'мангу', ['cbz', 'cbr', 'cb7', 'zip', 'rar', '7z', 'pdf']], comics: ['Comics', 'комиксы', ['cbz', 'cbr', 'cb7', 'zip', 'rar', '7z', 'pdf']] };
-export const libPath = (ctx, k) => { const r = ctx.info.root, s = r.includes('\\') ? '\\' : '/'; return `${r}${s}${LIB[k][0]}`; };
-export const libShort = (ctx, k) => `InkMaiden\\${LIB[k][0]}`;
+export const LIB = { books: ['Книги', 'книги', ['fb2', 'fb2.zip', 'epub', 'fb3', 'txt', 'pdf', 'djvu', 'mobi', 'azw3', 'rtf', 'doc', 'docx', 'chm']],
+  manga: ['Манга', 'мангу', ['cbz', 'cbr', 'cb7', 'zip', 'rar', '7z', 'pdf']], comics: ['Комиксы', 'комиксы', ['cbz', 'cbr', 'cb7', 'zip', 'rar', '7z', 'pdf']] };
+// 1.21: Библиотека\Книги, Манга, Комиксы - пути даёт программа (app_info.lib)
+export const libPath = (ctx, k) => { const own = ((ctx.config || {}).library || {})[k]; if (own && String(own).trim()) return own; if (ctx.info.lib && ctx.info.lib[k]) return ctx.info.lib[k]; const r = ctx.info.root, s = r.includes('\\') ? '\\' : '/'; return `${r}${s}Библиотека${s}${LIB[k][0]}`; };
+export const libShort = (ctx, k) => `Библиотека\\${LIB[k][0]}`;
 /** скопировать файлы или папки в библиотеку; inner - содержимое папки прямо в корень библиотеки */
 export async function libAdd(ctx, k, paths, inner = false) {
   const r = await call('library_add', { paths, dst: libPath(ctx, k), exts: LIB[k][2], inner });
   const fail = (r.failed || []).length;
   toast(r.copied ? `Добавлено в библиотеку: ${r.copied} ${plural(r.copied, 'файл', 'файла', 'файлов')}, ${size(r.bytes)}${r.same ? ` (${r.same} уже были)` : ''}${fail ? `. Не скопировались: ${fail}` : ''}`
-    : r.same ? `Эти файлы уже есть в библиотеке: ${r.same}` : fail ? `Не скопировались: ${fail}` : 'Подходящих файлов нет');
+    : r.same ? `Эти файлы уже есть в библиотеке: ${r.same}` : r.inside ? 'Эта папка уже лежит в библиотеке - её файлы и так видны в списке (нажмите «Обновить»)'
+    : fail ? `Не скопировались: ${fail}` : `В выбранном нет подходящих файлов (${LIB[k][2].slice(0, 6).join(', ').toUpperCase()}…)`);
   return r;
 }
 /** «+ Добавить»: файлы или папка - копией в библиотеку */
 export function libAddMenu(ctx, k, after, o = {}) {
   return menuButton('Добавить', () => [
-    { label: 'Файлы…', hint: 'скопировать в библиотеку', onClick: async () => { const p = await pickFiles(`Добавить ${LIB[k][1]}`); if (p && p.length) { await libAdd(ctx, k, p); after(); } } },
-    { label: 'Папку…', hint: 'скопировать папкой, с вложенными', onClick: async () => { const p = await pickFolder(`Добавить ${LIB[k][1]}: папка`); if (p) { await libAdd(ctx, k, [p]); after(); } } },
+    { label: `Выбрать ${LIB[k][1]}…`, hint: 'отдельные файлы', onClick: async () => { const p = await pickFiles(`Добавить ${LIB[k][1]}`); if (p && p.length) { await libAdd(ctx, k, p); after(); } } },
+    { label: 'Выбрать папку…', hint: 'вместе с вложенными папками', onClick: async () => { const p = await pickFolder(`Добавить ${LIB[k][1]}: папка`); if (p) { await libAdd(ctx, k, [p]); after(); } } },
   ], { icon: 'plus', cls: o.cls || '', title: `Скопировать ${LIB[k][1]} в библиотеку программы. Ваши файлы остаются на месте` });
 }
 
-/** пустая библиотека: перетащить сюда, добавить файлы или папку, открыть в проводнике */
-export const libEmpty = (ctx, k, after, title, text) => h('section', { class: 'drop with-maidy lib-empty' }, maidy('hug', 'mz-bob'),
-  h('div', { class: 'mz-text' }, h('h2', {}, title), h('p', {}, text),
-    h('p', { class: 'hint', style: { margin: '0 0 12px' } }, h('code', {}, libPath(ctx, k))),
-    h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
-      h('button', { class: 'btn primary', onclick: async () => { const p = await pickFiles(`Добавить ${LIB[k][1]}`); if (p && p.length) { await libAdd(ctx, k, p); after(); } } }, h('span', { html: icon('plus') }), 'Добавить файлы'),
-      h('button', { class: 'btn', onclick: async () => { const p = await pickFolder(`Добавить ${LIB[k][1]}: папка`); if (p) { await libAdd(ctx, k, [p]); after(); } } }, 'Добавить папку'),
-      h('button', { class: 'btn quiet', onclick: () => openPath(libPath(ctx, k)).catch(e => toast(String(e))) }, h('span', { html: icon('folder') }), 'Открыть в проводнике'))));
+/* ---------- 1.21: «Читалка» - всё, что лежит на ней (в любых папках, кроме системных), а не одна папка «Books» */
+/** загрузить список с читалки один раз на подключение: S.rd = { at, files } ; after() - перерисовать */
+export function readerLoad(ctx, S, k, after) {
+  const d = ctx.work(); if (!d || !d.connected) { S.rd = null; return null; }
+  const at = `${d.connected}|${d.seen || ''}`;
+  if (S.rd && S.rd.at === at) return S.rd;
+  S.rd = { at, files: null };
+  call('reader_files', { root: d.connected, exts: LIB[k][2] }).then(f => { if (S.rd && S.rd.at === at) { S.rd.files = f; after(); } })
+    .catch(e => { if (S.rd && S.rd.at === at) { S.rd.files = []; S.rd.err = String(e); after(); } });
+  return S.rd;
+}
+/** 1.21: порядок на читалке - предложить, когда файлы разбросаны; показать «было / станет» и спросить */
+export function tidyBar(ctx, S, after) {
+  const d = ctx.work(); if (!d || !d.connected) return null;
+  const at = `${d.connected}|${d.seen || ''}`;
+  if (!S.tidy || S.tidy.at !== at) { S.tidy = { at, plan: null }; call('reader_tidy_plan', { id: d.id }).then(p => { if (S.tidy.at === at) { S.tidy.plan = p; after(); } }).catch(() => {}); return null; }
+  const p = S.tidy.plan; if (!p || !p.moves.length) return null;
+  return h('div', { class: 'fresh-bar tidy-bar' }, h('span', { html: icon('folder') }),
+    h('div', {}, h('b', {}, `На читалке ${p.moves.length} ${plural(p.moves.length, 'файл лежит', 'файла лежат', 'файлов лежат')} не на своих местах`),
+      h('small', {}, 'Можно разложить: книги - в «Книги», манга - в «Манга», комиксы - в «Комиксы». Сначала покажу, как было и как станет.')),
+    h('span', { class: 'grow' }),
+    h('button', { class: 'btn icon-only', title: 'Как это работает', 'aria-label': 'Как это работает', onclick: () => dialog(close => h('div', { class: 'dlg gd-hint' }, h('h2', {}, 'Как программа раскладывает файлы на читалке'), tidyAnim(),
+      h('div', { class: 'dlg-foot' }, h('span', { class: 'grow' }), h('button', { class: 'btn primary', autofocus: true, onclick: () => close() }, 'Понятно')))) }, h('span', { html: icon('help') })),
+    h('button', { class: 'btn', onclick: () => tidyDialog(ctx, S, after) }, 'Навести порядок…'));
+}
+async function tidyDialog(ctx, S, after) {
+  const d = ctx.work(), p = S.tidy.plan;
+  const col = (title, rows, cls) => h('div', { class: 'tidy-col ' + cls }, h('b', {}, title),
+    h('ul', {}, rows.map(([dir, n]) => h('li', {}, h('span', { html: icon('folder') }), h('code', {}, dir), h('small', {}, String(n))))));
+  const ok = await dialog(close => h('div', { class: 'dlg dlg-wide tidy-dlg' },
+    h('h2', {}, `Порядок на «${d.name}»`),
+    h('p', { class: 'hint', style: { margin: 0 } }, `Перенесу ${p.moves.length} ${plural(p.moves.length, 'файл', 'файла', 'файлов')} внутри читалки, ничего не удаляя. Прогресс чтения и полки сохранятся: программа поправит пути в базе читалки (её копия - рядом, explorer-3.db.inkmaiden).`),
+    h('div', { class: 'tidy-cols' }, col('Было', p.before, 'was'), h('span', { class: 'tidy-arrow', html: icon('arrow') }), col('Станет', p.after, 'will')),
+    p.clash.length ? h('p', { class: 'hint' }, `Останутся на месте (в новом месте уже есть файл с тем же именем): ${p.clash.length}.`) : null,
+    h('details', { class: 'fine' }, h('summary', {}, `Что куда (${p.moves.length})`),
+      h('ul', { class: 'tidy-moves' }, p.moves.slice(0, 400).map(m => h('li', {}, h('code', {}, m.from), ' → ', h('code', {}, m.to))))),
+    h('p', { class: 'hint', style: { margin: 0 } }, 'Перед этим закройте книгу на читалке. После - «Безопасно извлечь» и подождите, пока читалка обновит библиотеку.'),
+    h('div', { class: 'dlg-foot' }, h('button', { class: 'btn', onclick: () => close(false) }, 'Не сейчас'),
+      h('button', { class: 'btn primary', onclick: () => close(true) }, 'Разложить по папкам'))));
+  if (!ok) return;
+  try {
+    const r = await call('reader_tidy_apply', { id: d.id, moves: p.moves });
+    toast(`Разложено: ${r.moved}${r.db ? `, в базе читалки поправлено ${r.db}` : ''}${r.failed.length ? `. Не перенеслись: ${r.failed.length}` : ''}`);
+    S.tidy = null; S.rd = null; await ctx.refreshDevices(); after(true);
+  } catch (e) { toast(String(e)); }
+}
+/** вид «Читалка»: по папкам читалки; у каждого файла - есть ли он в библиотеке; копировать в библиотеку */
+export function readerView(ctx, S, k, { libNames, after, word }) {
+  const rd = readerLoad(ctx, S, k, after);
+  if (!rd || !rd.files) return h('p', { class: 'hint', style: { padding: '16px' } }, 'Смотрю, что лежит на читалке…');
+  if (!rd.files.length) return h('p', { class: 'hint', style: { padding: '16px' } }, `На читалке не нашлось ${word[2]} - ни в одной папке.`);
+  const groups = new Map();
+  for (const f of rd.files) { const dir = String(f.rel).split('/').slice(0, -1).join('/') || 'корень читалки'; if (!groups.has(dir)) groups.set(dir, []); groups.get(dir).push(f); }
+  const only = rd.files.filter(f => !libNames.has(String(f.rel).split('/').pop().toLowerCase()));
+  const copy = async list => { await libAdd(ctx, k, list.map(f => f.path)); after(true); };
+  return [
+    tidyBar(ctx, S, after),
+    h('div', { class: 'fresh-bar' }, h('span', { html: icon('readers') }),
+      h('div', {}, h('b', {}, `На читалке: ${rd.files.length} ${plural(rd.files.length, ...word)} в ${groups.size} ${plural(groups.size, 'папке', 'папках', 'папках')}`),
+        h('small', {}, only.length ? `${only.length} - только на читалке, в библиотеке их нет` : 'Всё, что на читалке, есть и в библиотеке')),
+      h('span', { class: 'grow' }),
+      only.length ? h('button', { class: 'btn', onclick: e => { e.currentTarget.disabled = true; copy(only); } }, h('span', { html: icon('plus') }), `Скопировать в библиотеку (${only.length})`) : null),
+    ...[...groups].map(([dir, list]) => [
+      rowEl({ cls: 'folder rd-dir', cover: h('span', { class: 'ic', html: icon('folder') }), title: dir, sub: `${list.length} ${plural(list.length, ...word)} на читалке` }),
+      ...list.map(f => { const name = String(f.rel).split('/').pop(), inLib = libNames.has(name.toLowerCase());
+        return rowEl({ cls: 'rd-file', cover: h('span', { class: 'ic', html: icon(k === 'books' ? 'books' : 'comics') }), title: name, sub: size(f.size),
+          tags: [st2(inLib ? 'reader' : 'need', inLib ? 'Этот файл есть и в библиотеке программы' : 'Его нет в библиотеке - можно скопировать', inLib ? 'Есть в библиотеке' : 'Только на читалке')],
+          menu: () => [inLib ? null : { label: 'Скопировать в библиотеку', onClick: () => copy([f]) }].filter(Boolean) }); })])].flat();
+}
+
+/** пустая библиотека: две понятные кнопки (файлы / папка) с подписью, что будет; перетащить сюда; открыть в проводнике */
+export const libEmpty = (ctx, k, after, title, text) => {
+  const what = LIB[k][1], kind = k === 'books' ? 'books' : 'comics';
+  const tile = (ic, main, sub, cls, run) => h('button', { class: `btn lib-add ${cls}`, onclick: run },
+    h('span', { class: 'lib-add-ic', html: icon(ic) }), h('span', { class: 'lib-add-t' }, h('b', {}, main), h('small', {}, sub)));
+  return h('section', { class: 'drop with-maidy lib-empty' }, maidy('hug', 'mz-bob'),
+    h('div', { class: 'mz-text' }, h('h2', {}, title), h('p', {}, text),
+      h('div', { class: 'lib-add-row' },
+        tile(kind, `Выбрать ${what}`, 'отдельные файлы', 'primary', async () => { const p = await pickFiles(`Добавить ${what}`); if (p && p.length) { await libAdd(ctx, k, p); after(); } }),
+        tile('folder', 'Выбрать папку', 'вместе с вложенными папками', '', async () => { const p = await pickFolder(`Добавить ${what}: папка`); if (p) { await libAdd(ctx, k, [p]); after(); } })),
+      h('p', { class: 'hint lib-add-note' }, 'Файлы копируются в библиотеку, ваши оригиналы остаются на месте. Библиотека: ', h('code', {}, libShort(ctx, k))),
+      h('button', { class: 'btn quiet', onclick: () => openPath(libPath(ctx, k)).catch(e => toast(String(e))) }, h('span', { html: icon('folder') }), 'Открыть библиотеку в проводнике')));
+};
 /** в прежней папке лежат файлы - один раз предложить скопировать их в библиотеку (S.libFrom, S.libAsked, S.libCount) */
 export function libImportBar(ctx, k, S, save, after) {
   if (!S.libFrom || S.libAsked) return null;

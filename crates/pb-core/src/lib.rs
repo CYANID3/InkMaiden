@@ -13,6 +13,8 @@ pub mod library;
 pub mod models;
 pub mod readers;
 pub mod settings;
+pub mod layout;
+pub mod tidy;
 pub mod util;
 
 pub use readers::{Reader, Readers};
