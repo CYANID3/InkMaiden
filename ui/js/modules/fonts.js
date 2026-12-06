@@ -5,7 +5,7 @@
 import { call, pickFiles, openPath } from '../api.js';
 import { h, fill, icon, toast, dialog, plural, busy, mzEmpty } from '../ui.js';
 import * as Q from '../queue.js';
-import { rowEl } from '../upload.js';
+import { rowEl, st2 } from '../upload.js';
 import * as GUIDE from '../guide.js';
 import { pathAnim } from '../pathanim.js';
 
@@ -115,7 +115,7 @@ async function toQueue(list) {
   const cancel = Q.list(C).filter(x => x.kind === 'fonts-remove' && fams.some(f => f.fam === x.work)).map(x => x.id);
   if (cancel.length) await Q.remove(C, cancel);
   const n = await Q.add(C, fams.flatMap(itemsOf), { quiet: true });
-  toast(n ? `В очередь на читалку: ${fams.length} ${plural(fams.length, 'шрифт', 'шрифта', 'шрифтов')}` : 'Это уже есть в очереди на читалку');
+  toast(n ? `Добавлено в очередь на читалку: ${fams.length} ${plural(fams.length, 'шрифт', 'шрифта', 'шрифтов')}` : 'Это уже есть в очереди на читалку', 6000, { label: 'Открыть', run: () => C.show('uploads') });
   S.checked.clear(); render(); return true;
 }
 async function unqueue(f) {
@@ -149,18 +149,21 @@ async function deleteMine(f) {
 
 /* ---------------------------------------------------------------- отрисовка */
 const fams = () => (S.data && S.data.families) || [];
-const shown = () => fams().filter(f => (S.filter === 'all' || (S.filter === 'bad' ? f.worst !== 'ok' : f.group === S.filter))
+const FIL = { bad: f => f.worst !== 'ok' && f.group !== 'reader', queue: f => ['queued', 'removing'].includes(state(f)), onr: f => f.group !== 'reader' && ['reader', 'some'].includes(state(f)) };
+const shown = () => fams().filter(f => (S.filter === 'all' ? f.group !== 'reader' : FIL[S.filter] ? FIL[S.filter](f) : f.group === S.filter)
   && (!S.q.trim() || f.fam.toLowerCase().includes(S.q.trim().toLowerCase())));
+/** 1.19.44: статус шрифта по словарю (значок + текст); замечание проверки - отдельной меткой */
 function chip(f) {
   const st = state(f), first = (f.checks || []).find(c => c.st === f.worst) || {};
-  if (st === 'removing') return h('span', { class: 'chip st edit', title: 'Уберётся с читалки при записи из очереди на читалку' }, 'уберётся');
-  if (st === 'queued') return h('span', { class: 'chip st wait', title: 'Запишется на читалку из очереди на читалку' }, 'в отправке');
-  if (st === 'reader') return h('span', { class: 'chip st done', title: 'Этот шрифт уже есть в меню шрифтов читалки' }, 'на читалке');
-  if (st === 'some') return h('span', { class: 'chip st off', title: 'На читалке не все начертания - «Дописать на читалку» добавит недостающие' }, 'на читалке не весь');
-  if (f.worst === 'bad') return h('span', { class: 'chip fp-bad', title: first.s || '' }, String(first.t || '').toLowerCase());
-  if (f.worst === 'warn') return h('span', { class: 'chip warn', title: first.s || '' }, String(first.t || '').toLowerCase());
+  if (st === 'removing') return st2('queue', 'Уберётся с читалки при записи на странице «На читалку». Копия останется на компьютере', 'Уберётся с читалки');
+  if (st === 'queued') return st2('queue', 'Ждёт записи на странице «На читалку» (вверху справа)');
+  if (st === 'reader') return st2('reader', 'Этот шрифт уже есть в меню шрифтов читалки');
+  if (st === 'some') return st2('need', 'На читалке не все начертания - «Дописать на читалку» добавит недостающие', 'На читалке не весь');
+  if (f.worst === 'bad') return st2('err', first.s || '', 'Читалка не покажет');
+  if (f.group !== 'reader' && sendFiles(f).length) return st2('ready', 'Готов: можно сразу в очередь на читалку - подготавливать ничего не нужно');
   return null;
 }
+const note = f => { const first = (f.checks || []).find(c => c.st === f.worst) || {}; return f.worst === 'warn' ? h('span', { class: 'chip warn', title: first.s || '' }, String(first.t || '').toLowerCase()) : null; };
 function row(f) {
   const multi = S.checked.size > 0, can = sendable(f);
   const cov = h('span', { class: 'cov fp-cov' }, 'Аа');
@@ -175,7 +178,7 @@ function row(f) {
   ].filter(Boolean);
   return rowEl({ multi, checked: S.checked.has(f.id), picked: S.picked && S.sel === f.id, cover: cov, title: f.fam,
     sub: `${GROUP[f.group]} · ${nStyles} ${plural(nStyles, 'начертание', 'начертания', 'начертаний')} · ${mb(total(f))}`,
-    tip: f.note, tags: [chip(f)], menu,
+    tip: f.note, tags: [note(f), chip(f)], menu,
     onToggle: can ? () => { S.checked.has(f.id) ? S.checked.delete(f.id) : S.checked.add(f.id); render(); } : null,
     onClick: () => select(f.id), onOpen: () => { if (can) toQueue([f]); } });
 }
@@ -192,15 +195,13 @@ function inspector() {
   const face = has.has(S.style) ? S.style : 'Regular';
   screen.style.fontWeight = face.startsWith('Bold') ? '700' : '400'; screen.style.fontStyle = face.endsWith('Italic') ? 'italic' : 'normal';
   if (f.worst !== 'bad' || sendFiles(f).length) loadAll(f).then(() => { screen.style.fontFamily = `"${cssName(f)}", serif`; });
-  const steps = [
-    [f.group === 'reader' ? 'Найден на читалке' : GROUP[f.group], f.group === 'reader' ? 'не через программу' : 'есть', true],
-    ['Проверка', f.worst === 'bad' ? 'читалка не покажет' : f.worst === 'warn' ? 'покажет, с оговорками' : 'всё хорошо', f.worst !== 'bad'],
-    ['На читалке', st === 'reader' ? 'в меню шрифтов' : st === 'some' ? 'не все начертания' : st === 'queued' ? 'ждёт в очереди на читалку' : st === 'removing' ? 'уберётся при записи' : S.data && !S.data.connected ? 'читалка не подключена' : 'ещё нет', st === 'reader'],
-  ];
+  // путь шрифта: Компьютер › В очереди › На читалке (подготовка шрифтам не нужна - сразу «готов»)
+  const at = st === 'reader' ? 2 : st === 'queued' || st === 'removing' ? 1 : 0, steps = [f.group === 'reader' ? 'Только на читалке' : 'Компьютер', 'В очереди', 'На читалке'];
+  const path = h('div', { class: 'pathline', 'aria-label': `Где сейчас: ${steps[at]}` }, steps.flatMap((t, i) => [h('span', { class: i === at ? 'on' : i < at ? 'done' : '' }, t), i < 2 ? h('span', { html: icon('right'), 'aria-hidden': 'true' }) : null]).filter(Boolean));
   const main = st === 'queued' || st === 'removing' ? h('button', { class: 'btn grow', onclick: () => unqueue(f) }, h('span', { html: icon('undo') }), 'Убрать из очереди на читалку')
-    : sendable(f) ? h('button', { class: 'btn grow', onclick: () => toQueue([f]) }, h('span', { html: icon('apply') }), st === 'some' ? 'Дописать на читалку' : 'В очередь на читалку')
-    : f.files.some(x => x.on) ? h('button', { class: 'btn grow', onclick: () => removeFromReader(f) }, h('span', { html: icon('trash') }), 'Убрать с читалки')
-    : h('button', { class: 'btn grow', disabled: true, title: 'Читалка этот шрифт не покажет' }, h('span', { html: icon('apply') }), 'В очередь на читалку');
+    : sendable(f) ? h('button', { class: 'btn apply grow', onclick: () => toQueue([f]) }, h('span', { html: icon('apply') }), st === 'some' ? 'Дописать на читалку' : 'В очередь на читалку')
+    : f.files.some(x => x.on) ? h('button', { class: 'btn danger grow', onclick: () => removeFromReader(f) }, h('span', { html: icon('trash') }), 'Убрать с читалки')
+    : h('button', { class: 'btn grow', disabled: true, title: 'Читалка этот шрифт не покажет - причина ниже, в «Проверке»' }, h('span', { html: icon('apply') }), 'В очередь на читалку');
   const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Начертание' }, [['Regular', 'Обычный'], ['Bold', 'Жирный'], ['Italic', 'Курсив']].map(([k, t]) =>
     h('button', { 'aria-pressed': String(face === k), disabled: !has.has(k) && k !== 'Regular', title: !has.has(k) && k !== 'Regular' ? `У шрифта нет начертания «${t.toLowerCase()}»: читалка покажет обычный` : null,
       onclick: () => { S.style = k; render(); } }, t)));
@@ -209,7 +210,9 @@ function inspector() {
   size.oninput = () => { S.size = +size.value; screen.style.fontSize = S.size + 'px'; sizeN.textContent = S.size; };
   return h('aside', { class: 'panel inspector fp-insp' },
     h('div', {}, h('h2', { style: { margin: 0 } }, f.fam), h('p', { class: 'hint', style: { margin: '2px 0 0' } }, f.note)),
-    h('ol', { class: 'trail' }, steps.map(([a, b, ok]) => h('li', { class: ok ? 'ok' : '' }, h('i', { 'aria-hidden': 'true' }), h('span', {}, a), h('em', {}, b)))),
+    f.group === 'reader' ? null : path,
+    st === 'removing' ? h('p', { class: 'hint', style: { margin: 0 } }, 'Уберётся с читалки при записи. Копия останется на компьютере, в «Бэкапах».') : null,
+    S.data && !S.data.connected && st !== 'queued' ? h('p', { class: 'hint', style: { margin: 0 } }, 'Читалка не подключена - что на ней, покажу после подключения. В очередь добавить можно и сейчас.') : null,
     h('div', { class: 'insp-btns' }, main),
     h('section', { class: 'fp-prev' },
       h('div', { class: 'fp-prev-tools' }, seg, h('label', { class: 'fp-size', title: 'Размер шрифта на читалке' }, h('span', {}, 'Аа'), size, sizeN)),
@@ -229,17 +232,18 @@ function render() {
   const d = C.cur(), connected = !!(S.data && S.data.connected);
   const nReader = all.filter(f => f.onReader === 'all' || f.onReader === 'some' || f.group === 'reader').length;
   const n = [...S.checked].filter(id => { const f = all.find(x => x.id === id); return f && sendable(f); }).length;
-  const flow = h('section', { class: 'flow' },
-    h('div', { class: 'flow-steps', role: 'tablist', 'aria-label': 'Где шрифты' },
-      h('button', { type: 'button', class: 'fstep' + (S.filter !== 'reader' ? ' on' : ''), 'aria-pressed': String(S.filter !== 'reader'), title: 'Набор InkMaiden и ваши шрифты',
-        onclick: () => { S.filter = 'all'; render(); } },
-        h('span', { class: 'fic', html: icon('type') }), h('span', { class: 'ftx' }, h('b', {}, 'Шрифты'), h('small', {}, 'набор и ваши')), h('span', { class: 'fn' }, String(all.filter(f => f.group !== 'reader').length))),
-      h('span', { class: 'farr', 'aria-hidden': 'true' }, h('span', { html: icon('arrow') }), h('small', {}, 'На читалку')),
-      h('button', { type: 'button', class: 'fstep' + (S.filter === 'reader' ? ' on' : ''), 'aria-pressed': String(S.filter === 'reader'),
-        title: connected ? 'Шрифты в меню читалки (system/fonts)' : 'Подключите читалку - покажу, какие шрифты на ней',
-        onclick: () => { S.filter = S.filter === 'reader' ? 'all' : 'reader'; render(); } },
-        h('span', { class: 'fic', html: icon('readers') }), h('span', { class: 'ftx' }, h('b', {}, 'На читалке'), h('small', {}, connected ? `${d ? d.name : ''} › system › fonts` : 'читалка не подключена')),
-        h('span', { class: 'fn' }, connected ? String(nReader) : '-'))),
+  // 1.19.44: «Компьютер / Читалка» - как в «Книгах» и «Комиксах» (решение 7.1)
+  const nPc = all.filter(f => f.group !== 'reader').length, onReader = S.filter === 'reader';
+  const shortDir = p => String(p || '').split(/[\\/]/).filter(Boolean).slice(-2).join('\\');
+  const flow = h('section', { class: 'flow spaces' },
+    h('div', { class: 'space', role: 'group', 'aria-label': 'Где шрифты' },
+      h('button', { type: 'button', 'aria-pressed': String(!onReader), title: 'Набор InkMaiden и ваши шрифты на компьютере', onclick: () => { if (onReader) { S.filter = 'all'; render(); } } },
+        h('span', { html: icon('pc') }), h('span', {}, h('b', {}, 'Компьютер'), h('small', {}, `${nPc} ${plural(nPc, 'шрифт', 'шрифта', 'шрифтов')} · набор и ваши`))),
+      h('button', { type: 'button', 'aria-pressed': String(onReader), disabled: !connected, title: connected ? 'Шрифты в меню читалки (system/fonts)' : 'Подключите читалку - покажу, какие шрифты на ней',
+        onclick: () => { if (!onReader) { S.filter = 'reader'; render(); } } },
+        h('span', { html: icon('readers') }), h('span', {}, h('b', {}, 'Читалка'), h('small', {}, connected ? `${nReader} ${plural(nReader, 'шрифт', 'шрифта', 'шрифтов')} · system/fonts` : `${d ? d.name : 'читалка'} не подключена`)))),
+    h('span', { class: 'space-where', title: S.data ? `Папка со шрифтами: ${S.data.dir}` : null }, h('code', {}, S.data ? shortDir(S.data.dir) : '…')),
+    h('span', { class: 'grow' }),
     h('div', { class: 'flow-tools' },
       h('button', { class: 'btn icon-only', title: 'Перечитать шрифты (и с читалки)', 'aria-label': 'Обновить', onclick: () => load() }, h('span', { html: icon('refresh') })),
       h('button', { class: 'btn icon-only flow-help', title: 'Как это работает', 'aria-label': 'Как это работает', onclick: help }, h('span', { html: icon('help') }))));
@@ -256,12 +260,13 @@ function render() {
   selAll.onchange = () => { if (selAll.checked) sendList.forEach(f => S.checked.add(f.id)); else S.checked.clear(); render(); };
   const search = h('input', { type: 'search', placeholder: 'Поиск', 'aria-label': 'Поиск', value: S.q });
   search.oninput = () => { S.q = search.value; const pos = search.selectionStart; render(); const i = root.querySelector('.search input'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } };
-  const cnt = k => all.filter(f => k === 'bad' ? f.worst !== 'ok' : f.group === k).length;
+  const cnt = k => all.filter(f => FIL[k] ? FIL[k](f) : f.group === k).length;
   const panel = h('section', { class: 'panel list-panel fp-list' },
     h('div', { class: 'list-tools' },
       h('label', { class: 'sel-all', title: 'Отметить все, которые можно отправить' }, selAll, h('span', { class: 'box', html: icon('check') })),
-      h('div', { class: 'seg', role: 'group', 'aria-label': 'Показать' }, [['all', 'Все'], ['set', 'Набор'], ['my', 'Мои'], ['bad', 'С замечаниями']].map(([k, t]) =>
-        h('button', { 'aria-pressed': String(filterKey === k), onclick: () => { S.filter = k; render(); } }, k === 'all' ? t : `${t} ${cnt(k)}`))),
+      onReader ? null : h('div', { class: 'seg', role: 'group', 'aria-label': 'Показать' }, [['all', 'Все'], ['set', 'Набор'], ['my', 'Мои'], ['queue', 'В очереди'], ['onr', 'На читалке'], ['bad', 'С замечаниями']]
+        .filter(([k]) => k === 'all' || k === filterKey || cnt(k)).map(([k, t]) =>
+        h('button', { 'aria-pressed': String(filterKey === k), onclick: () => { S.filter = k; render(); } }, k === 'all' ? `${t} ${nPc}` : `${t} ${cnt(k)}`))),
       h('span', { class: 'grow' }),
       h('label', { class: 'search' }, h('span', { html: icon('search') }), search)),
     h('div', { class: 'blist ready-list', role: 'listbox', 'aria-label': 'Шрифты' }, empty || view.map(row)),

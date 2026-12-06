@@ -1008,6 +1008,12 @@ main.js держит по контейнеру `.page-host` на раздел и
 - theme.css: stroke-width 1.9 у значков верхней панели. ui.js: новый значок type.
 - pathanim: в состоянии done у кольца .prg снимается CSS-анимация (иначе она держала его на 90 %, где стоит картинка).
 
+## 1.19.44 - Этап 7: Шрифты (решения 7.1-7.4, приняты заранее)
+- fonts.js: верх - .flow.spaces (Компьютер = S.filter 'all' без group 'reader', Читалка = 'reader'); chip() → st2
+  (removing/queue/reader/some→need/bad→err/ready); замечание проверки - note(f). FIL: bad/queue/onr.
+- Справа pathline (Компьютер › В очереди › На читалке), нет у group 'reader'; кнопки apply / danger.
+- toQueue: toast «Добавлено в очередь на читалку: N» с act «Открыть».
+
 ## 1.19.43 - Этап 6: Комиксы (решения 6.1-6.5, приняты заранее)
 - comics.js: flowBar(spaces) как у книг; serState → st2 (busy/err/need «Требуют сжатия: N»/reader/queue/ready), qd -
   сколько томов в очереди; отборы FK (серии) и VK (по папкам): wait/ready/queue/reader.
