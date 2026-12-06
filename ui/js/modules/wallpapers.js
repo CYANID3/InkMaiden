@@ -56,7 +56,7 @@ export default editorModule({
   save: api => exportNow(api, false),
   apply: async api => { if (!ready(api)) return true; return exportNow(api, true); },
   queueWork: (api, w) => Q.add(api.C, items(api, [w]), { quiet: true }),
-  tabs: api => [{ id: 'folder', label: 'Из папки', render: folderTab(api) }],
+  tabs: api => [{ id: 'folder', label: 'Из папки', icon: 'folder', render: folderTab(api) }],
   mount(api) {
     B().onWallSave = async (fileName, blob, up) => {
       const w = api.win().__pbw, ext = fileName.split('.').pop();

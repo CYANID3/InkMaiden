@@ -71,7 +71,7 @@ export const written = () => writtenSubs.forEach(f => { try { f(); } catch (e) {
  * prepare() добавляет готовое этого раздела в список (вернуть false - остаться в разделе); без prepare - просто переход.
  * Число на кнопке - сколько пунктов уже ждёт.
  */
-export function applyButton(ctx, prepare, { title } = {}) {
+export function applyButton(ctx, prepare, { title, label } = {}) {
   const n = h('i', { class: 'n' });
   let was = null;
   // 1.19.38: кнопка, которую перерисовка раздела убрала со страницы, сама отписывается при следующем изменении
@@ -86,7 +86,7 @@ export function applyButton(ctx, prepare, { title } = {}) {
       try { if ((await prepare()) === false) return; const k = list(ctx).length - was; if (told < t0) tellAdded(ctx, Math.max(0, k)); }
       catch (e) { toast(String(e.message || e)); } finally { back(); btn.disabled = false; } } },
     // без prepare кнопка только переходит в очередь на читалку - так и подписана, чтобы не путать с «На читалку» (добавить и перейти)
-    h('span', { html: icon('apply') }), prepare ? 'В очередь на читалку' : 'Открыть «На читалку»', n);
+    h('span', { html: icon('apply') }), label || (prepare ? 'В очередь на читалку' : 'Открыть «На читалку»'), n);
   let off = () => {}; draw(); off = onChange(draw); btn._off = off;
   return btn;
 }

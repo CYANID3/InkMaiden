@@ -71,7 +71,7 @@ export default editorModule({
     const q = Q.list(api.C).find(x => x.kind === 'sleep' || x.kind === 'sleep-restore');
     return [pathState(api, d), h('span', { class: 'sleep-state' }, q ? ['Ждёт в очереди на читалку: ', h('b', {}, q.label)] : s.installed ? ['Стоит: ', h('b', {}, s.installed)] : 'Стоит стандартная')];
   },
-  tabs: api => [{ id: 'backups', label: 'Резервные копии', render: backups(api) }],
+  tabs: api => [{ id: 'backups', label: 'Резервные копии', icon: 'undo', render: backups(api) }],
   single: true,
   has: api => { const w = api.win && api.win() && api.win().__pbs; return !!(w && w.has()); },
   save: api => save(api, false),

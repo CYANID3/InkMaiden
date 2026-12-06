@@ -1008,6 +1008,13 @@ main.js держит по контейнеру `.page-host` на раздел и
 - theme.css: stroke-width 1.9 у значков верхней панели. ui.js: новый значок type.
 - pathanim: в состоянии done у кольца .prg снимается CSS-анимация (иначе она держала его на 90 %, где стоит картинка).
 
+## 1.19.45 - Этап 8: Заставки, Иконка сна, Рабочий стол (решения 8.1-8.4, приняты заранее)
+- editor.js: api.worksN / api.refreshCount() (works_list при смене читалки и после сохранения) → «Мои работы · N»;
+  кнопки вкладок opt.tabs (icon) рядом; «Сохранить в «Мои работы»» - .btn (главная - applyButton); toReader в
+  «Мои работах» - toast с «Открыть» вместо перехода.
+- queue.applyButton({ label }) - своя подпись; desktop: «В очередь на читалку (N)».
+- desktop.js: maidyBox → .dk-tip строкой над списком, .split.dk-one - одна колонка.
+
 ## 1.19.44 - Этап 7: Шрифты (решения 7.1-7.4, приняты заранее)
 - fonts.js: верх - .flow.spaces (Компьютер = S.filter 'all' без group 'reader', Читалка = 'reader'); chip() → st2
   (removing/queue/reader/some→need/bad→err/ready); замечание проверки - note(f). FIL: bad/queue/onr.

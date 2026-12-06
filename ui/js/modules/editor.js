@@ -45,7 +45,7 @@ export function editorModule(opt) {
   // api.current - работа, которая сейчас открыта в редакторе (открыли из «Моих работ» или уже сохранили); её
   // пересохранение под тем же именем - обычное «Сохранить», без вопросов. Новая картинка - уже новая работа.
   api.current = null; api.currentRef = null;
-  api.markSaved = name => { api.current = name; api.currentRef = srcRef(); api.setName(name); };
+  api.markSaved = name => { api.current = name; api.currentRef = srcRef(); api.setName(name); api.refreshCount(); };
   const srcRef = () => { try { return opt.srcRef ? opt.srcRef(api) : null; } catch (e) { return null; } };
   api.resolveName = async () => {
     // в редакторе уже другая картинка: это новая работа; имя в поле осталось от прежней - его не считаем введённым
@@ -62,6 +62,8 @@ export function editorModule(opt) {
   };
   const clean = n => String(n || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
   api.refreshBar = () => drawBar();
+  // сколько работ сохранено для текущей читалки - для счётчика на «Мои работы»
+  api.refreshCount = async () => { try { api.worksN = (await api.list()).length; } catch (e) { api.worksN = null; } drawBar(); };
   api.list = () => call('works_list', { device: api.cur().id, kind: opt.kind });
 
   // как во всех разделах: заголовок с описанием сверху, все кнопки - в нижней строке, главная - справа
@@ -74,10 +76,13 @@ export function editorModule(opt) {
       outLine(api.cur().dirs[opt.kind]),
       opt.help ? h('button', { class: 'btn icon-only flow-help', title: 'Как это работает', 'aria-label': 'Как это работает', onclick: () => GUIDE.about(api.C, typeof opt.help === 'function' ? opt.help(api) : opt.help) }, h('span', { html: icon('help') })) : null,
       api.name,
-      h('button', { class: 'btn', title: `Сохранённые ${opt.what}${opt.tabs ? ', ' + opt.tabs(api).map(t => t.label.toLowerCase()).join(', ') : ''}`, onclick: () => works() }, h('span', { html: icon('folder') }), 'Мои работы'),
+      // 1.19.45 (Этап 8): «Мои работы» со счётчиком для текущей читалки; вкладки раздела («Резервные копии») - рядом
+      h('button', { class: 'btn', title: `Сохранённые ${opt.what} для ${api.cur().name}`, onclick: () => works() }, h('span', { html: icon('folder') }), 'Мои работы',
+        api.worksN ? h('span', { class: 'n' }, String(api.worksN)) : null),
+      ...(opt.tabs ? opt.tabs(api).map(t => h('button', { class: 'btn quiet', onclick: () => works(t.id) }, h('span', { html: icon(t.icon || 'undo') }), t.label)) : []),
       // без картинки сохранять нечего: кнопка неактивна, подсказка - что сделать
       (() => { let none = false; if (opt.has) { try { none = !opt.has(api); } catch (e) { none = true; } }
-        return h('button', { class: 'btn primary', disabled: none, title: none ? 'Сначала выберите картинку' : null, onclick: () => opt.save(api) }, 'Сохранить'); })(),
+        return h('button', { class: 'btn', disabled: none, title: none ? 'Сначала выберите картинку' : `Сохранить в «Мои работы» на компьютере - на читалку ничего не пишется`, onclick: () => opt.save(api) }, 'Сохранить в «Мои работы»'); })(),
       api.applyBtn);
   }
 
@@ -99,7 +104,9 @@ export function editorModule(opt) {
       for (const w of ws) { try { await call('works_delete', { device: api.cur().id, kind: opt.kind, name: w.name }); } catch (e) { toast(String(e)); } }
       load();
     };
-    const toReader = async ws => { for (const w of ws) await opt.queueWork(api, w); D.close(); api.C.show('uploads'); };
+    // как во всех разделах (решение 4.3): добавить в очередь и остаться; «Открыть» - страница «На читалку»
+    const toReader = async ws => { for (const w of ws) await opt.queueWork(api, w); D.close();
+      toast(`Добавлено в очередь на читалку: ${ws.length}`, 6000, { label: 'Открыть', run: () => api.C.show('uploads') }); };
     const draw = () => {
       const sel = list.filter(w => picked.has(w.name));
       fill(body, tileView({
@@ -113,7 +120,7 @@ export function editorModule(opt) {
         empty: h('div', { class: 'drop', style: { padding: '36px' } }, h('span', { html: icon(opt.icon) }), h('h2', {}, 'Пока пусто'), h('p', {}, `Сохранённые ${opt.what} появятся здесь - их можно открыть и поправить.`)) }));
     };
     const load = async () => {
-      try { list = await api.list(); } catch (e) { toast(String(e)); }
+      try { list = await api.list(); api.worksN = list.length; drawBar(); } catch (e) { toast(String(e)); }
       for (const n of [...picked]) if (!list.some(w => w.name === n)) picked.delete(n);
       draw();
     };
@@ -130,8 +137,8 @@ export function editorModule(opt) {
       api.head = h('header', { class: 'page-head tool-head' });
       api.bar = h('div', { class: 'actions tool-actions' });
       main.append(h('div', { class: 'tool-page' }, api.head, api.frame, api.bar));
-      drawBar();
-      api.off.push(ctx.onDevices(() => drawBar()));
+      drawBar(); api.refreshCount();
+      let devId = api.cur().id; api.off.push(ctx.onDevices(() => { const id = api.cur().id; if (id !== devId) { devId = id; api.refreshCount(); } else drawBar(); }));
       // редактор сообщает, что картинка выбрана или сменилась - «Сохранить» становится доступной
       const onSrc = () => drawBar(); addEventListener('im-src', onSrc); api.off.push(() => removeEventListener('im-src', onSrc));
       // тема - сразу во встроенный редактор (без перестройки нижней строки)
