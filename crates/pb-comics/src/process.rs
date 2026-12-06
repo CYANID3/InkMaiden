@@ -111,7 +111,10 @@ pub fn run_some(plan: &Plan, mode: RunMode, opt: Option<&PageOpt>, out: &Path, b
     for (i, it) in plan.items.iter().enumerate() {
         if cancel.is_cancelled() { break }
         if only.map(|o| !o.contains(&i)).unwrap_or(false) { continue }
-        if skip_done && mode == RunMode::Copies && is_done(&it.path, &out.join(&it.rel).join(&it.new_name)) {
+        let lib_root = if it.src.as_os_str().is_empty() { plan.root.clone() } else { it.src.clone() };
+        let lib_rel = if it.rel.is_empty() { it.new_name.clone() } else { format!("{}/{}", it.rel, it.new_name) };
+        let done_here = mode == RunMode::InPlace && lib_done(&lib_root, &lib_rel, &it.path.with_file_name(&it.new_name));
+        if skip_done && (done_here || (mode == RunMode::Copies && is_done(&it.path, &out.join(&it.rel).join(&it.new_name)))) {
             skipped += 1; report(Progress { index: i, total, name: it.new_name.clone(), status: "уже готово".into(), ok: true, in_bytes: 0, out_bytes: 0 }); continue
         }
         report(Progress { index: i, total, name: it.new_name.clone(), status: "…".into(), ok: true, in_bytes: 0, out_bytes: 0 });
@@ -129,6 +132,8 @@ pub fn run_some(plan: &Plan, mode: RunMode, opt: Option<&PageOpt>, out: &Path, b
                 std::fs::create_dir_all(&bak).map_err(|e| e.to_string())?;
                 move_file(&it.path, &bak.join(&it.file_name))?;
                 std::fs::rename(&tmp, dir.join(&it.new_name)).map_err(|e| e.to_string())?;
+                // 1.20: библиотека помнит, что том уже сжат (пока его не поменяли снаружи)
+                lib_mark(&lib_root, &lib_rel, &dir.join(&it.new_name));
                 Ok((format!("{} стр.", b.pages), b.in_bytes, b.out_bytes))
             }
             RunMode::Rename => {
@@ -152,6 +157,26 @@ pub fn run_some(plan: &Plan, mode: RunMode, opt: Option<&PageOpt>, out: &Path, b
 /// Готовая копия есть и не старше исходника
 pub fn is_done(src: &Path, dst: &Path) -> bool {
     match (std::fs::metadata(src).and_then(|m| m.modified()), std::fs::metadata(dst).and_then(|m| m.modified())) { (Ok(a), Ok(b)) => b >= a, _ => false }
+}
+
+/* 1.20: библиотека в папке программы - сжатые на месте тома записываются в <папка>\.inkmaiden\done.json */
+fn lib_manifest(root: &Path) -> std::collections::HashMap<String, (u64, u64)> {
+    std::fs::read(root.join(".inkmaiden").join("done.json")).ok().and_then(|d| serde_json::from_slice(&d).ok()).unwrap_or_default()
+}
+fn lib_stamp(p: &Path) -> Option<(u64, u64)> {
+    let m = std::fs::metadata(p).ok()?;
+    Some((m.len(), m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs()))
+}
+fn lib_key(rel: &str) -> String { rel.replace('\\', "/").to_lowercase() }
+/// том в библиотеке сжат и с тех пор не менялся
+pub fn lib_done(root: &Path, rel: &str, file: &Path) -> bool {
+    match (lib_manifest(root).get(&lib_key(rel)), lib_stamp(file)) { (Some(a), Some(b)) => *a == b, _ => false }
+}
+fn lib_mark(root: &Path, rel: &str, file: &Path) {
+    let mut m = lib_manifest(root);
+    if let Some(s) = lib_stamp(file) { m.insert(lib_key(rel), s); }
+    let d = root.join(".inkmaiden"); let _ = std::fs::create_dir_all(&d);
+    if let Ok(j) = serde_json::to_vec(&m) { let _ = std::fs::write(d.join("done.json"), j); }
 }
 
 fn move_file(a: &Path, b: &Path) -> Result<(), String> {

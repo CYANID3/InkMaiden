@@ -5,7 +5,7 @@
 import { call, pickFiles, openPath } from '../api.js';
 import { h, fill, icon, toast, dialog, plural, busy, mzEmpty } from '../ui.js';
 import * as Q from '../queue.js';
-import { rowEl, st2 } from '../upload.js';
+import { rowEl, st2, queueButton } from '../upload.js';
 import * as GUIDE from '../guide.js';
 import { pathAnim } from '../pathanim.js';
 
@@ -180,7 +180,46 @@ function row(f) {
     sub: `${GROUP[f.group]} · ${nStyles} ${plural(nStyles, 'начертание', 'начертания', 'начертаний')} · ${mb(total(f))}`,
     tip: f.note, tags: [note(f), chip(f)], menu,
     onToggle: can ? () => { S.checked.has(f.id) ? S.checked.delete(f.id) : S.checked.add(f.id); render(); } : null,
-    onClick: () => select(f.id), onOpen: () => { if (can) toQueue([f]); } });
+    onClick: () => select(f.id), onOpen: () => fontWindow(f) });
+}
+/** 1.20: окно шрифта (двойной щелчок): образец своим текстом, все начертания, какие знаки есть и каких нет,
+ *  что на читалке покажется квадратиками, как шрифт называется внутри файла */
+async function fontWindow(f) {
+  const files = f.files.filter(x => x.path), first = files.find(x => x.style === 'Regular') || files[0];
+  await loadAll(f);
+  const fam = `"${cssName(f)}", serif`;
+  let text = 'Съешь же ещё этих мягких французских булок, да выпей чаю. Ңң Өө Үү 0123456789 «—» №§';
+  const styles = ['Regular', 'Bold', 'Italic', 'BoldItalic'];
+  const have = new Set(f.files.map(x => x.style));
+  const samples = h('div', { class: 'fw-samples' });
+  const drawS = () => fill(samples, styles.map(st => h('div', { class: 'fw-s' + (have.has(st) ? '' : ' off') },
+    h('small', {}, have.has(st) ? STYLE_RU[st] : `${STYLE_RU[st]} - нет, читалка нарисует сама`),
+    h('p', { style: { fontFamily: fam, fontWeight: st.startsWith('Bold') ? 700 : 400, fontStyle: st.endsWith('Italic') ? 'italic' : 'normal' } }, text))));
+  drawS();
+  const inp = h('input', { class: 'input', value: text, 'aria-label': 'Свой текст для образца', placeholder: 'Свой текст для образца', oninput: e => { text = e.target.value || ' '; drawS(); } });
+  const cov = h('div', { class: 'fw-cov' }, h('p', { class: 'hint' }, 'Смотрю, какие знаки есть в шрифте…'));
+  call('fonts_coverage', { path: first.path }).then(r => {
+    const g = r.groups;
+    const bad = g.filter(x => x.important && x.missing.length);
+    fill(cov,
+      bad.length ? h('div', { class: 'notice err' }, h('span', { html: icon('alert') }), h('div', {}, h('b', {}, 'Часть знаков читалка покажет квадратиками'),
+        h('p', {}, bad.map(x => `${x.name.toLowerCase()}: нет ${x.missing.length}`).join('; ') + '.')))
+        : h('div', { class: 'notice ok' }, h('span', { html: icon('check') }), h('div', {}, h('b', {}, 'Для книг на русском всего хватает'), h('p', {}, 'Русские и латинские буквы, цифры и знаки препинания - все на месте.'))),
+      h('table', { class: 'fw-t' }, h('thead', {}, h('tr', {}, h('th', {}, 'Знаки'), h('th', {}, 'Есть'), h('th', {}, 'Нет в шрифте - на читалке будут квадратики'))),
+        h('tbody', {}, g.map(x => h('tr', { class: x.missing.length ? (x.important ? 'bad' : 'warn') : 'ok' },
+          h('td', {}, x.name), h('td', {}, x.missing.length ? `${x.total - x.missing.length} из ${x.total}` : `все ${x.total}`),
+          h('td', {}, x.missing.length ? h('span', { class: 'fw-miss' }, [...x.missing].map(c => c === '\u0301' ? 'а́' : c).join(' ')) : h('span', { class: 'hint' }, '-')))))),
+      h('table', { class: 'fw-t fw-names' }, h('tbody', {}, r.names.map(([k, v]) => h('tr', {}, h('td', {}, k), h('td', {}, v))),
+        h('tr', {}, h('td', {}, 'Знаков в файле'), h('td', {}, String(r.glyphs))),
+        r.axes.length ? h('tr', {}, h('td', {}, 'Переменный шрифт'), h('td', {}, `${r.axes.join(', ')} - читалка возьмёт только одну толщину`)) : null)));
+  }).catch(e => fill(cov, h('p', { class: 'hint' }, `Не получилось прочитать шрифт: ${e}`)));
+  await dialog(close => h('div', { class: 'dlg dlg-wide fw' },
+    h('h2', { style: { fontFamily: fam } }, f.fam),
+    h('p', { class: 'hint', style: { margin: 0 } }, `${GROUP[f.group]} · ${f.files.length} ${plural(f.files.length, 'файл', 'файла', 'файлов')} · ${mb(total(f))} · начертания: ${styles.filter(s => have.has(s)).map(s => STYLE_RU[s]).join(', ')}`),
+    inp, samples,
+    h('h3', {}, 'Что есть в шрифте'), cov,
+    (f.checks || []).length ? h('details', { class: 'fine' }, h('summary', {}, 'Проверка для читалки'), h('ul', {}, f.checks.map(c => h('li', {}, c.t, c.s ? h('small', { class: 'hint' }, ' - ' + c.s) : null)))) : null,
+    h('div', { class: 'dlg-foot' }, h('button', { class: 'btn primary', onclick: () => close() }, 'Закрыть'))));
 }
 function select(id) {
   S.picked = true; if (S.sel !== id) { S.sel = id; const f = fams().find(x => x.id === id); if (f && !sendFiles(f).some(x => x.style === S.style)) S.style = 'Regular'; }
@@ -199,7 +238,7 @@ function inspector() {
   const at = st === 'reader' ? 2 : st === 'queued' || st === 'removing' ? 1 : 0, steps = [f.group === 'reader' ? 'Только на читалке' : 'Компьютер', 'В очереди', 'На читалке'];
   const path = h('div', { class: 'pathline', 'aria-label': `Где сейчас: ${steps[at]}` }, steps.flatMap((t, i) => [h('span', { class: i === at ? 'on' : i < at ? 'done' : '' }, t), i < 2 ? h('span', { html: icon('right'), 'aria-hidden': 'true' }) : null]).filter(Boolean));
   const main = st === 'queued' || st === 'removing' ? h('button', { class: 'btn grow', onclick: () => unqueue(f) }, h('span', { html: icon('undo') }), 'Убрать из очереди на читалку')
-    : sendable(f) ? h('button', { class: 'btn apply grow', onclick: () => toQueue([f]) }, h('span', { html: icon('apply') }), st === 'some' ? 'Дописать на читалку' : 'В очередь на читалку')
+    : sendable(f) ? h('p', { class: 'hint grow', style: { margin: 0 } }, st === 'some' ? 'Часть начертаний уже на читалке. Остальные уйдут по кнопке «В очередь на читалку» справа внизу.' : 'На читалку уйдёт по кнопке «В очередь на читалку» справа внизу.')
     : f.files.some(x => x.on) ? h('button', { class: 'btn danger grow', onclick: () => removeFromReader(f) }, h('span', { html: icon('trash') }), 'Убрать с читалки')
     : h('button', { class: 'btn grow', disabled: true, title: 'Читалка этот шрифт не покажет - причина ниже, в «Проверке»' }, h('span', { html: icon('apply') }), 'В очередь на читалку');
   const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Начертание' }, [['Regular', 'Обычный'], ['Bold', 'Жирный'], ['Italic', 'Курсив']].map(([k, t]) =>
@@ -274,7 +313,12 @@ function render() {
       h('small', {}, 'перетащите файлы TTF или OTF в окно или нажмите - программа проверит каждый')));
   const stack = h('div', { class: 'stack busy-block' }, h('div', { class: 'split' }, panel, inspector()));
   if (S.applyBtn && S.applyBtn._off) S.applyBtn._off(); // прежняя кнопка больше не на экране - отписать
-  S.applyBtn = Q.applyButton(C, n ? () => toQueue(all.filter(f => S.checked.has(f.id))) : null, { title: n ? `Добавить отмеченные шрифты (${n}) в очередь на читалку` : 'Открыть «На читалку»' });
+  // 1.20: одна кнопка справа внизу: отмеченные шрифты - или открытый справа
+  const fsize = l => l.reduce((a, f) => a + sendFiles(f).reduce((b, x) => b + (x.size || 0), 0), 0);
+  const qplan = () => { const sel = all.filter(f => S.checked.has(f.id) && sendable(f)); if (sel.length) return { sel, n: sel.length, bytes: fsize(sel) };
+    const cur = fams().find(x => x.id === S.sel), files = cur && sendable(cur) ? [cur] : []; return { sel: null, files, n: files.length, bytes: fsize(files) }; };
+  S.applyBtn = queueButton(C, { word: ['шрифт', 'шрифта', 'шрифтов'], plan: qplan, send: q => toQueue(q.sel || q.files),
+    sub: p => p.sel ? `отмеченные: ${p.n} ${plural(p.n, 'шрифт', 'шрифта', 'шрифтов')}` : p.n ? `«${p.files[0].fam}» · ${(p.bytes / 1048576).toFixed(1).replace('.', ',')} МБ` : 'выберите шрифт слева' });
   const actions = h('div', { class: 'actions' },
     h('div', { class: 'where' }, h('button', { class: 'btn quiet', title: S.data ? `Открыть папку со шрифтами: ${S.data.dir}` : '', onclick: () => S.data && openPath(S.data.dir) }, h('span', { html: icon('folder') }), 'Папка шрифтов')),
     h('button', { class: 'btn', onclick: () => add() }, h('span', { html: icon('plus') }), 'Добавить шрифты…'),

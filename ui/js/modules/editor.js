@@ -4,7 +4,7 @@
 import { call } from '../api.js';
 import { h, fill, icon, toast, dialog, dateTime, loading, plural, nameProblem } from '../ui.js';
 import '../bridge.js';
-import { outLine } from '../upload.js';
+import { outLine, qBtn, qLabel } from '../upload.js';
 import * as Q from '../queue.js';
 import * as GUIDE from '../guide.js';
 
@@ -71,7 +71,10 @@ export function editorModule(opt) {
     if (!api.bar) return;
     fill(api.head, h('div', {}, h('h1', {}, api.module ? api.module.title : opt.title), h('p', {}, opt.desc)), ...(opt.extra ? opt.extra(api) : []));
     if (api.applyBtn && api.applyBtn._off) api.applyBtn._off();
-    api.applyBtn = Q.applyButton(api.C, () => opt.apply(api), { title: opt.applyTitle });
+    // 1.20: та же кнопка, что во всех разделах: справа внизу, под надписью - что уйдёт
+    api.applyBtn = Q.applyButton(api.C, () => opt.apply(api), { title: opt.applyTitle,
+      label: qLabel(`эта картинка · под ${api.cur().name}`) });
+    api.applyBtn.classList.add('qbtn-big');
     fill(api.bar,
       outLine(api.cur().dirs[opt.kind]),
       opt.help ? h('button', { class: 'btn icon-only flow-help', title: 'Как это работает', 'aria-label': 'Как это работает', onclick: () => GUIDE.about(api.C, typeof opt.help === 'function' ? opt.help(api) : opt.help) }, h('span', { html: icon('help') })) : null,
@@ -118,7 +121,7 @@ export function editorModule(opt) {
         actions: [
           h('button', { class: 'btn quiet', disabled: !sel.length, onclick: () => remove(sel) }, 'Удалить'),
           ...(opt.bulk || []).map(b => h('button', { class: 'btn quiet', disabled: !sel.length, onclick: () => b.run(api, sel) }, b.label)),
-          opt.single && sel.length > 1 ? null : h('button', { class: 'btn apply', disabled: !sel.length, onclick: () => toReader(sel) }, h('span', { html: icon('apply') }), 'В очередь на читалку', sel.length > 1 ? h('i', { class: 'n' }, String(sel.length)) : null)],
+          opt.single && sel.length > 1 ? null : qBtn(sel.length ? `отмеченные: ${sel.length}` : 'отметьте работу', () => sel.length ? toReader(sel) : toast('Сначала отметьте работу'))],
         empty: h('div', { class: 'drop', style: { padding: '36px' } }, h('span', { html: icon(opt.icon) }), h('h2', {}, 'Пока пусто'), h('p', {}, `Сохранённые ${opt.what} появятся здесь - их можно открыть и поправить.`)) }));
     };
     const load = async () => {

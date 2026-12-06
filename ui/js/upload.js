@@ -1,5 +1,5 @@
 // Общее для «Книг» и «Комиксов»: цепочка «Скачанное → Готовое → На читалке», списки, «Готовое - …», «На читалку».
-import { call, pickFolder, openPath } from './api.js';
+import { call, pickFolder, pickFiles, openPath } from './api.js';
 import { h, fill, icon, toast, lock, busy, menuButton, selectMenu, dialog, size, plural, maidy, mzEmpty } from './ui.js';
 import * as Q from './queue.js';
 
@@ -34,6 +34,50 @@ export async function modelReady(ctx, force = false) {
  * opts: { kind (недавние папки), title (окно выбора), src: { path, count, fresh, tip }, ready: { path, count, wait },
  *   reader: { where, count }, view, onView(id), onPick(path), onMap(), scope, settings, locked, progress }
  */
+/* ---------- 1.20: библиотека в папке программы. Всё, что лежит в InkMaiden\Books (Manga, Comics), видно в разделе и
+   правится прямо там; оригинал при первой правке - в «Бэкапы\Библиотека». Файлы сюда копируются, ваши остаются на месте. */
+export const LIB = { books: ['Books', 'книги', ['fb2', 'fb2.zip', 'epub', 'fb3', 'txt', 'pdf', 'djvu', 'mobi', 'azw3', 'rtf', 'doc', 'docx', 'chm']],
+  manga: ['Manga', 'мангу', ['cbz', 'cbr', 'cb7', 'zip', 'rar', '7z', 'pdf']], comics: ['Comics', 'комиксы', ['cbz', 'cbr', 'cb7', 'zip', 'rar', '7z', 'pdf']] };
+export const libPath = (ctx, k) => { const r = ctx.info.root, s = r.includes('\\') ? '\\' : '/'; return `${r}${s}${LIB[k][0]}`; };
+export const libShort = (ctx, k) => `InkMaiden\\${LIB[k][0]}`;
+/** скопировать файлы или папки в библиотеку; inner - содержимое папки прямо в корень библиотеки */
+export async function libAdd(ctx, k, paths, inner = false) {
+  const r = await call('library_add', { paths, dst: libPath(ctx, k), exts: LIB[k][2], inner });
+  const fail = (r.failed || []).length;
+  toast(r.copied ? `Добавлено в библиотеку: ${r.copied} ${plural(r.copied, 'файл', 'файла', 'файлов')}, ${size(r.bytes)}${r.same ? ` (${r.same} уже были)` : ''}${fail ? `. Не скопировались: ${fail}` : ''}`
+    : r.same ? `Эти файлы уже есть в библиотеке: ${r.same}` : fail ? `Не скопировались: ${fail}` : 'Подходящих файлов нет');
+  return r;
+}
+/** «+ Добавить»: файлы или папка - копией в библиотеку */
+export function libAddMenu(ctx, k, after, o = {}) {
+  return menuButton('Добавить', () => [
+    { label: 'Файлы…', hint: 'скопировать в библиотеку', onClick: async () => { const p = await pickFiles(`Добавить ${LIB[k][1]}`); if (p && p.length) { await libAdd(ctx, k, p); after(); } } },
+    { label: 'Папку…', hint: 'скопировать папкой, с вложенными', onClick: async () => { const p = await pickFolder(`Добавить ${LIB[k][1]}: папка`); if (p) { await libAdd(ctx, k, [p]); after(); } } },
+  ], { icon: 'plus', cls: o.cls || '', title: `Скопировать ${LIB[k][1]} в библиотеку программы. Ваши файлы остаются на месте` });
+}
+
+/** пустая библиотека: перетащить сюда, добавить файлы или папку, открыть в проводнике */
+export const libEmpty = (ctx, k, after, title, text) => h('section', { class: 'drop with-maidy lib-empty' }, maidy('hug', 'mz-bob'),
+  h('div', { class: 'mz-text' }, h('h2', {}, title), h('p', {}, text),
+    h('p', { class: 'hint', style: { margin: '0 0 12px' } }, h('code', {}, libPath(ctx, k))),
+    h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
+      h('button', { class: 'btn primary', onclick: async () => { const p = await pickFiles(`Добавить ${LIB[k][1]}`); if (p && p.length) { await libAdd(ctx, k, p); after(); } } }, h('span', { html: icon('plus') }), 'Добавить файлы'),
+      h('button', { class: 'btn', onclick: async () => { const p = await pickFolder(`Добавить ${LIB[k][1]}: папка`); if (p) { await libAdd(ctx, k, [p]); after(); } } }, 'Добавить папку'),
+      h('button', { class: 'btn quiet', onclick: () => openPath(libPath(ctx, k)).catch(e => toast(String(e))) }, h('span', { html: icon('folder') }), 'Открыть в проводнике'))));
+/** в прежней папке лежат файлы - один раз предложить скопировать их в библиотеку (S.libFrom, S.libAsked, S.libCount) */
+export function libImportBar(ctx, k, S, save, after) {
+  if (!S.libFrom || S.libAsked) return null;
+  if (S.libCount == null) { S.libCount = -1; call('library_count', { path: S.libFrom, exts: LIB[k][2] }).then(r => { S.libCount = r.count; after(true); }).catch(() => { S.libCount = 0; }); return null; }
+  if (S.libCount <= 0) return null;
+  const done = () => { S.libAsked = true; save(); after(true); };
+  return h('div', { class: 'fresh-bar lib-import' }, h('span', { html: icon('folder') }),
+    h('div', {}, h('b', {}, `В прежней папке «${S.libFrom.split(/[\\/]/).filter(Boolean).pop()}» - ${S.libCount} ${plural(S.libCount, 'файл', 'файла', 'файлов')}`),
+      h('small', {}, `Теперь всё живёт в ${libShort(ctx, k)}. Скопировать их туда? Ваши файлы останутся на месте.`)),
+    h('span', { class: 'grow' }),
+    h('button', { class: 'btn quiet', onclick: done }, 'Не надо'),
+    h('button', { class: 'btn', onclick: async e => { e.currentTarget.disabled = true; await libAdd(ctx, k, [S.libFrom], true); S.libAsked = true; save(); after(); } }, h('span', { html: icon('plus') }), 'Скопировать'));
+}
+
 export function flowBar(ctx, o) {
   const d = ctx.work(), short = p => String(p || '').split(/[\\/]/).filter(Boolean).pop() || p;
   const choose = async () => { const p = await pickFolder(o.title, o.src.path || ctx.srcFor(o.kind) || undefined); if (p) o.onPick(p); };
@@ -49,8 +93,14 @@ export function flowBar(ctx, o) {
       list.length ? [{ sep: 'Недавние' }, ...list.slice(0, 8).map(p => ({ label: short(p), hint: p, title: p, onClick: () => o.onPick(p) }))] : null,
     ].flat().filter(Boolean);
   }, { icon: 'folder', cls: 'icon-only', title: 'Папка с вашими файлами: обновить, открыть в проводнике, выбрать другую, добавить ещё' });
+  // 1.20: библиотека - своё меню папки: обновить, открыть, добавить (другой папки нет - всё живёт здесь)
+  const libMenu = o.lib ? menuButton('', () => [
+    { label: 'Обновить', hint: 'перечитать библиотеку - найти новые файлы', onClick: () => o.onPick(o.src.path) },
+    { label: 'Открыть в проводнике', hint: 'можно докидывать файлы прямо туда', onClick: () => openPath(o.src.path).catch(e => toast(String(e))) },
+    ...(o.extraMenu ? o.extraMenu() : []),
+  ], { icon: 'folder', cls: 'icon-only', title: 'Библиотека: обновить, открыть в проводнике' }) : null;
   // 1.19.47: старой цепочки из трёх шагов больше нет - и «Книги», и «Комиксы» на «Компьютер / Читалка»
-  return spaceBar(ctx, o, folderMenu, settingsButton);
+  return spaceBar(ctx, o, libMenu || folderMenu, settingsButton);
 }
 
 /**
@@ -73,13 +123,15 @@ function spaceBar(ctx, o, folderMenu, settingsButton) {
     o.progress != null ? h('div', { class: 'progress src-prog', role: 'progressbar', 'aria-valuenow': Math.round(Math.max(0, o.progress) * 100), 'aria-valuemin': 0, 'aria-valuemax': 100 },
       h('i', { class: o.progress < 0 ? 'indet' : '', style: { width: o.progress < 0 ? '30%' : `${Math.max(2, o.progress * 100)}%` } })) : null,
     h('div', { class: 'space', role: 'group', 'aria-label': 'Где файлы' },
-      h('button', { type: 'button', 'aria-pressed': String(o.view === 'src'), onclick: go('src'), title: sp.tip || `Ваши файлы на компьютере: ${sp.path}. Программа их не меняет.` },
-        h('span', { html: icon('pc') }), h('span', {}, h('b', {}, 'Компьютер'), h('small', {}, pc))),
+      h('button', { type: 'button', 'aria-pressed': String(o.view === 'src'), onclick: go('src'), title: sp.tip || (o.lib ? `Библиотека программы: ${sp.path}. Всё, что здесь лежит, видно в списке и правится прямо здесь` : `Ваши файлы на компьютере: ${sp.path}. Программа их не меняет.`) },
+        h('span', { html: icon('pc') }), h('span', {}, h('b', {}, o.lib ? 'Библиотека' : 'Компьютер'), h('small', {}, pc))),
       reader),
-    lock(h('span', { class: 'space-where', title: sp.path ? `Папка с вашими файлами: ${sp.path}` : null }, h('code', {}, sp.path ? short(sp.path) : 'не выбрана'), folderMenu), !!o.locked),
+    o.lib ? lock(h('span', { class: 'space-where lib', title: `Библиотека программы: ${sp.path}` }, h('span', { class: 'lib-lbl' }, 'Папка'), h('code', {}, o.lib.short), folderMenu), !!o.locked)
+      : lock(h('span', { class: 'space-where', title: sp.path ? `Папка с вашими файлами: ${sp.path}` : null }, h('code', {}, sp.path ? short(sp.path) : 'не выбрана'), folderMenu), !!o.locked),
+    o.lib && o.lib.add ? lock(o.lib.add, !!o.locked) : null,
     h('span', { class: 'grow' }),
     lock(h('div', { class: 'flow-tools' }, o.scope || null,
-      h('button', { type: 'button', class: 'btn quiet ready-btn', 'aria-pressed': String(o.view === 'ready'), onclick: () => o.onView(o.view === 'ready' ? 'src' : 'ready'),
+      o.lib ? null : h('button', { type: 'button', class: 'btn quiet ready-btn', 'aria-pressed': String(o.view === 'ready'), onclick: () => o.onView(o.view === 'ready' ? 'src' : 'ready'),
         title: `Папка «Готовое»: подготовленные копии для читалки (${rp.path}). Отсюда файлы уходят на читалку` },
         h('span', { html: icon('ready') }), 'Готовое', h('span', { class: 'n' }, String(rp.count || 0))),
       o.onHelp ? h('button', { class: 'btn icon-only flow-help', title: 'Как это работает: откуда берётся файл, куда попадает и что с ним делает программа', 'aria-label': 'Как это работает', onclick: () => o.onHelp(o.onMap) }, h('span', { html: icon('help') })) : null,
@@ -111,9 +163,9 @@ function settingsButton({ key, summary, groups }) {
 export const soft = (el, on) => { const b = el.matches && el.matches('.btn') ? el : el.querySelector('.btn.apply'); if (b) b.classList.toggle('soft', !!on); return el; };
 
 /** строка «Готовое - в папке …» с кнопкой открыть */
-export function outLine(path) {
+export function outLine(path, label = 'Папка с готовым') {
   return h('div', { class: 'where' },
-    h('button', { class: 'btn quiet', title: `Открыть папку с готовым: ${path}`, onclick: () => openPath(path).catch(e => toast(String(e))) }, h('span', { html: icon('folder') }), 'Папка с готовым'));
+    h('button', { class: 'btn quiet', title: `Открыть в проводнике: ${path}`, onclick: () => openPath(path).catch(e => toast(String(e))) }, h('span', { html: icon('folder') }), label));
 }
 
 /** пустой раздел: перетащить папку, выбрать или сразу открыть папку-источник из настроек */
@@ -130,6 +182,31 @@ export const drop = (title, text, onChoose, src, onOpen, pose = 'hug') => h('sec
  * Пока в папке готового пусто - окно: сначала сохранить (кнопкой раздела), иначе переносить нечего.
  * opts: { label, onSave - «Сохранить в папку» этого раздела, saveLabel }
  */
+/**
+ * 1.20: одна кнопка «В очередь на читалку» - всегда справа внизу раздела. Под надписью - что именно уйдёт:
+ * отмеченные (если отмечены) или все подготовленные, которых ещё нет на читалке и в очереди.
+ * plan() → { sel: [..] | null, files: [готовые файлы] , n, bytes, word: ['книга','книги','книг'] }; send(plan) - добавить
+ */
+/** надпись кнопки очереди - одна на всю программу: «В очередь на читалку» и под ней что уйдёт */
+export const qLabel = sub => h('span', { class: 'qb-t' }, h('b', {}, 'В очередь на читалку'), h('small', {}, sub));
+/** любая кнопка «В очередь на читалку» - одного вида (оливковая, значок, две строки); пусто - подсказка, а не серая кнопка */
+export function qBtn(sub, run, title) {
+  return h('button', { class: 'btn apply qbtn-big', title: title || `В очередь на читалку: ${sub}`, onclick: run }, h('span', { html: icon('apply') }), qLabel(sub));
+}
+export function queueButton(ctx, { plan, send, word, sub: subOf }) {
+  const p = plan(), w = word || ['файл', 'файла', 'файлов'];
+  const sub = subOf ? subOf(p) : p.sel ? `отмеченные: ${p.n} ${plural(p.n, ...w)} · ${size(p.bytes)}`
+    : p.n ? `готовые: ${p.n} ${plural(p.n, ...w)} · ${size(p.bytes)}` : 'готового пока нет';
+  const b = Q.applyButton(ctx, async () => {
+    const q = plan();
+    if (!q.sel && !q.n) { toast('Готового пока нет: отметьте файлы или нажмите «Подготовить»'); return false; }
+    await send(q);
+  }, { title: `Добавить в очередь на читалку: ${sub}. Записать - на странице «На читалку» вверху справа`,
+    label: qLabel(sub) });
+  b.classList.add('qbtn-big');
+  return b;
+}
+
 export function toQueue(ctx, kind, opts = {}) {
   if (typeof opts === 'string') opts = { label: opts };
   // у «Комиксов» готовое лежит в двух папках (Manga и Comics) - opts.kinds

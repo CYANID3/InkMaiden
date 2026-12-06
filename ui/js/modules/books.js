@@ -9,18 +9,19 @@ import { call, on, pickFolder, openPath } from '../api.js';
 import { $, h, fill, icon, size, plural, toast, dialog, busy, lock, loading, menuButton, selectMenu, mzEmpty, skelRows } from '../ui.js';
 import * as CV from '../covers.js';
 import * as GUIDE from '../guide.js';
-import { trail as trailView, moreRows, listLimit, LIST_STEP, flowBar, modelReady, outLine, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, stateChip2, stateKey, st2, shortDate, buildTree, treeRows, treeTwisty, soft } from '../upload.js';
+import { trail as trailView, moreRows, listLimit, LIST_STEP, flowBar, modelReady, outLine, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, stateChip2, stateKey, st2, shortDate, buildTree, treeRows, treeTwisty, soft, queueButton, libPath, libShort, libAdd, libAddMenu, libEmpty, libImportBar } from '../upload.js';
 import { whereDrawer } from '../where.js';
 import { optRow, ctlRow } from '../help.js';
 import { epubFromPage, fb2FromPage, makeEditable, editCmd, editState } from '../textedit.js';
 import * as Q from '../queue.js';
 
-const DEF = { root: '', scope: '', groupBy: 'dirs', skipDone: true, txt: true, niceNames: true, inPlaceNames: 'keep', outNames: {}, covers: true, replace: false, unlink: true, style: 'Табло', bySeries: true, categories: null, overrides: {}, images: {}, looks: {} };
+const DEF = { root: '', scope: '', groupBy: 'dirs', skipDone: true, txt: true, niceNames: true, inPlaceNames: 'keep', outNames: {}, covers: true, replace: false, unlink: true, style: 'Табло', bySeries: true, categories: null, overrides: {}, images: {}, looks: {}, libFrom: '', libAsked: false };
 let C, S, root, unsub = [];
 
 const cfg = () => ({ style: S.style, bySeries: S.bySeries, categories: S.categories, overrides: S.overrides });
 const screen = () => { const sc = C.work().reader.screen; return { W: sc.width, H: sc.height, gray: !sc.color }; };
-const outDir = () => C.work().dirs.books;
+// 1.20: книги правятся прямо в библиотеке - «готовое» и есть сама библиотека
+const outDir = () => S.root || libPath(C, 'books');
 const ed = i => { const e = S.ed[i] || (S.ed[i] = { meta: {}, parts: {}, image: null }); if (!e.drop) e.drop = {}; return e; };
 // своя картинка-обложка: файл на компьютере (переживает «Обновить» и перезапуск) - ключ по папке и пути книги
 const devKey = () => { const w = C.work(); return w ? `${w.code}|${w.id}|${w.connected || ''}|${JSON.stringify(w.dirs || {})}|${JSON.stringify(w.readerDirs || {})}` : ''; };
@@ -82,9 +83,6 @@ export default {
   id: 'books', title: 'Книги', hint: 'обложки, ссылки, TXT', icon: 'books',
   // вернулись в раздел - обновить «Готовое» (могли сохранить или удалить файлы)
   show() {
-    // папку поменяли в «Настройки» → «Папки» - открыть её
-    const want = (C.config.books || {}).root;
-    if (S && !S.busy && want && want !== S.root) { scan(want); return; }
     // готовое на диске сверяем не чаще раза в 15 с: частые переходы между разделами не гоняют диск
     if (S && S.items.length && !S.busy && Date.now() - (S.readyCheckedAt || 0) > 15000) refreshReady();
   },
@@ -107,12 +105,18 @@ export default {
     // запись закончилась - сразу сверить, что теперь на читалке (раньше - только через 15 с после возврата)
     unsub.push(Q.onWritten(ctx.live(root, () => { S.readyCheckedAt = 0; if (root.isConnected && S.items.length && !S.busy) refreshReady(); })));
     await CV.ready();
+    // 1.20: всё живёт в библиотеке InkMaiden\Books; прежняя папка - только чтобы один раз предложить копирование
+    const lib = libPath(C, 'books');
+    if (S.root && S.root !== lib && !S.libFrom) S.libFrom = S.root;
+    S.root = lib; save();
+    await call('library_add', { paths: [], dst: lib, exts: [] }).catch(() => {});
     render();
-    if (S.root) scan(S.root, true);
+    scan(S.root, true);
   },
-  drop(paths) { if (root && root.isConnected && !S.busy) scan(paths[0]); },
-  // из приветствия: открыть выбранную там папку
-  open(p) { if (S && !S.busy) scan(p); },
+  // перетащили файлы или папки - копией в библиотеку
+  drop(paths) { if (root && root.isConnected && !S.busy) libAdd(C, 'books', paths).then(() => scan(S.root)).catch(e => toast(String(e))); },
+  // из приветствия: выбранную там папку - копией в библиотеку
+  open(p) { if (S && !S.busy) libAdd(C, 'books', [p], true).then(() => scan(S.root)).catch(e => toast(String(e))); },
   hover(v) { const d = root && $('.drop', root); if (d) d.classList.toggle('hot', v); },
   unmount() { unsub.forEach(u => typeof u === 'function' && u()); unsub = []; if (S) S.stop = true; closeBook(); },
 };
@@ -134,11 +138,11 @@ function render() {
   const keep = ['.blist', '.inspector'].map(sel => [sel, $(sel, root) ? $(sel, root).scrollTop : 0]);
   fill(root,
     h('header', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Книги'),
-      h('p', {}, 'Обложки и названия для книг. Ваши файлы не меняются.'))),
-    S.root ? flow() : null,
-    S.root ? inPlaceBar() : null,
-    S.root ? null
-      : drop('Перетащите папку с книгами', 'FB2, FB2.ZIP, EPUB, FB3 и TXT, вложенные папки тоже', choose, C.srcFor('books'), p => scan(p)),
+      h('p', {}, 'Библиотека книг: всё, что лежит в InkMaiden\\Books, видно здесь и правится прямо там.'))),
+    flow(),
+    libImportBar(C, 'books', S, save, again => again ? render() : scan(S.root)),
+    S.scanned && !S.items.length && S.busy !== 'scan'
+      ? libEmpty(C, 'books', () => scan(S.root), 'Библиотека пуста', 'Перетащите сюда книги или папку - они скопируются в библиотеку программы. FB2, FB2.ZIP, EPUB, FB3 и TXT, вложенные папки тоже. Ваши файлы останутся на месте.') : null,
     // первое сканирование - та же карточка с Мэйди, что при сохранении (с полосой «N из M», когда число книг известно)
     S.busy === 'scan' && !S.items.length ? busy(h('section', { class: 'panel scan-wait' }, skelRows(7)), scanMsg()) : null,
     // одна плашка на весь блок: при сканировании размыто всё, при сохранении - всё, кроме нижней строки с ходом и «Остановить»
@@ -179,6 +183,7 @@ function flow() {
     src: { path: S.root, count: scoped().length, fresh: S.ready.length ? fresh().length : 0, tip: `${S.root}\n${summary()}` },
     ready: { path: outDir(), count: S.ready.length, wait: checked ? S.ready.length - on : 0 },
     reader: onReaderRoot() != null ? { where: S.root.replace(/^[A-Za-z]:\\?/, '') || 'корень', count: null } : { where: d.readerDirs.books, count: conn ? on : null },
+    lib: { short: libShort(C, 'books'), add: libAddMenu(C, 'books', () => scan(S.root)) },
     onPick: p => scan(p), onMap: () => whereDrawer(C, 'books'),
     onHelp: more => { const at = onReaderRoot(); GUIDE.hint(C, at != null ? 'inplace' : 'books', at != null ? { src: at || 'корень' } : { ready: outDir().split(/[\\/]/).slice(-2).join('\\'), reader: d.readerDirs.books }, more); },
     // подпапка: список и сохранение - только в ней (остальное не трогается)
@@ -411,8 +416,7 @@ function listPanel() {
       note: skipped() ? h('small', { class: 'hint skip-note', style: { margin: 0 }, title: 'Эти форматы программа не меняет и в готовое не кладёт' }, skipped()) : null,
       extra: groupSeg(), q: S.q, onQ: v => { S.q = v; render(); }, all: { keys: () => visible().filter(i => !i.error).map(i => i.index), sel, onChange: render } }),
     picked.length ? selBar({ count: picked.length, bytes: picked.reduce((a, it) => a + (it.size || 0), 0), onClear: () => { sel.clear(); render(); },
-      actions: [h('button', { class: 'btn quiet', disabled: !!S.busy, title: 'Подготовить только выбранные (даже если они уже готовы): копии лягут в «Готовое»', onclick: () => run({ list: picked }) }, h('span', { html: icon('wand') }), `Подготовить (${picked.length})`),
-        h('button', { class: 'btn apply', disabled: !!S.busy, title: 'Подготовить выбранные и добавить их в очередь на читалку', onclick: () => sendSrc(picked) }, h('span', { html: icon('apply') }), `В очередь на читалку (${picked.length})`)] }) : null,
+      actions: [h('button', { class: 'btn quiet', disabled: !!S.busy, title: 'Подготовить только выбранные (даже если они уже готовы), прямо в библиотеке', onclick: () => run({ list: picked }) }, h('span', { html: icon('wand') }), `Подготовить (${picked.length})`)] }) : null,
     h('div', { class: 'blist ready-list', role: 'listbox', 'aria-label': 'Книги' },
       rows.length && S.groupBy === 'grid' ? h('div', { class: 'btiles' }, rows.slice(0, lim).map(bookTile))
       : rows.length && dirsOn() ? bookTree(rows, bookRow, sel, multi, RL)
@@ -439,7 +443,7 @@ function listPanel() {
           tags: [...tags(it).childNodes],
           menu: [{ label: 'Открыть книгу', onClick: () => openBook(it.index) },
             { label: 'Показать в папке', hint: 'ваш файл в проводнике', onClick: () => openPath(`${S.root}/${it.rel}`.replace(/\//g, '\\')).catch(e => toast(String(e))) },
-            it.error ? null : { label: 'Подготовить только её', hint: 'копия в «Готовое», даже если уже готова', onClick: () => run({ list: [it] }) }].filter(Boolean),
+            it.error ? null : { label: 'Подготовить только её', hint: 'заново, даже если уже готова', onClick: () => run({ list: [it] }) }].filter(Boolean),
           onToggle: () => { sel.has(it.index) ? sel.delete(it.index) : sel.add(it.index); render(); },
           onClick: () => select(it.index), onOpen: () => openBook(it.index) });
         el.dataset.i = it.index; return el; }
@@ -467,7 +471,7 @@ function bookTree(rows, bookRow, sel, multi, RL) {
         tags: [(() => { const need = k.all.filter(i => !i.error && FK.need(keyOf(i))).length;
           if (need) return h('span', { class: 'st2 need', title: `Подготовлено ${saved} из ${n}${edits ? `, с правками ${edits}` : ''}` }, h('span', { html: icon('wand') }), `Требуют обработки: ${need}`);
           return conn && onR === n ? st2('reader', `Все ${n} на читалке`) : st2('ready', `Подготовлено ${saved} из ${n}${conn ? `, на читалке ${onR}` : ''}`); })()],
-        menu: [{ label: 'Подготовить папку', hint: `${its.length}: копии в «Готовое»`, onClick: () => run({ list: its }) },
+        menu: [{ label: 'Подготовить папку', hint: `${its.length}: подготовить в библиотеке`, onClick: () => run({ list: its }) },
           { label: 'В очередь на читалку', hint: 'подготовить и добавить в очередь', onClick: () => sendSrc(its) },
           { label: 'Показать в папке', onClick: () => openPath(`${S.root}/${k.parts.join('/')}`.replace(/\//g, '\\')).catch(e => toast(String(e))) }],
         onToggle: () => { if (allSel) its.forEach(i => sel.delete(i.index)); else its.forEach(i => sel.add(i.index)); render(); },
@@ -481,6 +485,17 @@ function editFromReady(f) {
   S.view = 'src'; S.readyCur = null; S.sel = it.index; render(); openBook(it.index);
 }
 /** выбранные из «Ваших файлов» → сохранить и сразу в очередь на читалку */
+/** что уйдёт по «В очередь на читалку»: отмеченные - или все подготовленные, которых нет на читалке и в очереди */
+function queuePlan() {
+  const sel = S.srcSel && S.srcSel.size ? scoped().filter(it => S.srcSel.has(it.index) && !it.error) : null;
+  if (sel && sel.length) return { sel, n: sel.length, bytes: sel.reduce((a, it) => a + (it.size || 0), 0) };
+  const files = S.ready.filter(f => f.onReader !== 'same' && !isQueued(f) && (!S.scope || inScope(String(f.rel).replace(/\\/g, '/').split('/').slice(0, -1).join('/'), S.scope)));
+  return { sel: null, files, n: files.length, bytes: files.reduce((a, f) => a + (f.size || 0), 0) };
+}
+async function queueSend(q) {
+  if (q.sel) { await sendSrc(q.sel); if (S.srcSel) S.srcSel.clear(); render(); return; }
+  await Q.add(C, q.files.map(f => readerItem(f)), { quiet: true });
+}
 async function sendSrc(list) {
   await run({ list });
   await refreshReady();
@@ -567,7 +582,7 @@ function summaryCard() {
   const NAME = { need: 'Требуют обработки', ready: 'Готовы к передаче', queue: 'В очереди', reader: 'На читалке', broken: 'Не открываются' };
   const keys = Object.keys(NAME).filter(k => by[k]);
   return h('aside', { class: 'panel inspector' }, h('div', { class: 'insp-sum' },
-    h('div', {}, h('div', { class: 'big' }, `${n} ${plural(n, 'книга', 'книги', 'книг')}`), h('small', { class: 'hint' }, S.scope ? `в подпапке «${S.scope.split('/').pop()}»` : 'в папке на компьютере')),
+    h('div', {}, h('div', { class: 'big' }, `${n} ${plural(n, 'книга', 'книги', 'книг')}`), h('small', { class: 'hint' }, S.scope ? `в подпапке «${S.scope.split('/').pop()}»` : 'в библиотеке')),
     h('div', { class: 'sbar', 'aria-hidden': 'true' }, keys.map(k => h('i', { style: { width: `${100 * by[k] / Math.max(1, n)}%`, background: COL[k] } }))),
     h('div', { class: 'legend' }, keys.map(k => h('button', { type: 'button', title: 'Показать только их', onclick: () => { S.filter = k === 'broken' ? 'err' : k; render(); } },
       h('i', { style: { background: COL[k] } }), NAME[k], h('b', {}, String(by[k]))))),
@@ -585,8 +600,8 @@ function inspector() {
   const main = it.error ? null
     : k === 'need' || k === 'edit' ? [h('button', { class: 'btn primary', disabled: busyNow, onclick: () => run({ list: [it] }) }, h('span', { html: icon('wand') }), 'Подготовить'),
         h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => openBook(it.index) }, h('span', { html: icon('books') }), 'Открыть книгу'),
-          h('button', { class: 'btn quiet', disabled: busyNow, onclick: () => sendSrc([it]) }, h('span', { html: icon('apply') }), 'Подготовить и в очередь'))]
-    : k === 'ready' ? [h('button', { class: 'btn apply', disabled: busyNow, onclick: () => Q.addAndGo(C, [readerItem(r)]) }, h('span', { html: icon('apply') }), 'В очередь на читалку'),
+          )]
+    : k === 'ready' ? [h('p', { class: 'hint', style: { margin: 0 } }, 'Готова. На читалку уйдёт по кнопке «В очередь на читалку» справа внизу.'),
         h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => openBook(it.index) }, h('span', { html: icon('books') }), 'Открыть книгу'))]
     : k === 'queue' ? [h('button', { class: 'btn', onclick: () => C.show('uploads') }, h('span', { html: icon('apply') }), 'Открыть «На читалку»'),
         h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => openBook(it.index) }, h('span', { html: icon('books') }), 'Открыть книгу'))]
@@ -659,12 +674,12 @@ async function openReady(f) {
 function actions() {
   const saveFirst = !S.items.length || fresh().length > 0;
   return h('div', { class: 'actions' },
-    outLine(outDir()),
+    outLine(outDir(), 'Папка библиотеки'),
     S.busy === 'run' ? h('div', { class: 'run-prog' }, h('small', {}, `${Object.values(S.status).filter(x => x.ok != null).length} из ${S.runTotal}`),
       h('div', { class: 'progress' }, h('i', { style: { width: `${100 * progress()}%` } }))) : null,
     S.busy === 'run' ? h('button', { class: 'btn', onclick: () => { S.stop = true; } }, 'Остановить')
-      : h('button', { class: 'btn' + (saveFirst ? ' primary' : ''), disabled: !!S.busy, onclick: run, title: S.scope ? `Только книги из подпапки ${S.scope}` : null }, h('span', { html: icon('wand') }), S.scope ? `Подготовить «${S.scope.split('/').pop()}»` : 'Подготовить'),
-    soft(lock(toQueue(C, 'books', { saveLabel: 'Подготовить', onSave: run, missing: () => missingNow(), items: () => onReaderRoot() == null ? null : S.ready.map(f => readerItem(f)) }), !!S.busy), saveFirst));
+      : h('button', { class: 'btn', disabled: !!S.busy, onclick: run, title: S.scope ? `Только книги из подпапки ${S.scope}` : null }, h('span', { html: icon('wand') }), S.scope ? `Подготовить «${S.scope.split('/').pop()}»` : 'Подготовить'),
+    lock(queueButton(C, { word: ['книга', 'книги', 'книг'], plan: queuePlan, send: queueSend }), !!S.busy));
 }
 
 /* ================================================================ подробное окно книги */
@@ -908,7 +923,7 @@ async function scan(path, quiet) {
     save(); C.remember('books', path);
   } catch (e) { if (!quiet) toast(String(e)); S.items = []; S.sel = -1; }
   if (S.scope && !S.items.some(i => inScope(dirOf(i), S.scope))) S.scope = '';
-  S.busy = false; render();
+  S.busy = false; S.scanned = true; render();
   refreshReady();
 }
 /** что уже сохранено и что лежит в папке готового */
@@ -923,6 +938,8 @@ async function refreshReady() {
   const done = await call('books_done', { out, names: S.items.map(it => outRel(it).split('/').pop()) }).catch(() => []);
   if (items !== S.items) return;
   S.done = new Set(done); S._plan = null;
+  // библиотека: в «готовом» - только подготовленные книги (остальные лежат там же, но ещё требуют обработки)
+  if (outDir() === S.root) { const ok = new Set(done.map(i => S.items[i] ? outRel(S.items[i]).toLowerCase() : '')); S.ready = S.ready.filter(f => ok.has(nrmRel(f.rel).toLowerCase())); }
   // книги на самой читалке: сверка с папкой книг на читалке ни при чём - «на читалке» значит,
   // что на месте исходной уже лежит готовая (тот же размер); иначе - «сохранено», ждёт записи
   if (onReaderRoot() != null) { const by = new Map(S.items.map(it => [readyKey(it), it]));

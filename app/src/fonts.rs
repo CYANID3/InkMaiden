@@ -194,6 +194,17 @@ pub fn fonts_bytes(app: tauri::State<App>, path: String) -> Result<tauri::ipc::R
     std::fs::read(&p).map(tauri::ipc::Response::new).map_err(|e| e.to_string())
 }
 
+/// 1.20: что есть в файле шрифта: наборы знаков, имена, число знаков (для окна шрифта по двойному щелчку)
+#[tauri::command(async)]
+pub fn fonts_coverage(app: tauri::State<App>, path: String) -> Result<pb_core::fonts::Coverage, String> {
+    let p = PathBuf::from(&path);
+    if !is_font(&p) || p.components().any(|c| matches!(c, std::path::Component::ParentDir)) { return Err("Это не файл шрифта.".into()) }
+    let mine = p.starts_with(base(&app));
+    let reader = p.parent().map(|d| d.ends_with(Path::new("system").join("fonts"))).unwrap_or(false);
+    if !mine && !reader { return Err("Файл вне папок шрифтов.".into()) }
+    pb_core::fonts::coverage(&std::fs::read(&p).map_err(|e| e.to_string())?)
+}
+
 /// Убрать шрифты с читалки (из очереди «На читалку»): каждый файл сначала копируется в «Бэкапы\Шрифты» на компьютере
 #[tauri::command(async)]
 pub fn fonts_reader_remove(app: tauri::State<App>, device: String, files: Vec<String>) -> Result<Vec<String>, String> {

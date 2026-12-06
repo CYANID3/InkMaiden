@@ -11,7 +11,7 @@
    ===================================================================================================================== */
 
 :root {
-  --top-h: 56px;
+  --top-h: 46px;
   --sheet: var(--card);
   --elev-1: 0 0 0 1px rgba(29,30,23,.05), 0 1px 2px rgba(29,30,23,.06), 0 4px 14px -8px rgba(29,30,23,.14);
   --elev-2: 0 0 0 1px rgba(29,30,23,.06), 0 18px 40px -16px rgba(29,30,23,.35);
@@ -648,14 +648,14 @@ dialog:has(.upd-dlg) { width: min(540px, 92vw); }
 /* плитки: одинаковые; у обработки - волшебная палочка и подсветка, у читалки - рамка как у экрана */
 .pa-tile { position: absolute; top: calc(var(--cy) - 52px); width: 104px; height: 104px; margin-left: -52px; box-sizing: border-box; border-radius: 18px; background: var(--card); border: 2px solid transparent; display: grid; place-items: end center; padding-bottom: 7px; color: var(--muted); box-shadow: var(--elev-1); }
 .pa-tile svg { width: 16px; height: 16px; display: block; }
-.pa-tile.st1 { left: var(--x1); } .pa-tile.st2 { left: var(--x2); } .pa-tile.st3 { left: var(--x3); } .pa-tile.st4 { left: var(--x4); }
+.pa-tile.st1 { left: var(--x1); } .pa-tile.stb { left: var(--x2); } .pa-tile.st3 { left: var(--x3); } .pa-tile.st4 { left: var(--x4); }
 .pa-tile.bench { border: 2px dashed var(--line-strong); background: transparent; box-shadow: none; animation: pa-glow var(--pa-t) infinite; }
 @keyframes pa-glow { 0%, 19% { border-color: var(--line-strong); color: var(--muted); background: transparent } 22%, 44% { border-color: var(--olive); color: var(--olive-strong); background: var(--olive-wash) } 48%, 100% { border-color: var(--line-strong); color: var(--muted); background: transparent } }
 .pa-tile.reader { border: 3px solid var(--ink-2); border-radius: 14px; width: 84px; margin-left: -42px; }
 .pa-tile.bak { border: 2px dashed var(--line-strong); background: transparent; box-shadow: none; }
 .pa-cap { position: absolute; top: calc(var(--cy) + 62px); width: 23%; transform: translateX(-50%); display: grid; justify-items: center; text-align: center; gap: 3px; font-size: 14px; }
 .pa-cap b { font-weight: 600; } .pa-cap small { color: var(--ink-2); font-size: 12.5px; line-height: 1.35; overflow-wrap: anywhere; }
-.pa-cap.st1 { left: var(--x1); } .pa-cap.st2 { left: var(--x2); } .pa-cap.st3 { left: var(--x3); } .pa-cap.st4 { left: var(--x4); }
+.pa-cap.st1 { left: var(--x1); } .pa-cap.stb { left: var(--x2); } .pa-cap.st3 { left: var(--x3); } .pa-cap.st4 { left: var(--x4); }
 /* файл: книга или том; у готового - обложка. Всегда в центре плитки */
 .pa-item { position: absolute; top: calc(var(--cy) - 28px); left: var(--x1); width: 42px; height: 56px; margin-left: -21px; box-sizing: border-box; border-radius: 5px; border: 0; background: #fff; display: grid; place-items: end center; padding-bottom: 4px; overflow: hidden; color: #777; font-size: 10px; font-weight: 700; z-index: 2; box-shadow: inset 0 0 0 1px var(--line-strong), 0 2px 6px rgba(0,0,0,.12); }
 .pa-cv { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; display: grid; align-content: center; justify-items: center; gap: 2px; padding: 3px; background: #3a6fb0; color: #fff; text-align: center; font-style: normal; }
@@ -1411,3 +1411,34 @@ dialog:has(.tpl-list) .dlg-foot { position: sticky; bottom: -20px; margin: 0 -26
 .ser-cov svg { width: 24px; height: 24px; }
 .ser-cov img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .btile > small.btile-fmt { margin-top: -2px; }
+
+/* 1.20: «В очередь на читалку» - всегда справа внизу, под надписью - что уйдёт */
+.btn.qbtn-big { height: auto; min-height: 44px; padding-block: 6px; text-align: left; }
+.btn.qbtn-big .qb-t { display: grid; line-height: 1.2; }
+.btn.qbtn-big .qb-t b { font-weight: 600; }
+.btn.qbtn-big .qb-t small { font-size: var(--t-cap); font-weight: 400; opacity: .82; white-space: nowrap; }
+.space-where.lib .lib-lbl { font-size: var(--t-cap); color: var(--muted); margin-right: 2px; }
+
+/* 1.20: окно шрифта */
+dialog:has(.fw) { width: min(880px, 90vw); }
+.dlg.fw { max-height: 86vh; overflow: auto; display: grid; gap: 12px; }
+.fw h3 { margin: 6px 0 0; font-size: var(--t-title); }
+.fw-samples { display: grid; gap: 10px; max-height: 34vh; overflow: auto; }
+.fw-s small { color: var(--muted); font-size: var(--t-cap); }
+.fw-s p { margin: 2px 0 0; font-size: 22px; line-height: 1.35; overflow-wrap: anywhere; }
+.fw-s.off p { opacity: .35; }
+.fw-t { width: 100%; border-collapse: collapse; font-size: var(--t-small); }
+.fw-t th, .fw-t td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.fw-t th { color: var(--muted); font-weight: 500; }
+.fw-t tr.bad td:first-child { color: var(--err); font-weight: 600; }
+.fw-t tr.warn td:first-child { color: var(--warn); }
+.fw-miss { font-size: 16px; letter-spacing: .08em; overflow-wrap: anywhere; }
+.fw-names { margin-top: 6px; } .fw-names td:first-child { color: var(--muted); width: 220px; }
+.fw .notice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: var(--r-2); }
+.fw .notice.err { background: var(--err-wash); } .fw .notice.ok { background: var(--ok-wash); }
+.fw .notice svg { width: 18px; height: 18px; } .fw .notice p { margin: 2px 0 0; font-size: var(--t-small); }
+/* одинаковая ширина у всех кнопок очереди: подпись снизу может быть разной, кнопка - нет */
+.btn.qbtn-big { width: 272px; min-width: 272px; justify-content: flex-start; flex: none; }
+.btn.qbtn-big .qb-t { min-width: 0; flex: 1; }
+.btn.qbtn-big .qb-t small { overflow: hidden; text-overflow: ellipsis; }
+.btn.qbtn-big .n { margin-left: auto; }

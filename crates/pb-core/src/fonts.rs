@@ -44,6 +44,39 @@ pub fn analyze(data: &[u8]) -> Info {
     i
 }
 
+/// 1.20: окно шрифта - какие наборы знаков в нём есть, чего нет, как он называется внутри
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct Group { pub name: &'static str, pub total: usize, pub missing: String, pub important: bool }
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct Coverage { pub groups: Vec<Group>, pub names: Vec<(String, String)>, pub glyphs: u16, pub axes: Vec<String> }
+const GROUPS: [(&str, &str, bool); 10] = [
+    ("Русские буквы", CYR, true),
+    ("Латинские буквы", "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", true),
+    ("Цифры", "0123456789", true),
+    ("Знаки препинания", ".,:;!?…-–—()[]«»„“”'\"/", true),
+    ("Кыргызские и казахские буквы", "ҢңӨөҮүӘәҒғҚқҰұҺһІі", false),
+    ("Украинские и белорусские буквы", "ЄєІіЇїҐґЎў", false),
+    ("Буквы с ударениями (европейские)", "ÀÁÂÄÇÈÉÊËÌÍÎÏÑÒÓÔÖÙÚÛÜßàáâäçèéêëìíîïñòóôöùúûü", false),
+    ("Греческие буквы", "ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩαβγδεζηθικλμνξοπρστυφχψω", false),
+    ("Знаки и символы", "№§°±×÷€$%&*@#©®™•·→←", false),
+    ("Ударение в словарях (комбинируемый знак)", "\u{0301}", false),
+];
+pub fn coverage(data: &[u8]) -> Result<Coverage, String> {
+    let face = ttf_parser::Face::parse(data, 0).map_err(|e| format!("Шрифт не читается: {e:?}"))?;
+    let groups = GROUPS.iter().map(|(n, chars, imp)| Group { name: n, total: chars.chars().count(),
+        missing: chars.chars().filter(|c| face.glyph_index(*c).is_none()).collect(), important: *imp }).collect();
+    let label = |id: u16| match id { 1 => "Семейство", 2 => "Начертание", 4 => "Полное имя", 5 => "Версия", 8 => "Изготовитель", 9 => "Автор", 13 => "Лицензия", 16 => "Типографское семейство", 17 => "Типографское начертание", _ => "" };
+    let mut names: Vec<(String, String)> = vec![];
+    for id in [1u16, 2, 16, 17, 4, 8, 9, 5, 13] {
+        if let Some(v) = face.names().into_iter().filter(|n| n.name_id == id).find_map(|n| n.to_string()) {
+            let v: String = v.trim().chars().take(240).collect();
+            if !v.is_empty() && !names.iter().any(|(_, x)| *x == v) { names.push((label(id).to_string(), v)) }
+        }
+    }
+    let axes = face.variation_axes().into_iter().map(|a| format!("{} {}-{}", a.tag, a.min_value, a.max_value)).collect();
+    Ok(Coverage { groups, names, glyphs: face.number_of_glyphs(), axes })
+}
+
 /// Имя файла на читалке: одно семейство - одно имя, «PTSerif-Bold.ttf»
 pub fn target(family: &str, style: &str, ext: &str) -> String {
     let fam: String = family.chars().filter(|c| c.is_alphanumeric() || *c == '_').collect();

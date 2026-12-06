@@ -72,11 +72,16 @@ pub async fn books_process(h: AppHandle, args: ProcessArgs) -> Result<Value, Str
     let book = book(&h.state::<App>(), args.index)?;
     let cover = match args.cover { Some(c) => Some(base64::engine::general_purpose::STANDARD.decode(c).map_err(|e| e.to_string())?), None => None };
     if let Some(n) = &args.name { if !pb_books::scan::safe_name(n) { return Err(format!("Неподходящее имя файла: {n}")) } }
-    if args.skip_done && pb_books::scan::is_done_as(&book, &PathBuf::from(&args.out), args.name.as_deref()) { return Ok(json!({ "skipped": true, "rel": pb_books::scan::out_rel(&book, args.name.as_deref()), "links": 0, "bytes": 0 })) }
-    let backup = (!args.device.is_empty()).then(|| crate::backups::dir(&h.state::<App>(), &args.device).join(crate::backups::BOOKS));
+    let out = PathBuf::from(&args.out);
+    // 1.20: книга лежит прямо в out (библиотека в папке программы) - правится на месте, оригинал один раз - в «Бэкапы\Библиотека»
+    let in_place = pb_books::scan::is_in_place(&book, &out);
+    let done = if in_place { pb_books::scan::is_done_in_place(&book, &out, args.name.as_deref()) } else { pb_books::scan::is_done_as(&book, &out, args.name.as_deref()) };
+    if args.skip_done && done { return Ok(json!({ "skipped": true, "rel": pb_books::scan::out_rel(&book, args.name.as_deref()), "links": 0, "bytes": 0 })) }
+    let backup = if in_place { Some(h.state::<App>().root.join("Бэкапы").join("Библиотека").join("Книги")) }
+        else { (!args.device.is_empty()).then(|| crate::backups::dir(&h.state::<App>(), &args.device).join(crate::backups::BOOKS)) };
     tauri::async_runtime::spawn_blocking(move || {
         // сбой на одной книге - её ошибка, а не падение всей обработки
-        let job = Job { cover, unlink: args.unlink, meta: args.meta, parts: args.parts, backup, out_name: args.name, ..Default::default() };
+        let job = Job { cover, unlink: args.unlink, meta: args.meta, parts: args.parts, backup, out_name: args.name, in_place, ..Default::default() };
         let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| pb_books::process(&book, &PathBuf::from(&args.out), &job)))
             .unwrap_or_else(|_| Err("не удалось обработать книгу (внутренняя ошибка)".to_string()))?;
         Ok(json!({ "path": done.path, "rel": done.rel, "links": done.links, "bytes": done.bytes }))
@@ -205,6 +210,7 @@ pub async fn books_done(h: AppHandle, out: String, names: Option<Vec<Option<Stri
     let names = names.unwrap_or_default();
     tauri::async_runtime::spawn_blocking(move || {
         let out = PathBuf::from(out);
-        books.iter().enumerate().filter(|(i, b)| pb_books::scan::is_done_as(b, &out, names.get(*i).and_then(|n| n.as_deref()))).map(|(i, _)| i).collect()
+        books.iter().enumerate().filter(|(i, b)| { let n = names.get(*i).and_then(|n| n.as_deref());
+            if pb_books::scan::is_in_place(b, &out) { pb_books::scan::is_done_in_place(b, &out, n) } else { pb_books::scan::is_done_as(b, &out, n) } }).map(|(i, _)| i).collect()
     }).await.map_err(|e| e.to_string())
 }

@@ -199,3 +199,26 @@ dialog h2 { font-size: var(--t-page); letter-spacing: -.01em; }
 .ready-row.picked { background: var(--fill-2); }
 .ready-row.picked.sel { background: var(--olive-wash); }
 .ready-row.picked::after { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--olive); pointer-events: none; }
+
+/* 1.20: кнопки похожи на кнопки - рамка, светлая подложка и лёгкая тень; при наведении рамка темнеет,
+   при нажатии кнопка «проседает». Тихие (.quiet) и ссылки - как были */
+.btn:not(.quiet):not(.primary):not(.danger-solid):not(.apply), .btn.apply.soft {
+  border: 1px solid var(--line-strong); background: var(--card); box-shadow: 0 1px 2px rgba(0, 0, 0, .07), inset 0 -1px 0 rgba(0, 0, 0, .04); }
+.btn:not(.quiet):not(.primary):not(.danger-solid):not(.apply):hover:not(:disabled), .btn.apply.soft:hover:not(:disabled) {
+  background: var(--card); border-color: color-mix(in srgb, var(--ink) 40%, var(--line-strong)); }
+.btn:not(.quiet):not(:disabled):active { transform: translateY(1px); box-shadow: none; }
+.btn.primary, .btn.apply:not(.soft) { box-shadow: 0 1px 2px rgba(0, 0, 0, .18), inset 0 -1px 0 rgba(0, 0, 0, .14); }
+:root[data-theme="dark"] .btn:not(.quiet):not(.primary):not(.danger-solid):not(.apply), :root[data-theme="dark"] .btn.apply.soft {
+  background: color-mix(in srgb, var(--card) 70%, var(--fill-2)); box-shadow: 0 1px 2px rgba(0, 0, 0, .3); }
+@media (prefers-reduced-motion: reduce) { .btn:active { transform: none; } }
+
+/* 1.20: строка «Библиотека / Читалка» компактнее - в одну строку, меньше пустого места */
+.flow.spaces { padding: 2px 0 6px; gap: var(--s2); }
+.space button { padding: 6px 14px 6px 10px; gap: 8px; }
+.space button > span:last-child { display: flex; align-items: baseline; gap: 8px; }
+.space button b { font-size: var(--t-small); }
+.space button small { font-size: var(--t-cap); }
+/* 1.20: верхняя панель ниже (46 px) - больше места под работу */
+.top .nav-item { min-height: 32px; }
+.top .cur { height: 32px; }
+.top .brand { height: 26px; }
