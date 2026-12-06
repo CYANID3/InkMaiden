@@ -1371,3 +1371,7 @@ dialog:has(.tpl-list) .dlg-foot { position: sticky; bottom: -20px; margin: 0 -26
 .insp-sum { min-width: 0; }
 .insp-sum .btn { white-space: normal; text-align: left; height: auto; min-height: 38px; padding-block: 8px; line-height: 1.25; }
 .insp-main .btn { white-space: normal; height: auto; min-height: 36px; padding-block: 7px; line-height: 1.25; }
+/* 1.19.43, Этап 6: «Сравнить» рядом с «Насколько сжимать» */
+.cmp-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.cmp-head h2 { margin: 0; }
+.cmp-head h2 { min-width: 0; } .cmp-head .btn { flex: none; }

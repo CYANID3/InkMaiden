@@ -4,7 +4,7 @@
 import { call, on, pickFolder, openPath } from '../api.js';
 import { $, $$, h, fill, inch, size, plural, pct, toast, dialog, icon, busy, lock, menuButton, selectMenu, loading, mzEmpty } from '../ui.js';
 import * as GUIDE from '../guide.js';
-import { trail as trailView, moreRows, listLimit, LIST_STEP, flowBar, modelReady, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, stateChip, treeTwisty, buildTree, treeRows, soft } from '../upload.js';
+import { stateChip2, st2, trail as trailView, moreRows, listLimit, LIST_STEP, flowBar, modelReady, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, stateChip, treeTwisty, buildTree, treeRows, soft } from '../upload.js';
 import { whereDrawer } from '../where.js';
 import { optRow, ctlRow } from '../help.js';
 import * as Queue from '../queue.js';
@@ -194,7 +194,8 @@ function flow() {
     (S.scope && S.tplByDir && S.tplByDir[S.scope] != null ? 'своё: ' : '') + (t ? tplHuman(t) : 'как в файле'), '…');
   const n = seriesList().length;
   const parent = p => String(p || '').split(/[\\/]/).slice(0, -1).join('\\');
-  return flowBar(C, { kind: 'comics', title: 'Папка с мангой и комиксами', view: S.view, heavy: S.items.length + (S.ready || []).length > 200, onView: v => { S.view = v; S.readyCur = null; render(); },
+  const readyN = S.items.length ? S.items.filter((_, i) => isSaved(i)).length : 0;
+  return flowBar(C, { kind: 'comics', title: 'Папка с мангой и комиксами', view: S.view, spaces: { word: ['том', 'тома', 'томов'], pcNote: readyN ? `готово ${readyN}` : null }, heavy: S.items.length + (S.ready || []).length > 200, onView: v => { S.view = v; S.readyCur = null; render(); },
     src: { path: S.root, label: srcLabel(), count: S.items.length, fresh: S.ready.length ? freshIdx().length : 0,
       tip: S.items.length ? `${S.root}\n${n} ${plural(n, 'серия', 'серии', 'серий')}, ${S.items.length} ${plural(S.items.length, 'том', 'тома', 'томов')}, ${size(S.total)}${renamedCount() ? `, у ${renamedCount()} поменяется название` : ''}` : S.root },
     // обе папки готового рядом (обычно PB743K3\\Manga и PB743K3\\Comics) - показать короче
@@ -206,7 +207,7 @@ function flow() {
     scope: S.items.length ? scopeSelect(S.items.map(x => x.rel), S.scope, setScope, S.items.length) : null,
     locked: !!S.busy || !!S.estimating, progress: S.busy === 'scan' ? -1 : null,
     settings: { key: 'comics', summary: [S.skipDone ? 'только новые' : 'все заново', S.rename ? (t ? tplHuman(t) : 'имена как в файле') : 'имена как есть'].join(', '), groups: [
-      ['Сохранение', [optRow('skipDone', S.skipDone, v => { S.skipDone = v; save(); render(); }),
+      ['Подготовка', [optRow('skipDone', S.skipDone, v => { S.skipDone = v; save(); render(); }),
         optRow('recurse', S.recurse, v => { S.recurse = v; scan(S.root); })]],
       ['Манга или комиксы', [ctlRow('defKind', h('div', { class: 'seg' }, KINDS.map(k => h('button', { 'aria-pressed': S.defKind === k,
         onclick: () => { S.defKind = k; S.kindsV++; save(); render(); refreshReady(); } }, k === 'manga' ? 'Манга' : 'Комиксы'))))]],
@@ -248,14 +249,15 @@ function work() {
       : !S.readyAt && S.view !== 'src' && !S.busy ? busy(listPanel(), 'Смотрю, что уже готово…') : lock(listPanel(), S.busy === 'run'),
     // справа сверху вниз: выбранный том → главное решение «Насколько сжимать» → итог (сколько освободится)
     h('div', { class: 'stack side' }, serCard(), S.busy === 'run' ? shelfPanel() : null,
-      est ? quiet(busy(h('div', { class: 'stack' }, modePanel()), 'Пересчёт')) : busy(h('div', { class: 'stack' }, modePanel()), S.busy === 'run' ? 'Сохранение…' : null),
+      est ? quiet(busy(h('div', { class: 'stack' }, modePanel()), 'Пересчёт')) : busy(h('div', { class: 'stack' }, modePanel()), S.busy === 'run' ? 'Подготавливаю…' : null),
       S.busy === 'run' ? null : shelfPanel()));
 }
 
 function modePanel() {
   const est = S.modeEst && S.modeEst.modes;
   return h('section', { class: 'panel' },
-    h('h2', {}, 'Насколько сжимать'),
+    // «Сравнить режимы» - рядом с заголовком, видно сразу (решение 1.3)
+    h('div', { class: 'cmp-head' }, h('h2', {}, 'Насколько сжимать'), h('button', { class: 'btn sm', title: 'Одна страница в каждом режиме - рядом', onclick: () => openCompare() }, h('span', { html: icon('compare') }), 'Сравнить')),
     h('p', { class: 'hint' }, S.staleModes ? 'Вес по режимам посчитается после «Пересчитать».' : est ? `Вес тома «${shortName(S.items[S.sel])}» в каждом режиме.` : 'Считаю вес выбранного тома…'),
     h('div', { class: 'modes', role: 'group', 'aria-label': 'Режим' }, C.info.modes.map(m =>
       h('button', { class: 'mode', 'data-mode': m.id, 'aria-pressed': S.opt.mode === m.id, onclick: () => setMode(m.id) },
@@ -264,7 +266,6 @@ function modePanel() {
         // подробности - только у выбранного режима: остальные компактной строкой
         S.opt.mode === m.id ? h('ul', {}, m.plus.map(t => h('li', { class: 'plus' }, t)), m.minus.map(t => h('li', { class: 'minus' }, t))) : null))),
     S.opt.mode === 'custom' ? h('p', { class: 'hint', style: { margin: '12px 0 0', color: 'var(--olive-strong)' } }, 'Своя настройка. Выберите режим, чтобы вернуться к готовому.') : null,
-    h('button', { class: 'btn', style: { marginTop: '10px', width: '100%' }, onclick: () => openCompare() }, h('span', { html: icon('compare') }), 'Сравнить режимы'),
     fine());
 }
 
@@ -347,17 +348,18 @@ function serState(g) {
   const n = g.idx.length, conn = !!C.work().connected;
   const saving = g.idx.some(i => S.status[i] && !S.status[i].done), err = g.idx.filter(i => S.status[i] && S.status[i].done && !S.status[i].ok);
   const saved = g.idx.filter(isSaved).length, onR = g.idx.filter(i => (readyOf(i) || {}).onReader === 'same').length;
-  const chip = (cls, text, title) => h('span', { class: 'chip st ' + cls, title }, text);
-  const st = saving ? chip('wait', 'сохраняю…', 'Идёт сохранение в папку готового')
-    : err.length ? chip('warn', 'ошибка', S.status[err[0]].text)
-    : saved < n ? (S.ready.length || S.done.size ? chip('new', saved ? `${n - saved} не сохр.` : 'не сохранено', `Ещё не сохранено в готовое: ${n - saved} из ${n}`) : null)
-    : conn && onR === n ? chip('ok', 'на читалке', 'Все тома уже на читалке')
-    : conn && onR < n ? chip('done', `${n - onR} ${plural(n - onR, 'ждёт', 'ждут', 'ждут')}`, `Сохранено, на читалку ещё не отправлено: ${n - onR}`)
-    : chip('done', 'сохранено', 'Все тома сохранены в готовое');
+  const qd = g.idx.filter(i => isQueued(readyOf(i))).length;
+  // 1.19.43: статус серии по словарю (значок + текст)
+  const st = saving ? st2('busy', 'Готовлю копии томов для читалки')
+    : err.length ? st2('err', S.status[err[0]].text)
+    : saved < n ? st2('need', `Подготовлено ${saved} из ${n}. «Подготовить» сожмёт остальные - ваши файлы не меняются`, saved ? `Требуют сжатия: ${n - saved}` : 'Требует сжатия')
+    : conn && onR === n ? st2('reader', 'Все тома уже на читалке')
+    : qd ? st2('queue', `В очереди на читалку: ${qd} из ${n}`, qd === n ? null : `В очереди: ${qd}`)
+    : st2('ready', conn ? `Подготовлено, на читалке ${onR} из ${n}` : 'Все тома подготовлены - копии в «Готовом»');
   const prog = h('span', { class: 'sprog', title: `Готово ${saved} из ${n}${conn ? `, на читалке ${onR}` : ''}` },
     h('span', {}, conn ? `готово ${saved} · на читалке ${onR}` : `готово ${saved} из ${n}`),
     h('span', { class: 'bar' }, h('i', { style: { width: `${100 * onR / n}%` } }), h('u', { style: { width: `${100 * Math.max(0, saved - onR) / n}%` } })));
-  return { st, prog, saved, onR };
+  return { st, prog, saved, onR, qd };
 }
 const twisty = (key, open) => treeTwisty(open, () => { open ? S.open.delete(key) : S.open.add(key); render(); });
 function selectSeries(g) { select(g.idx.includes(S.sel) ? S.sel : g.idx[0]); }
@@ -369,8 +371,8 @@ function listPanel() {
     if (S._byRelOf !== S.items) { S._byRelOf = S.items; S._byRel = new Map(S.items.map((it, i) => [relOf(it), i])); }
     const idxOf = f => S._byRel.get(nrm(f.rel).toLowerCase());
     return h('section', { class: 'panel list-panel' },
-      S.view === 'ready' ? freshBar(nf, ['том', 'тома', 'томов'], { busy: S.busy, onShow: () => { S.view = 'src'; render(); }, onSave: () => run('copies', { onlyNew: true }) }) : null,
-      h('div', { class: 'blist' }, readyView(S, { ctx: C, kind: 'manga', dir: folders('manga').out_dir, dirs: KINDS.map(k => folders(k).out_dir), scope: S.scope, icon: 'comics', rerender: render, onRemoved: refreshReady, fmt: true,
+      S.view === 'ready' ? freshBar(nf, ['том', 'тома', 'томов'], { verb: 'Подготовить', busy: S.busy, onShow: () => { S.view = 'src'; render(); }, onSave: () => run('copies', { onlyNew: true }) }) : null,
+      h('div', { class: 'blist' }, readyView(S, { ctx: C, kind: 'manga', verb: 'Подготовить', chip: s => stateChip2(s, null, { need: 'Требует сжатия' }), dir: folders('manga').out_dir, dirs: KINDS.map(k => folders(k).out_dir), scope: S.scope, icon: 'comics', rerender: render, onRemoved: refreshReady, fmt: true,
         only: S.view === 'reader' ? 'on' : null, skip: stale,
         sub: f => stale(f) ? `старая копия: серия теперь ${f.kind === 'manga' ? 'комикс' : 'манга'}` : f.kind === 'manga' ? 'манга' : 'комикс',
         // по папкам - те же папки, что в «Скачанном»; по сериям - файл → его исходный том → та же серия
@@ -389,10 +391,13 @@ function listPanel() {
   const all = seriesList().map(g => Object.assign({}, g, { idx: g.idx.filter(i => inSc.has(i)) })).filter(g => g.idx.length);
   const cnt = f => all.filter(f).length;
   const unsaved = g => g.idx.some(i => !isSaved(i));
-  const FK = { all: () => true, manga: g => g.kind === 'manga', comics: g => g.kind === 'comics', wait: unsaved };
+  const conn0 = !!C.work().connected, onAll = g => conn0 && g.idx.every(i => (readyOf(i) || {}).onReader === 'same'), qAny = g => g.idx.some(i => isQueued(readyOf(i)));
+  const FK = { all: () => true, manga: g => g.kind === 'manga', comics: g => g.kind === 'comics', wait: unsaved,
+    ready: g => !unsaved(g) && !onAll(g) && !qAny(g), queue: g => !unsaved(g) && qAny(g) && !onAll(g), reader: onAll };
   if (!FK[S.kfilter]) S.kfilter = 'all';
   const filters = [['all', `Все ${all.length}`], ['manga', `Манга ${cnt(FK.manga)}`], ['comics', `Комиксы ${cnt(FK.comics)}`],
-    S.ready.length || S.done.size ? ['wait', `Не сохранено ${cnt(unsaved)}`] : null].filter(f => f && (f[0] === 'all' || f[0] === S.kfilter || cnt(FK[f[0]])));
+    ['wait', `Требуют сжатия ${cnt(unsaved)}`], ['ready', `Готовы ${cnt(FK.ready)}`], ['queue', `В очереди ${cnt(FK.queue)}`], ['reader', `На читалке ${cnt(FK.reader)}`]]
+    .filter(f => f && (f[0] === 'all' || f[0] === S.kfilter || cnt(FK[f[0]])));
   const shown = all.filter(FK[S.kfilter]).map(g => {
     if (!q) return g;
     if (`${g.title} ${g.rel}`.toLowerCase().includes(q)) return g;
@@ -404,15 +409,16 @@ function listPanel() {
   const picked = inScopeIdx().filter(i => sel.has(i));
   const conn = !!C.work().connected;
   const volRow = (i, deep) => { const it = S.items[i], st = S.status[i], est = S.perItem[i];
-    const state = stateChip({ saving: st && !st.done, err: st && st.done && !st.ok ? st.text : null, savedNow: st && st.done && st.ok,
-      note: st && st.done && st.ok ? (st.out ? `теперь ${size(st.out)}` : st.text) : '', ready: readyOf(i), queued: isQueued(readyOf(i)), connected: conn, fresh: S.ready.length > 0 || S.done.size > 0 });
+    const state = stateChip2({ broken: it.error && !st ? it.error : null, saving: st && !st.done, err: st && st.done && !st.ok ? st.text : null, savedNow: st && st.done && st.ok,
+      note: st && st.done && st.ok ? (st.out ? `теперь ${size(st.out)}` : st.text) : '', ready: readyOf(i), queued: isQueued(readyOf(i)), connected: conn },
+      est != null ? `станет ≈ ${size(est)} вместо ${size(it.size)}` : null, { need: 'Требует сжатия' });
     return rowEl({ multi, checked: sel.has(i), picked: S.picked && i === S.sel, cls: 'vol' + (deep === true ? ' deep' : deep === 'tree' ? ' in-tree' : ''), tip: it.rel ? `${it.rel}/${it.name}` : it.name,
       cover: h('span', { class: 'ic', html: icon('comics') }), title: it.newName,
       sub: [it.newName !== it.name ? `было: ${it.name}` : null, est != null ? `${size(it.size)} → ≈ ${size(est)}${S.stale ? ' (по прежним настройкам)' : ''}` : size(it.size)].filter(Boolean).join(' · '),
       tags: [h('span', { class: 'chip mute' }, it.kind), state],
       menu: [{ label: 'Как будет на читалке', onClick: () => openPreview(i) }, { label: 'Сравнить режимы', onClick: () => openCompare(i) },
         { label: 'Показать в папке', hint: 'ваш файл в проводнике', onClick: () => openPath(`${rootOf(it)}/${it.rel ? it.rel + '/' : ''}${it.name}`.replace(/\//g, '\\')).catch(e => toast(String(e))) },
-        { label: 'Сохранить только этот', hint: 'в папку готового, даже если уже готов', onClick: () => run('copies', { list: [i] }) }],
+        { label: 'Подготовить только этот', hint: 'копия в «Готовое», даже если уже готов', onClick: () => run('copies', { list: [i] }) }],
       onToggle: () => { sel.has(i) ? sel.delete(i) : sel.add(i); render(); }, onClick: () => select(i), onOpen: () => openPreview(i) }); };
   const serRow = g => { const open = S.open.has(g.key) || !!g.hit, n = g.idx.length, ss = serState(g);
     const est = g.idx.every(i => S.perItem[i] != null) ? g.idx.reduce((a, i) => a + S.perItem[i], 0) : null;
@@ -422,8 +428,8 @@ function listPanel() {
       sub: [g.subs.size > 1 ? `${g.subs.size} ${plural(g.subs.size, 'папка', 'папки', 'папок')} · ${n} ${plural(n, 'файл', 'файла', 'файлов')}` : `${n} ${plural(n, 'том', 'тома', 'томов')}`, est != null ? `${size(g.size)} → ≈ ${size(est)}` : size(g.size), g.rel && g.rel.split('/').pop() !== g.title ? g.rel : null].filter(Boolean).join(' · '),
       tags: [h('span', { class: 'kchip ' + g.kind }, KIND_NAME[g.kind]), ss.prog, ss.st],
       menu: [{ label: `Это ${other === 'manga' ? 'манга' : 'комикс'}`, hint: `готовое уйдёт в ${C.work().readerDirs[other]}`, onClick: () => setKind(g, other) },
-        { label: 'Сохранить серию', hint: `${n} ${plural(n, 'том', 'тома', 'томов')} в папку готового`, onClick: () => run('copies', { list: g.idx }) },
-        { label: 'В очередь на читалку', hint: 'сохранить и добавить в очередь', onClick: () => sendSel(g.idx) },
+        { label: 'Подготовить серию', hint: `${n} ${plural(n, 'том', 'тома', 'томов')}: копии в «Готовое»`, onClick: () => run('copies', { list: g.idx }) },
+        { label: 'В очередь на читалку', hint: 'подготовить и добавить в очередь', onClick: () => sendSel(g.idx) },
         { label: 'Как будет на читалке', onClick: () => openPreview(g.idx[0]) },
         { label: 'Показать в папке', onClick: () => openPath(`${g.root}/${g.rel}`.replace(/\//g, '\\')).catch(e => toast(String(e))) }],
       onToggle: () => { if (allSel) g.idx.forEach(i => sel.delete(i)); else g.idx.forEach(i => sel.add(i)); render(); },
@@ -437,13 +443,16 @@ function listPanel() {
       return [rowEl({ multi, checked: allSel, cls: 'series sub' + (open ? ' open' : ''), tip: `${g.rel}/${sd}`,
         cover: twisty(k, open), title: sd || 'в папке серии', sub: `${idx.length} ${plural(idx.length, 'файл', 'файла', 'файлов')} · ${size(bytes)}`,
         tags: [ss.prog, ss.st],
-        menu: [{ label: 'Сохранить эту папку', hint: `${idx.length} в папку готового`, onClick: () => run('copies', { list: idx }) },
+        menu: [{ label: 'Подготовить эту папку', hint: `${idx.length}: копии в «Готовое»`, onClick: () => run('copies', { list: idx }) },
           { label: 'В очередь на читалку', onClick: () => sendSel(idx) },
           { label: 'Показать в папке', onClick: () => openPath(`${g.root}/${g.rel ? g.rel + '/' : ''}${sd}`.replace(/\//g, '\\')).catch(e => toast(String(e))) }],
         onToggle: () => { if (allSel) idx.forEach(i => sel.delete(i)); else idx.forEach(i => sel.add(i)); render(); },
         onClick: () => { open ? S.open.delete(k) : S.open.add(k); render(); }, onOpen: () => { open ? S.open.delete(k) : S.open.add(k); render(); } }),
         ...(open ? idx.map(i => volRow(i, true)) : [])]; });
   };
+  // статус тома для отборов «по папкам»
+  const VK = { ready: i => isSaved(i) && !isQueued(readyOf(i)) && !(conn && (readyOf(i) || {}).onReader === 'same'), queue: i => isSaved(i) && isQueued(readyOf(i)),
+    reader: i => conn && (readyOf(i) || {}).onReader === 'same' };
   const RL = listLimit(S, 'src', [S.groupBy, S.kfilter, S.q, S.scope].join('|')), lim = RL.n;
   // по папкам: папки и подпапки как на диске, внутри - тома (манга и комиксы вместе)
   const dirs = S.groupBy !== 'series';
@@ -451,11 +460,15 @@ function listPanel() {
     if (S.kfilter === 'manga' && k !== 'manga') return false;
     if (S.kfilter === 'comics' && k !== 'comics') return false;
     if (S.kfilter === 'wait' && isSaved(i)) return false;
+    if (VK[S.kfilter] && !VK[S.kfilter](i)) return false;
     return !q || `${it.newName} ${it.name} ${rootOf(it) === S.root ? '' : leafOf(rootOf(it))} ${it.rel}`.toLowerCase().includes(q); }).sort((a, b) => a - b) : null;
   const dirFilters = dirs ? (() => { const n = f => [...inSc].filter(f).length;
     const m = n(i => kindOf(S.items[i]) === 'manga'), c = n(i => kindOf(S.items[i]) === 'comics'), w = n(i => !isSaved(i));
-    return [['all', `Все ${inSc.size}`], m ? ['manga', `Манга ${m}`] : null, c ? ['comics', `Комиксы ${c}`] : null, (S.ready.length || S.done.size) && w ? ['wait', `Не сохранено ${w}`] : null]
-      .filter(f => f && (f[0] === 'all' || m && c || f[0] === 'wait' || f[0] === S.kfilter)); })() : null;
+    // 1.19.43: отборы по статусу - как в «Книгах»
+    const r = n(VK.ready), qn = n(VK.queue), on = n(VK.reader);
+    return [['all', `Все ${inSc.size}`], m && c ? ['manga', `Манга ${m}`] : null, m && c ? ['comics', `Комиксы ${c}`] : null, w ? ['wait', `Требуют сжатия ${w}`] : null,
+      r ? ['ready', `Готовы ${r}`] : null, qn ? ['queue', `В очереди ${qn}`] : null, on ? ['reader', `На читалке ${on}`] : null]
+      .filter(f => f && (f[0] === 'all' || f[1] || f[0] === S.kfilter)); })() : null;
   const top = dirs ? buildTree(vis.map(i => ({ data: i, path: treePath(S.items[i]) }))) : null;
   const shut = S.shut = S.shut || new Set();
   const dirOpen = (k, depth) => !!q || S.open.has(k.key) || (depth === 0 && top.kids.size <= 2 && !shut.has(k.key));
@@ -474,11 +487,12 @@ function listPanel() {
       menu: [kind ? { label: `Это ${other === 'manga' ? 'манга' : 'комиксы'}`, hint: `вся папка; готовое уйдёт в ${C.work().readerDirs[other]}`, onClick: () => setKinds(seriesOf(idx), other, `Папка «${k.name}»`) }
           : { label: 'Всё здесь - манга', onClick: () => setKinds(seriesOf(idx), 'manga', `Папка «${k.name}»`) },
         kind ? null : { label: 'Всё здесь - комиксы', onClick: () => setKinds(seriesOf(idx), 'comics', `Папка «${k.name}»`) },
-        { label: 'Сохранить папку', hint: `${idx.length} в папку готового`, onClick: () => run('copies', { list: idx }) },
-        { label: 'В очередь на читалку', hint: 'сохранить и добавить в очередь', onClick: () => sendSel(idx) },
+        { label: 'Подготовить папку', hint: `${idx.length}: копии в «Готовое»`, onClick: () => run('copies', { list: idx }) },
+        { label: 'В очередь на читалку', hint: 'подготовить и добавить в очередь', onClick: () => sendSel(idx) },
         { label: 'Показать в папке', onClick: () => openPath(`${p.root}/${p.rel}`.replace(/\//g, '\\')).catch(e => toast(String(e))) }].filter(Boolean),
       onToggle: () => { if (allSel) idx.forEach(i => sel.delete(i)); else idx.forEach(i => sel.add(i)); render(); },
-      onClick: () => { S.selDir = k.key; render(); }, onOpen: () => flipDir(k, depth) }); };
+      // папка выбрана - «Насколько сжимать» считает по её первому тому, а не по прежнему выбранному (1.19.43)
+      onClick: () => { S.selDir = k.key; S.picked = true; if (k.all.length && !k.all.includes(S.sel)) { S.sel = k.all[0]; S.modeEst = null; render(); modeEstimates(); } else render(); }, onOpen: () => flipDir(k, depth) }); };
   const treeList = () => { if (!vis.length) return null; const rows = treeRows(top, { isOpen: dirOpen, folderRow: dirRow, leafRow: i => volRow(i, 'tree'), limit: lim });
     return [...rows, rows.cut ? moreRows(() => { RL.n += LIST_STEP * 2; render(); }) : null]; };
   const treeEmpty = () => vis.length ? null
@@ -499,7 +513,7 @@ function listPanel() {
         h('button', { class: 'btn quiet', onclick: () => { S.hideOneKind = true; render(); } }, 'Не надо'),
         h('button', { class: 'btn', disabled: !!S.busy, onclick: addExtra }, h('span', { html: icon('plus') }), 'Добавить папку')) : null,
     picked.length ? selBar({ count: picked.length, bytes: picked.reduce((a, i) => a + (S.items[i].size || 0), 0), onClear: () => { sel.clear(); render(); },
-      actions: [h('button', { class: 'btn quiet', disabled: !!S.busy, title: 'Сохранить в папку только выбранные (даже если уже готовы)', onclick: () => run('copies', { list: picked }) }, 'Сохранить выбранные'),
+      actions: [h('button', { class: 'btn quiet', disabled: !!S.busy, title: 'Подготовить только выбранные (даже если уже готовы): копии лягут в «Готовое»', onclick: () => run('copies', { list: picked }) }, h('span', { html: icon('wand') }), `Подготовить (${picked.length})`),
         h('button', { class: 'btn apply', disabled: !!S.busy, onclick: () => sendSel(picked) }, h('span', { html: icon('apply') }), `В очередь на читалку (${picked.length})`)] }) : null,
     h('div', { class: 'blist ready-list', role: 'listbox', 'aria-label': dirs ? 'Папки и тома' : 'Серии' }, dirs ? (treeList() || treeEmpty()) : shown.length
       ? shown.slice(0, lim).flatMap(g => [serRow(g), ...(S.open.has(g.key) || g.hit ? subRows(g) : [])])
@@ -507,14 +521,25 @@ function listPanel() {
         : mzEmpty('ask', 'Под этот отбор серий нет', null, [h('button', { class: 'btn', onclick: () => { S.kfilter = 'all'; render(); } }, 'Показать все')]),
       !dirs && shown.length > lim ? moreRows(() => { RL.n += LIST_STEP * 2; render(); }) : null));
 }
-/** где лежат тома: «Скачанное → Готовое → На читалке», сколько из скольких */
-function places(n, ss, src, ready, reader) {
-  const d = C.work(), part = (k) => k === n ? 'все' : `${k} из ${n}`;
-  return trailView([
-    { label: 'Скачанное', state: `${n} ${plural(n, 'том', 'тома', 'томов')}`, done: true, path: src },
-    { label: 'Готовое', state: ss.saved ? part(ss.saved) : 'ещё нет', done: ss.saved === n, path: ss.saved ? ready : null },
-    { label: 'На читалке', state: !d.connected ? 'не подключена' : ss.onR ? part(ss.onR) : 'ещё нет', done: d.connected && ss.onR === n, off: !d.connected,
-      path: d.connected && ss.onR ? reader.replace(/\//g, '\\') : null }]);
+/** 1.19.43: путь серии - Компьютер › Готово › В очереди › На читалке (сколько томов где) */
+function pathOf(n, ss) {
+  const conn = !!C.work().connected, at = ss.saved < n ? 0 : conn && ss.onR === n ? 3 : ss.qd ? 2 : 1;
+  const part = k => k === n ? 'все' : `${k} из ${n}`;
+  const steps = [['Компьютер', `${n}`], ['Готово', ss.saved ? part(ss.saved) : 'нет'], ['В очереди', ss.qd ? part(ss.qd) : 'нет'], ['На читалке', conn ? (ss.onR ? part(ss.onR) : 'нет') : 'не подключена']];
+  return h('div', { class: 'pathline', 'aria-label': `Где сейчас: ${steps[at][0]}` }, steps.flatMap(([t, v], i) => [
+    h('span', { class: i === at ? 'on' : i < at ? 'done' : '', title: `${t}: ${v}` }, t), i < 3 ? h('span', { html: icon('right'), 'aria-hidden': 'true' }) : null]).filter(Boolean));
+}
+/** одна главная кнопка - по тому, где тома сейчас */
+function mainBtns(idx, todo, ss, n) {
+  const b = !!S.busy, w = k => `${k} ${plural(k, 'том', 'тома', 'томов')}`;
+  if (todo.length) return h('div', { class: 'insp-main' },
+    h('button', { class: 'btn primary', disabled: b, onclick: () => run('copies', { list: todo }) }, h('span', { html: icon('wand') }), `Подготовить ${w(todo.length)}`),
+    h('div', { class: 'row' }, h('button', { class: 'btn quiet', disabled: b, onclick: () => sendSel(idx) }, h('span', { html: icon('apply') }), 'Подготовить и в очередь')));
+  if (C.work().connected && ss.onR === n) return h('div', { class: 'insp-main' }, h('p', { class: 'hint', style: { margin: 0 } }, 'Все тома уже на читалке. Поменяли настройки - «Подготовить заново» в меню строки.'));
+  if (ss.qd === n) return h('div', { class: 'insp-main' }, h('button', { class: 'btn', onclick: () => C.show('uploads') }, h('span', { html: icon('apply') }), 'Открыть «На читалку»'));
+  return h('div', { class: 'insp-main' },
+    h('button', { class: 'btn apply', disabled: b, onclick: () => sendSel(idx) }, h('span', { html: icon('apply') }), 'В очередь на читалку'),
+    h('div', { class: 'row' }, h('button', { class: 'btn quiet', disabled: b, onclick: () => run('copies', { list: idx }) }, h('span', { html: icon('refresh') }), 'Подготовить заново')));
 }
 /** справа сверху: выбранная серия - манга или комикс, куда ляжет, быстрые действия */
 function serCard() {
@@ -529,11 +554,8 @@ function serCard() {
     h('p', { class: 'sub' }, `${n} ${plural(n, 'том', 'тома', 'томов')} · ${size(g.size)}`),
     h('div', { class: 'krow' }, h('span', {}, 'Это'), lock(h('div', { class: 'seg', role: 'group', 'aria-label': 'Манга или комикс' }, KINDS.map(x =>
       h('button', { 'aria-pressed': k === x, title: `Готовое - в папку ${d.readerDirs[x]} на читалке`, onclick: () => { if (k !== x) setKind(g, x); } }, x === 'manga' ? 'Манга' : 'Комикс'))), !!S.busy)),
-    places(n, ss, `${g.root}${rel}`, `${d.dirs[k]}${rel}`, `${d.readerDirs[k]}${rel}`),
-    h('div', { class: 'ser-btns' },
-      h('button', { class: 'btn grow', disabled: !!S.busy, style: { flex: 1 }, title: todo.length ? 'Сохранить несохранённые тома серии' : 'Сохранить серию заново', onclick: () => run('copies', { list: todo.length ? todo : g.idx }) },
-        todo.length ? `Сохранить ${todo.length} ${plural(todo.length, 'том', 'тома', 'томов')}` : 'Сохранить заново'),
-      h('button', { class: 'btn apply', disabled: !!S.busy, onclick: () => sendSel(g.idx) }, h('span', { html: icon('apply') }), 'В очередь на читалку')));
+    pathOf(n, ss),
+    mainBtns(g.idx, todo, ss, n));
 }
 /** справа сверху: выбранная папка - что внутри, манга или комикс (сразу для всей папки), куда ляжет */
 function dirCard(k) {
@@ -546,11 +568,8 @@ function dirCard(k) {
     h('p', { class: 'sub' }, [nd ? `${nd} ${plural(nd, 'папка', 'папки', 'папок')}` : null, `${n} ${plural(n, 'файл', 'файла', 'файлов')}`, size(bytes)].filter(Boolean).join(' · ')),
     h('div', { class: 'krow' }, h('span', {}, kind ? 'Это' : 'Внутри и то и другое. Сделать всё'), lock(h('div', { class: 'seg', role: 'group', 'aria-label': 'Манга или комикс' }, KINDS.map(x =>
       h('button', { 'aria-pressed': kind === x, title: `Вся папка - готовое в ${d.readerDirs[x]} на читалке`, onclick: () => { if (kind !== x) setKinds(seriesOf(idx), x, `Папка «${k.name}»`); } }, x === 'manga' ? 'Манга' : 'Комиксы'))), !!S.busy)),
-    places(n, ss, `${k.root}${rel}`, kind ? `${d.dirs[kind]}${rel}` : KINDS.map(x => d.dirs[x]).join(' + '), kind ? `${d.readerDirs[kind]}${rel}` : KINDS.map(x => d.readerDirs[x]).join(' + ')),
-    h('div', { class: 'ser-btns' },
-      h('button', { class: 'btn grow', disabled: !!S.busy, style: { flex: 1 }, title: todo.length ? 'Сохранить несохранённые тома папки' : 'Сохранить папку заново', onclick: () => run('copies', { list: todo.length ? todo : idx }) },
-        todo.length ? `Сохранить ${todo.length} ${plural(todo.length, 'том', 'тома', 'томов')}` : 'Сохранить заново'),
-      h('button', { class: 'btn apply', disabled: !!S.busy, onclick: () => sendSel(idx) }, h('span', { html: icon('apply') }), 'В очередь на читалку')));
+    pathOf(n, ss),
+    mainBtns(idx, todo, ss, n));
 }
 /** выбранные тома → сохранить и сразу в очередь на читалку (каждый - в Manga или Comics) */
 async function sendSel(list) {
@@ -566,7 +585,7 @@ async function sendSel(list) {
 
 /** «Папка с готовым»: у манги и комиксов - своя */
 const outMenu = () => menuButton('Папка с готовым', KINDS.map(k => ({ label: k === 'manga' ? 'Манга' : 'Комиксы', hint: folders(k).out_dir, onClick: () => openPath(folders(k).out_dir).catch(() => toast('Папки ещё нет - она появится при первом сохранении.')) })), { cls: 'quiet', icon: 'folder', up: true });
-const sendBtn = () => toQueue(C, 'manga', { kinds: KINDS, onSave: () => run('copies'), missing: () => missingNow() });
+const sendBtn = () => toQueue(C, 'manga', { saveLabel: 'Подготовить', kinds: KINDS, onSave: () => run('copies'), missing: () => missingNow() });
 function actions() {
   const est = S.estimating && !S.busy;
   if (est) return h('div', { class: 'actions' },
@@ -584,7 +603,7 @@ function actions() {
       { label: 'Только переименовать', hint: 'файлы не пересобираются', onClick: () => run('rename') },
       { label: 'Изменить на месте', hint: 'оригиналы уйдут в резервную папку', onClick: () => run('inplace') },
     ], { up: true }), !!S.busy),
-    h('button', { class: 'btn' + (saveFirst ? ' primary' : ''), disabled: !!S.busy, onclick: () => run('copies'), title: S.scope ? `Только тома из подпапки ${S.scope}` : null }, S.scope ? `Сохранить «${S.scope.split('/').pop()}»` : 'Сохранить в папку'),
+    h('button', { class: 'btn' + (saveFirst ? ' primary' : ''), disabled: !!S.busy, onclick: () => run('copies'), title: S.scope ? `Только тома из подпапки ${S.scope}` : null }, h('span', { html: icon('wand') }), S.scope ? `Подготовить «${S.scope.split('/').pop()}»` : 'Подготовить'),
     soft(lock(sendBtn(), !!S.busy), saveFirst));
 }
 
@@ -784,11 +803,11 @@ async function run(mode, { onlyNew = false, list = null } = {}) {
     }
     const inB = Object.values(S.status).reduce((a, s) => a + (s.in || 0), 0), outB = Object.values(S.status).reduce((a, s) => a + (s.out || 0), 0);
     // сохранили - показать, что теперь в папке готового
-    if (mode === 'copies' && r.ok && !list) S.view = 'ready';
+    // 1.19.43: остаёмся на «Компьютере» - статусы видно в списке
     if (list && S.srcSel) { S.srcSel.clear(); S.srcMulti = false; }
     S.busy = false; render(); refreshReady();
     const msg = `${mode === 'rename' ? 'Переименовано' : 'Готово'}: ${r.ok}${r.skipped ? `, уже готовых пропущено: ${r.skipped}` : ''}${r.fail ? `, с ошибками: ${r.fail}` : ''}${r.cancelled ? ', остановлено' : ''}${mode !== 'rename' && inB ? ` · было ${size(inB)} → стало ${size(outB)}` : ''}`;
-    toast(msg);
+    toast(msg.replace(/^Готово:/, 'Подготовлено:'));
     if (mode === 'copies' && r.ok && C.behavior('openFolderAfterSave')) openPath(r.out).catch(() => {});
     if (mode !== 'copies') scan(S.root, true);
   } catch (e) { S.busy = false; render(); toast(String(e)) }

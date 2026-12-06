@@ -228,17 +228,17 @@ export function stateKey(s) {
   if (r || s.savedNow) return 'ready';
   return 'need';
 }
-export function st2(key, title) {
-  const [ic, text] = ST2[key];
+export function st2(key, title, text0) {
+  const [ic, text1] = ST2[key], text = text0 || text1;
   return h('span', { class: 'st2 ' + ({ edit: 'need', broken: 'err' }[key] || key), title }, h('span', { html: icon(ic) }), text);
 }
-export function stateChip2(s, need) {
+export function stateChip2(s, need, words = {}) {
   const k = stateKey(s), r = s.ready, when = r && r.mtime ? ` ${shortDate(r.mtime)}` : '';
   const tip = { broken: s.broken, busy: 'Готовлю копию для читалки', err: s.err, edit: 'Вы что-то изменили - нажмите «Подготовить», чтобы правки попали в готовую книгу',
     need: need ? `Нажмите «Подготовить»: ${need}. Ваш файл не меняется` : 'Нажмите «Подготовить» - копия ляжет в «Готовое». Ваш файл не меняется',
     ready: [`Подготовлено${when}: копия в «Готовом»`, r && r.onReader === 'diff' ? 'на читалке другая версия - заменится при записи' : null, s.note].filter(Boolean).join('. '),
     queue: 'Ждёт записи на странице «На читалку» (вверху справа)', reader: `Подготовлено${when} и уже лежит на читалке` }[k];
-  return st2(k, tip);
+  return st2(k, tip, words[k]);
 }
 export function stateChip(s) {
   // коротко: «сохранено» / «не сохранено»; когда читалка подключена - ещё «на читалке». Подробности (дата и т. п.) - в подсказке

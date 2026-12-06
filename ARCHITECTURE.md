@@ -1008,6 +1008,14 @@ main.js держит по контейнеру `.page-host` на раздел и
 - theme.css: stroke-width 1.9 у значков верхней панели. ui.js: новый значок type.
 - pathanim: в состоянии done у кольца .prg снимается CSS-анимация (иначе она держала его на 90 %, где стоит картинка).
 
+## 1.19.43 - Этап 6: Комиксы (решения 6.1-6.5, приняты заранее)
+- comics.js: flowBar(spaces) как у книг; serState → st2 (busy/err/need «Требуют сжатия: N»/reader/queue/ready), qd -
+  сколько томов в очереди; отборы FK (серии) и VK (по папкам): wait/ready/queue/reader.
+- Том: stateChip2(s, need, { need: 'Требует сжатия' }); upload.st2(key, title, text) и stateChip2(..., words) - свои слова.
+- Справа: pathOf(n, ss) и mainBtns(idx, todo, ss, n) вместо places() и пары кнопок; dirCard - то же.
+- «Подготовить» вместо «Сохранить»; run() не переключает на «Готовое»; «Сравнить» - в .cmp-head у modePanel.
+- Щелчок по папке (по папкам): S.sel = первый том папки, modeEstimates() - вес по этой папке.
+
 ## 1.19.42 - Этап 5: Книги (ux/UX_DECISIONS.md, решения 5.1-5.6)
 - upload.flowBar(o.spaces) → spaceBar(): .flow.spaces = .space (Компьютер → view src, Читалка → view reader) +
   .space-where (папка, folderMenu) + .flow-tools (scope, .ready-btn «Готовое · N» → view ready, справка, настройки).
