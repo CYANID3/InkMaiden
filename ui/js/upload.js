@@ -245,7 +245,7 @@ export function stateChip(s) {
   const chip = (cls, text, title) => h('span', { class: 'chip st ' + cls, title }, text);
   if (s.saving) return chip('wait', 'сохраняю…', 'Идёт сохранение в папку готового');
   if (s.err) return chip('warn', 'ошибка', s.err);
-  if (s.edited) return chip('edit', 'есть правки', 'Вы что-то изменили - нажмите «Сохранить в папку», чтобы правки попали в готовое');
+  if (s.edited) return chip('edit', 'есть правки', 'Вы что-то изменили - нажмите «Подготовить», чтобы правки попали в готовое');
   const r = s.ready;
   // 1.19.41: «только что сохранено» не перекрывает то, что случилось после: файл уже в очереди или записан
   if (s.savedNow && !s.queued && !(r && r.onReader === 'same')) return chip('done', 'сохранено', ['Только что сохранено в папку готового', s.note].filter(Boolean).join('. '));
@@ -334,7 +334,7 @@ export function readyView(S, opts) {
           (opts.chip || stateChip)({ ready: f, queued: w === 'wait', connected: !!d.connected })],
         menu: [
           opts.onOpen ? { label: 'Открыть книгу', onClick: () => opts.onOpen(f) } : null,
-          opts.onEdit ? { label: 'Изменить', hint: 'обложку, название, текст - в «Скачанном»', onClick: () => opts.onEdit(f) } : null,
+          opts.onEdit ? { label: 'Изменить', hint: 'обложку, название, текст - у исходной книги', onClick: () => opts.onEdit(f) } : null,
           { label: 'Показать в папке', hint: 'откроется проводник с этим файлом', onClick: () => openPath(f.path).catch(e => toast(String(e))) },
           w !== 'on' && w !== 'wait' ? { label: 'В очередь на читалку', hint: 'только этот файл', onClick: () => send([f]) } : null,
           ...(opts.extraMenu ? opts.extraMenu(f) : []),
@@ -393,7 +393,7 @@ export function readyView(S, opts) {
           onClick: () => flip(k, depth), onOpen: () => flip(k, depth) }); } });
     return rows.cut ? [...rows, moreRows(() => { RL.n += LIST_STEP * 2; opts.rerender(); })] : rows;
   };
-  return h('div', { class: 'ready', title: `Папка ${short}: сюда «Сохранить в папку» кладёт обработанное, отсюда оно уходит на читалку.` },
+  return h('div', { class: 'ready', title: `Папка ${short}: сюда «Подготовить» кладёт обработанное, отсюда оно уходит на читалку.` },
     // строка над списком - та же, что в «Ваших файлах»: фильтр, поиск, «Выбрать несколько»
     listTools({ key: 'ready',
       filters: d.connected && !opts.only && !opts.inPlace ? [['all', `Все ${all.length}`], n('off') || F === 'off' ? ['off', `Не на читалке ${n('off')}`] : null, n('on') || F === 'on' ? ['on', `На читалке ${n('on')}`] : null, n('wait') ? ['wait', `В очереди ${n('wait')}`] : null].filter(Boolean) : null,

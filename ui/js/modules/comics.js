@@ -384,7 +384,7 @@ function listPanel() {
         groupTags: g => h('span', { class: 'kchip ' + g.kind }, KIND_NAME[g.kind]),
         // щелчок - тот же том выбран в «Скачанном» (оценки справа), двойной - как будет на читалке
         cur: S.readyCur, onPick: f => { S.readyCur = f.path; const i = idxOf(f); if (i != null) select(i); else render(); },
-        onOpen: f => { const i = idxOf(f); if (i != null) openPreview(i); else toast('Исходного тома в «Скачанном» нет - показать нечего.'); } })));
+        onOpen: f => { const i = idxOf(f); if (i != null) openPreview(i); else toast('Исходного тома на компьютере нет - показать нечего.'); } })));
   }
   const q = (S.q || '').trim().toLowerCase();
   const inSc = new Set(inScopeIdx());
@@ -412,7 +412,7 @@ function listPanel() {
     const state = stateChip2({ broken: it.error && !st ? it.error : null, saving: st && !st.done, err: st && st.done && !st.ok ? st.text : null, savedNow: st && st.done && st.ok,
       note: st && st.done && st.ok ? (st.out ? `теперь ${size(st.out)}` : st.text) : '', ready: readyOf(i), queued: isQueued(readyOf(i)), connected: conn },
       est != null ? `станет ≈ ${size(est)} вместо ${size(it.size)}` : null, { need: 'Требует сжатия' });
-    return rowEl({ multi, checked: sel.has(i), picked: S.picked && i === S.sel, cls: 'vol' + (deep === true ? ' deep' : deep === 'tree' ? ' in-tree' : ''), tip: it.rel ? `${it.rel}/${it.name}` : it.name,
+    return rowEl({ multi, checked: sel.has(i), picked: S.picked && i === S.sel && !S.selDir, cls: 'vol' + (deep === true ? ' deep' : deep === 'tree' ? ' in-tree' : ''), tip: it.rel ? `${it.rel}/${it.name}` : it.name,
       cover: h('span', { class: 'ic', html: icon('comics') }), title: it.newName,
       sub: [it.newName !== it.name ? `было: ${it.name}` : null, est != null ? `${size(it.size)} → ≈ ${size(est)}${S.stale ? ' (по прежним настройкам)' : ''}` : size(it.size)].filter(Boolean).join(' · '),
       tags: [h('span', { class: 'chip mute' }, it.kind), state],
