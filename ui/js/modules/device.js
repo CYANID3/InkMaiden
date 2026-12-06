@@ -272,7 +272,7 @@ const logDialog = (title, text, lines) => dialog(close => h('div', { class: 'dlg
   h('pre', { class: 'logpre' }, lines.join('\n')),
   h('div', { class: 'dlg-foot' }, h('button', { class: 'btn primary', onclick: () => close(true) }, 'Понятно'))));
 async function diagLoad(d) {
-  const dir = (D && D.diagFile ? D.diagFile.replace(/[\\/][^\\/]+$/, '') : `${d.dirs.books.replace(/[\\/][^\\/]+$/, '')}\\Diagnostics`);
+  const dir = (D && D.diagFile ? D.diagFile.replace(/[\\/][^\\/]+$/, '') : `${d.dirs.books.replace(/[\\/][^\\/]+$/, '')}\\Проверка читалки`);
   const f = (await pickFiles('Отчёт диагностики (diag-….txt или diag.txt)', dir))[0];
   if (!f) return;
   try { D = await call('device_diag_load', { id: d.id, path: f }); toast('Отчёт загружен'); render(); }

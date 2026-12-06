@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 const VIEW: &str = "system/config/desktop/view.json";
 const PANEL: &str = "system/config/apps.json";
 
-fn pc_dir(app: &App, device: &str) -> PathBuf { app.root.join(device).join("Desktop") }
+fn pc_dir(app: &App, device: &str) -> PathBuf { app.dev_dir(device).join("Рабочий стол") }
 /// заводской рабочий стол из отчёта модуля диагностики (точный: из /ebrmain самой читалки)
 fn sys_dir(app: &App, device: &str) -> PathBuf { pc_dir(app, device).join("system") }
 fn sys_info(dir: &Path) -> Value {
@@ -39,7 +39,7 @@ fn sys_info(dir: &Path) -> Value {
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs());
     json!({ "known": view.is_some() || db.is_some(), "view": view, "db": db, "bins": bins, "paths": paths, "flags": flags, "lang": lang, "at": at })
 }
-fn backups(app: &App, device: &str) -> PathBuf { app.root.join(device).join("Desktop_backups") }
+fn backups(app: &App, device: &str) -> PathBuf { app.dev_backups(device).join("Рабочий стол") }
 
 fn read_json(p: &Path) -> Option<Value> {
     let b = std::fs::read(p).ok()?;

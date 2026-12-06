@@ -18,7 +18,7 @@ static SET_ZIP: &[u8] = include_bytes!("../fonts-set.zip");
 /// по умолчанию - «Шрифты» рядом с программой
 fn base(app: &App) -> PathBuf {
     app.config.get("paths").get("out").and_then(|o| o.get("fonts")).and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty())
-        .map(PathBuf::from).unwrap_or_else(|| app.root.join("Шрифты"))
+        .map(PathBuf::from).unwrap_or_else(|| app.root.join(crate::layout::LIBRARY).join("Шрифты"))
 }
 fn is_font(p: &Path) -> bool { matches!(ext(p).as_str(), "ttf" | "otf") }
 fn ext(p: &Path) -> String { p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default() }

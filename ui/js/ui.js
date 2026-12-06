@@ -115,7 +115,11 @@ export function dialog(build) {
       const end = () => { d.close(); d.remove(); };
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return end();
       d.classList.add('closing'); d.addEventListener('animationend', end, { once: true }); setTimeout(end, 260); };
-    d.append(build(close)); d.addEventListener('cancel', e => { e.preventDefault(); close(null); }); d.showModal();
+    const body = build(close); d.append(body);
+    // 1.21.2: крестик закрытия сверху справа - у всех окон, кроме соглашения (его нужно принять или закрыть программу)
+    if (body && body.classList && body.classList.contains('dlg') && !body.classList.contains('agree-dlg') && !body.classList.contains('no-x'))
+      d.append(h('button', { class: 'dlg-x', type: 'button', title: 'Закрыть (Esc)', 'aria-label': 'Закрыть', onclick: () => close(null), html: icon('close') }));
+    d.addEventListener('cancel', e => { e.preventDefault(); close(null); }); d.showModal();
   });
 }
 

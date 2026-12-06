@@ -13,7 +13,7 @@ fn ext_ok(p: &Path, exts: &[String]) -> bool {
     exts.iter().any(|e| n.ends_with(&format!(".{}", e.to_lowercase())))
 }
 #[derive(Default)]
-struct Tally { copied: usize, same: usize, failed: Vec<String>, bytes: u64 }
+struct Tally { copied: usize, same: usize, inside: usize, failed: Vec<String>, bytes: u64 }
 fn copy_file(src: &Path, dst: &Path, t: &mut Tally) {
     if let (Ok(a), Ok(b)) = (std::fs::metadata(src), std::fs::metadata(dst)) { if a.len() == b.len() { t.same += 1; return } }
     // такое имя уже занято другим файлом - не затирать, а положить рядом с номером
@@ -45,14 +45,15 @@ pub async fn library_add(paths: Vec<String>, dst: String, exts: Vec<String>, inn
         let mut t = Tally::default();
         for s in &paths {
             let p = PathBuf::from(s);
+            let low = |x: &Path| x.to_string_lossy().replace('\\', "/").to_lowercase().trim_end_matches('/').to_string();
+            // папка уже внутри библиотеки (или это сама библиотека) - копировать некуда, сказать об этом
+            if low(&p) == low(&dst) || low(&p).starts_with(&format!("{}/", low(&dst))) { t.inside += 1; continue }
             if p.is_dir() {
-                let same = p.to_string_lossy().to_lowercase().trim_end_matches(['\\', '/']).to_string() == dst.to_string_lossy().to_lowercase().trim_end_matches(['\\', '/']);
-                if same { continue }
                 let to = if inner.unwrap_or(false) { dst.clone() } else { dst.join(p.file_name().unwrap_or_default()) };
                 copy_tree(&p, &to, &exts, &mut t);
             } else if p.is_file() && ext_ok(&p, &exts) { copy_file(&p, &dst.join(p.file_name().unwrap_or_default()), &mut t) }
         }
-        Ok(json!({ "copied": t.copied, "same": t.same, "failed": t.failed, "bytes": t.bytes }))
+        Ok(json!({ "copied": t.copied, "same": t.same, "inside": t.inside, "failed": t.failed, "bytes": t.bytes }))
     }).await.map_err(|e| e.to_string())?
 }
 

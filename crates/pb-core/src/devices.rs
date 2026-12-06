@@ -174,7 +174,8 @@ pub struct Device {
 pub fn now() -> i64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0) }
 
 /// Папки читалки по умолчанию: на компьютере - подпапки папки читалки, на читалке - существующие папки, если есть
-pub const KINDS: [(&str, &str); 6] = [("books", "Books"), ("comics", "Comics"), ("manga", "Manga"), ("wallpapers", "Wallpapers"), ("sleep", "Sleep_icons"), ("other", "Other")];
+/// 1.21: папки внутри «Читалки\\<имя>» - по-русски (старые английские переносятся при запуске, см. layout.rs)
+pub const KINDS: [(&str, &str); 6] = [("books", "Книги"), ("comics", "Комиксы"), ("manga", "Манга"), ("wallpapers", "Заставки"), ("sleep", "Иконки сна"), ("other", "Прочее")];
 
 pub fn default_reader_paths(root: &Path) -> BTreeMap<String, String> {
     let pick = |c: &[&str]| c.iter().find(|n| root.join(n).is_dir()).unwrap_or(&c[0]).to_string();

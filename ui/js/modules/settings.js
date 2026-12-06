@@ -7,9 +7,12 @@ import { confirm } from './editor.js';
 import { pathAnimSwitch } from '../pathanim.js';
 import * as GUIDE from '../guide.js';
 import { libPath } from '../upload.js';
+import { agreeText } from '../agree.js';
+import { showNews, newsFor } from '../news.js';
 
 let C, root, tab = 'general', off, animKind = 'books';
-const KINDS = [['books', 'Книги', 'Books'], ['comics', 'Комиксы', 'Comics'], ['manga', 'Манга', 'Manga'], ['wallpapers', 'Заставки', 'Wallpapers'], ['sleep', 'Иконки сна', 'Sleep_icons'], ['other', 'Другое', 'Other']];
+// 1.21: третье - куда по умолчанию, от папки программы (<читалка> - папка читалки в «Читалки»)
+const KINDS = [['books', 'Книги', 'Библиотека\\Книги'], ['comics', 'Комиксы', 'Библиотека\\Комиксы'], ['manga', 'Манга', 'Библиотека\\Манга'], ['wallpapers', 'Заставки', 'Читалки\\<читалка>\\Заставки'], ['sleep', 'Иконки сна', 'Читалки\\<читалка>\\Иконки сна'], ['other', 'Другое', 'Читалки\\<читалка>\\Прочее']];
 const READER = { books: true, comics: true, manga: true, wallpapers: true, other: true };
 const sep = () => (C.info.root.includes('\\') ? '\\' : '/');
 
@@ -58,7 +61,9 @@ function general() {
       h('div', { class: 'brandline' }, h('img', { src: 'img/icon.png', alt: '' }), h('b', {}, 'InkMaiden')),
       h('p', { class: 'hint', style: { margin: '8px 0 0' } }, `Версия ${C.info.version} · знает ${C.info.models.length} ${plural(C.info.models.length, 'модель', 'модели', 'моделей')} PocketBook`),
       h('p', { style: { margin: '14px 0 0', maxWidth: '52ch' } }, 'Мэйди - помощница InkMaiden. Готовит книги, мангу и заставки под вашу читалку и следит, чтобы на неё не попало лишнее.'),
-      h('div', { class: 'mz-btns' }, h('button', { class: 'btn', onclick: () => C.welcome && C.welcome() }, 'Показать приветствие'))),
+      h('div', { class: 'mz-btns' }, h('button', { class: 'btn', onclick: () => C.welcome && C.welcome() }, 'Показать приветствие'),
+        newsFor(C.info.version) ? h('button', { class: 'btn', onclick: () => showNews(C, C.info.version, () => C.show('settings')) }, 'Что изменилось в этой версии') : null,
+        h('button', { class: 'btn quiet', onclick: () => dialog(close => h('div', { class: 'dlg agree-dlg' }, h('h2', {}, 'Условия использования'), agreeText(), h('div', { class: 'dlg-foot' }, h('button', { class: 'btn primary', onclick: () => close() }, 'Понятно')))) }, 'Условия использования'))),
       maidy('sit', 'mz-breathe')))];
 }
 
@@ -73,7 +78,7 @@ function toggle(key, label, hint) {
 function saving() {
   return [
     h('section', { class: 'panel' }, h('h2', {}, 'Библиотека в папке программы'),
-      h('p', { class: 'hint', style: { margin: 0, maxWidth: '64ch' } }, 'Книги, манга и комиксы лежат в InkMaiden\\Books, Manga и Comics. Вы копируете туда файлы (перетаскиванием или «Добавить»), программа правит их прямо там, и на читалку уходят уже изменённые. Ваши файлы в других папках не трогаются. Самый первый оригинал каждого файла сохраняется в «Бэкапы\\Библиотека».'),
+      h('p', { class: 'hint', style: { margin: 0, maxWidth: '64ch' } }, 'Книги, манга и комиксы лежат в папке программы: Библиотека\\Книги, Манга и Комиксы. Вы копируете туда файлы (перетаскиванием или «Добавить»), программа правит их прямо там, и на читалку уходят уже изменённые. Ваши файлы в других папках не трогаются. Самый первый оригинал каждого файла сохраняется в «Бэкапы\\Библиотека».'),
       h('div', { class: 'mz-btns' }, ['books', 'manga', 'comics'].map(k => h('button', { class: 'btn', onclick: () => openPath(libPath(C, k)).catch(e => toast(String(e))) }, h('span', { html: icon('folder') }), { books: 'Книги', manga: 'Манга', comics: 'Комиксы' }[k])),
         h('button', { class: 'btn quiet', onclick: () => openPath(`${C.info.root}${sep()}Бэкапы${sep()}Библиотека`).catch(() => toast('Папки ещё нет - она появится при первой правке.')) }, 'Бэкапы'))),
     h('section', { class: 'panel' }, h('h2', {}, 'Запасные копии'),
@@ -185,9 +190,10 @@ function flowTable() {
   const srcRow = (sec, val, title) => pathRow(val, `выберите папку ${title}`, v => setRoot(sec, v), { label: `Ваши файлы: ${title}` });
   const both = (a, b) => h('div', { class: 'ft-two' }, a, b);
   // 1.20: книги, манга и комиксы живут в библиотеке программы и правятся там же - отдельного «Готового» у них нет
-  const lib = k => h('div', { class: 'prow' }, h('input', { class: 'input', value: libPath(C, k), readonly: true, 'aria-label': `Библиотека: ${k}`, title: 'Библиотека программы: сюда копируются ваши файлы, здесь они и правятся' }),
-    h('button', { class: 'btn icon-only', title: 'Открыть в проводнике', 'aria-label': 'Открыть в проводнике', html: icon('folder'), onclick: () => openPath(libPath(C, k)).catch(e => toast(String(e))) }));
-  const here = h('span', { class: 'hint ft-none' }, 'правятся прямо в библиотеке');
+  // 1.21: папку библиотеки можно поменять (своя папка для книг, манги, комиксов); пусто - папка программы
+  const lib = k => pathRow(((C.config.library || {})[k]) || '', C.info.lib ? C.info.lib[k] : libPath(C, k), async v => {
+    await C.set('library', Object.assign({}, C.config.library || {}, { [k]: v })); toast(v ? 'Папка библиотеки изменена - раздел откроет её' : 'Вернула папку по умолчанию'); C.libChanged = (C.libChanged || 0) + 1; }, { label: `Библиотека: ${k}` });
+  const here = () => h('span', { class: 'hint ft-none' }, 'правятся прямо в библиотеке'); // каждый раз новый: один узел в двух строках «переезжал»
   const mangaOnReader = onReader(comics, d);
   // анимация пути - по «?» в заголовке, в окне (на самой странице - только таблица)
   const anim = () => pathAnimSwitch([
@@ -198,8 +204,8 @@ function flowTable() {
   const help = () => GUIDE.about(C, { title: 'Откуда и куда идут файлы', art: anim(), lines: ['«Ваши файлы» - папка на компьютере, куда вы скачиваете. Программа её не меняет.', '«Готовое» - готовые копии на компьютере.', '«На читалке» - папка на самой читалке, куда пишет «Записать на читалку».'], chapter: 'paths' });
   const table = h('div', { class: 'ft-t' },
       h('div', { class: 'ft-r ft-hr' }, h('span'), head(1, 'pc', 'Библиотека', 'здесь файлы правятся'), head(2, 'folder', 'Готовое', 'только для заставок и шрифтов'), head(3, 'readers', 'На читалке', 'папка на самой читалке')),
-      row('Книги', lib('books'), here, rd('books')),
-      row('Манга и комиксы', both(lib('manga'), lib('comics')), here, both(rd('manga'), rd('comics'))),
+      row('Книги', lib('books'), here(), rd('books')),
+      row('Манга и комиксы', both(lib('manga'), lib('comics')), here(), both(rd('manga'), rd('comics'))),
       row('Заставки', h('span', { class: 'hint ft-none' }, 'картинки выбираете в разделе «Заставки»'), ready('wallpapers'), rd('wallpapers')),
       // шрифты - одна папка на все читалки (набор и свои); на читалке - только system/fonts, другую прошивка не смотрит
       row('Шрифты', h('span', { class: 'hint ft-none' }, 'свои шрифты добавляете в разделе «Шрифты»'), fontsDir('Шрифты: папка на компьютере'),
@@ -210,7 +216,7 @@ function flowTable() {
       h('button', { class: 'btn icon-only flow-help', title: 'Как это работает: анимация пути файла', 'aria-label': 'Как это работает', onclick: help }, h('span', { html: icon('help') }))),
     h('p', { class: 'hint', style: { margin: 0 } }, `${d ? `Для «${d.name}». ` : ''}Книги, манга и комиксы живут в библиотеке программы: вы копируете их туда, программа правит их прямо там, а на читалку уходят уже изменённые. Оригинал при первой правке сохраняется в «Бэкапы\\Библиотека».`),
     table,
-    h('p', { class: 'hint', style: { margin: 0 } }, 'Пустое поле - папка по умолчанию, она видна бледным курсивом.'));
+    h('p', { class: 'hint', style: { margin: 0 } }, 'Пустое поле - папка по умолчанию, она видна бледным курсивом. Папку библиотеки лучше не менять без нужды: всё, что лежит в старой, останется там.'));
 }
 
 function paths() {
@@ -223,9 +229,9 @@ function paths() {
       h('div', { class: 'ptable' }, h('div', { class: 'ph' }, h('span'), h('span', {}, 'Ваши файлы'), h('span', {}, 'Готовое')),
         KINDS.map(([k, label, dir]) => h('div', { class: 'pr' }, h('b', {}, label),
           pathRow(((C.config.paths || {}).src || {})[k], C.source() || 'как общая папка', v => setKindPath('src', k, v), { label: `${label}: откуда` }),
-          k === 'other' ? h('span', { class: 'hint', style: { margin: 0 } }, 'только в очереди на читалку') : pathRow(((C.config.paths || {}).out || {})[k], `${C.info.root}${sep()}<читалка>${sep()}${dir}`, v => setKindPath('out', k, v), { label: `${label}: куда` }))),
+          k === 'other' ? h('span', { class: 'hint', style: { margin: 0 } }, 'только в очереди на читалку') : pathRow(((C.config.paths || {}).out || {})[k], `${C.info.root}${sep()}${dir.replace(/\\/g, sep())}`, v => setKindPath('out', k, v), { label: `${label}: куда` }))),
         h('div', { class: 'pr' }, h('b', {}, 'Приложения'),
-          pathRow(((C.config.paths || {}).src || {}).apps, `${C.info.root}${sep()}Apps`, v => setKindPath('src', 'apps', v), { label: 'Приложения: откуда' }),
+          pathRow(((C.config.paths || {}).src || {}).apps, `${C.info.root}${sep()}Служебное${sep()}Приложения`, v => setKindPath('src', 'apps', v), { label: 'Приложения: откуда' }),
           h('span', { class: 'hint', style: { margin: 0 } }, 'не нужно - ставятся как есть')),
         h('div', { class: 'pr' }, h('b', {}, 'Шрифты'),
           h('span', { class: 'hint', style: { margin: 0 } }, 'добавляются в разделе «Шрифты»'),
@@ -244,45 +250,80 @@ function paths() {
 
 /* ---------------------------------------------------------------- данные и сброс */
 function data() {
-  const s = sep(), r = C.info.root;
-  const open = p => openPath(p).catch(() => toast('Папки ещё нет - она появится при первом сохранении.'));
-  const row = (ic, name, note, path, kids, cls = '') => h('div', { class: 'ftree-node ' + cls },
-    h('div', { class: 'ftree-row' },
-      h('span', { class: 'ftree-ic', html: icon(ic) }),
-      h('span', { class: 'ftree-name' }, name),
-      h('small', {}, note),
-      path ? h('button', { class: 'btn quiet', onclick: () => open(path) }, 'Открыть') : h('span')),
-    kids && kids.length ? h('div', { class: 'ftree-kids' }, kids) : null);
-  const KIND = { books: 'книги', comics: 'комиксы', manga: 'манга', wallpapers: 'заставки', sleep: 'иконки сна' };
   return [
     h('section', { class: 'panel' }, h('h2', {}, 'Какие модели знает программа'),
       C.info.modelErrors && C.info.modelErrors.length ? h('p', { class: 'hint', style: { color: 'var(--err)', margin: 0 } }, C.info.modelErrors.join('; ')) : null,
       h('details', { class: 'fine' }, h('summary', {}, `Список: ${C.info.models.length}`),
         h('table', { class: 'models-table' }, h('thead', {}, h('tr', {}, h('th', {}, 'Модель'), h('th', {}, 'Код'), h('th', {}, 'Экран'), h('th', {}, 'Год'))),
           h('tbody', {}, C.info.models.map(m => h('tr', {}, h('td', {}, m.name), h('td', {}, m.code), h('td', {}, `${inch(m.inches)}, ${m.width}×${m.height}${m.color ? ', цвет' : ''}`), h('td', {}, m.year || ''))))))),
-    h('section', { class: 'panel' }, h('h2', {}, 'Где лежат данные'),
-      h('p', { class: 'hint', style: { margin: 0 } }, C.info.beside ? 'Всё рядом с программой: перенесите папку - переедут и настройки, и готовые файлы.' : 'Папка программы закрыта для записи, поэтому данные лежат в папке пользователя.'),
-      h('div', { class: 'ftree' },
-        row('folder', r.split(/[\\/]/).filter(Boolean).pop() || r, r, r, [
-          row('settings', 'Config.json', 'общие настройки: тема, папки, история, разделы'),
-          row('readers', `Readers${s}`, 'сохранённые читалки - по файлу JSON и фото на каждую', `${r}${s}Readers`,
-            C.dev.devices.map(d => row('readers', `${d.id}.json`, d.name + (d.id === C.config.current ? ', текущая' : '')))),
-          ...C.dev.devices.map(d => row('folder', `${d.id}${s}`, `готовое для «${d.name}»`, `${r}${s}${d.id}`,
-            KINDS.map(([k, , dir]) => { const own = d.paths.pc[k]; return row(k === 'books' ? 'books' : k === 'wallpapers' ? 'wallpaper' : k === 'sleep' ? 'moon' : 'comics',
-              own ? own : `${dir}${s}`, own ? `${KIND[k]} - своя папка` : KIND[k], d.dirs[k], null, own ? 'own' : ''); }))),
-        ], 'root')),
-      h('p', { class: 'hint', style: { margin: 0 } }, 'Ещё программа держит WebView2Loader.dll в %LOCALAPPDATA%\\InkMaiden\\runtime - его можно удалить, он появится снова.')),
+    h('section', { class: 'panel' }, h('h2', {}, 'Где лежат данные'), layoutBox()),
+    h('section', { class: 'panel' }, h('h2', {}, 'Бэкапы'), backupsBox()),
     h('section', { class: 'panel' }, h('h2', {}, 'Сброс'),
       h('div', { class: 'grid3' },
         danger('Сбросить настройки', 'Тема, папки, история и настройки разделов вернутся к исходным. Читалки и готовые файлы останутся.', 'Сбросить', async () => {
           await call('config_reset'); clearLocal(); await reload(); toast('Настройки сброшены');
         }),
-        danger('Забыть все читалки', 'Удалятся файлы в Readers. Готовые файлы останутся; подключённая читалка сохранится снова.', 'Забыть все', async () => {
+        danger('Забыть все читалки', 'Удалятся записи читалок (Служебное\\Читалки). Готовые файлы останутся; подключённая читалка сохранится снова.', 'Забыть все', async () => {
           await call('devices_forget_all'); await C.refreshDevices(); toast('Читалки забыты');
         }),
-        danger('Удалить все файлы настроек', 'Config.json и папка Readers удаляются целиком - как при первом запуске. Готовые книги, комиксы и работы не трогаются.', 'Удалить', async () => {
+        danger('Удалить все файлы настроек', 'Config.json и записи читалок (папка Служебное) удаляются целиком - как при первом запуске. Готовые книги, комиксы и работы не трогаются.', 'Удалить', async () => {
           await call('config_delete_all'); clearLocal(); await reload(); toast('Файлы настроек удалены');
         })))];
+}
+/* 1.21: настоящая структура папки программы - с диска (layout_info), с размерами */
+const ICON = { 'Библиотека': 'books', 'Книги': 'books', 'Манга': 'comics', 'Комиксы': 'comics', 'Шрифты': 'type', 'Читалки': 'readers', 'Бэкапы': 'refresh',
+  'Служебное': 'settings', 'Заставки': 'wallpaper', 'Иконки сна': 'moon', 'Рабочий стол': 'grid', 'Config.json': 'settings' };
+function layoutBox() {
+  const box = h('div', { class: 'ftree' }, h('p', { class: 'hint' }, 'Смотрю папки…'));
+  call('layout_info').then(L => {
+    const devName = id => (C.dev.devices.find(d => d.id === id) || {}).name;
+    // 1.21.1: папки сворачиваются (щелчок по строке); файлы внутри папки - одной свёрнутой строкой «Файлы: N»
+    const row = n => h('div', { class: 'ftree-row' }, n.kids && n.kids.length ? h('span', { class: 'ftree-tw', html: icon('right'), 'aria-hidden': 'true' }) : h('span', { class: 'ftree-tw' }),
+      h('span', { class: 'ftree-ic', html: icon(ICON[n.name] || (n.device ? 'readers' : n.dir ? 'folder' : 'inbox')) }),
+      h('span', { class: 'ftree-name' }, n.name + (n.dir ? '\\' : '')),
+      h('small', {}, [n.desc || (n.device ? `всё для «${devName(n.device) || n.device}»` : ''), n.dir ? `${n.files} ${plural(n.files, 'файл', 'файла', 'файлов')}, ${size(n.bytes)}` : size(n.bytes)].filter(Boolean).join(' · ')),
+      n.dir ? h('button', { class: 'btn quiet sm', onclick: e => { e.preventDefault(); e.stopPropagation(); openPath(n.path).catch(() => toast('Папки ещё нет')); } }, 'Открыть') : h('span'));
+    const kids = list => { const dirs = list.filter(k => k.dir), files = list.filter(k => !k.dir);
+      return [...dirs.map(k => node(k)), files.length > 3
+        ? h('details', { class: 'ftree-node ftree-files' }, h('summary', {}, h('div', { class: 'ftree-row' }, h('span', { class: 'ftree-tw', html: icon('right'), 'aria-hidden': 'true' }), h('span', { class: 'ftree-ic', html: icon('inbox') }),
+            h('span', { class: 'ftree-name' }, `Файлы: ${files.length}`), h('small', {}, size(files.reduce((a, f) => a + (f.bytes || 0), 0))), h('span'))),
+          h('div', { class: 'ftree-kids' }, files.map(k => node(k))))
+        : files.map(k => node(k))].flat(); };
+    const node = n => n.kids && n.kids.length
+      ? h('details', { class: 'ftree-node' }, h('summary', {}, row(n)), h('div', { class: 'ftree-kids' }, kids(n.kids)))
+      : h('div', { class: 'ftree-node' }, row(n));
+    const allBtn = open => h('button', { class: 'btn quiet sm', onclick: () => box.querySelectorAll('details.ftree-node:not(.ftree-files)').forEach(d => { d.open = open; }) }, open ? 'Развернуть всё' : 'Свернуть всё');
+    fill(box, h('div', { class: 'ftree-node root' }, h('div', { class: 'ftree-row' }, h('span', { class: 'ftree-ic', html: icon('folder') }), h('span', { class: 'ftree-tw' }), h('span', { class: 'ftree-name' }, 'Папка программы'), h('small', {}, L.root),
+        h('button', { class: 'btn quiet sm', onclick: () => openPath(L.root) }, 'Открыть')),
+      h('div', { class: 'ftree-kids' }, kids(L.items))),
+      h('div', { class: 'ftree-tools' }, allBtn(true), allBtn(false)),
+      L.extra && L.extra.length ? h('p', { class: 'hint' }, `Ещё в папке программы: ${L.extra.map(x => x.name).join(', ')} - это не папки программы, она их не трогает.`) : null,
+      h('p', { class: 'hint', style: { margin: 0 } }, 'Ещё программа держит WebView2Loader.dll в %LOCALAPPDATA%\\InkMaiden\\runtime - его можно удалить, он появится снова.'));
+  }).catch(e => fill(box, h('p', { class: 'hint' }, String(e))));
+  return box;
+}
+/* 1.21: бэкапы - что занимает место; удалить выбранные или все (в корзину Windows) */
+function backupsBox() {
+  const box = h('div', {}, h('p', { class: 'hint' }, 'Считаю…'));
+  const draw = () => call('layout_info').then(L => {
+    const b = L.items.find(n => n.name === 'Бэкапы'), list = (b && b.kids) || [], sel = new Set();
+    if (!list.length) { fill(box, h('p', { class: 'hint', style: { margin: 0 } }, 'Бэкапов нет.')); return; }
+    const del = h('button', { class: 'btn danger', disabled: true, onclick: () => go([...sel]) }, 'Удалить выбранные');
+    const go = async paths => { if (!paths.length) return;
+      const n = list.filter(x => paths.includes(x.path)), bytes = n.reduce((a, x) => a + x.bytes, 0);
+      if (!await confirm(`Удалить бэкапы: ${n.length}?`, `${n.map(x => x.name).join(', ')} - ${size(bytes)}. Они уйдут в корзину Windows - оттуда их ещё можно вернуть.`, 'Удалить')) return;
+      try { await call('backups_delete', { paths }); toast(`Бэкапы - в корзине: ${size(bytes)}`); draw(); } catch (e) { toast(String(e)); } };
+    fill(box,
+      h('p', { class: 'hint', style: { margin: '0 0 8px' } }, `Копии на всякий случай: первые оригиналы файлов библиотеки, прежние версии файлов на читалке и старое «Готовое». Всего ${size(b.bytes)}.`),
+      h('table', { class: 'fw-t bk-t' }, h('tbody', {}, list.map(x => h('tr', {},
+        h('td', { style: { width: '32px' } }, h('input', { type: 'checkbox', class: 'cbx', 'aria-label': x.name, onchange: e => { e.target.checked ? sel.add(x.path) : sel.delete(x.path); del.disabled = !sel.size; } })),
+        h('td', {}, h('b', {}, x.name), h('br'), h('small', { class: 'hint' }, x.desc || 'копии этой читалки: прежние версии файлов, иконка сна, рабочий стол')),
+        h('td', { style: { textAlign: 'right', whiteSpace: 'nowrap' } }, `${x.files} ${plural(x.files, 'файл', 'файла', 'файлов')} · ${size(x.bytes)}`),
+        h('td', { style: { width: '90px' } }, h('button', { class: 'btn quiet', onclick: () => openPath(x.path) }, 'Открыть')))))),
+      h('div', { class: 'mz-btns' }, del, h('button', { class: 'btn danger', onclick: () => go(list.map(x => x.path)) }, `Удалить все (${size(b.bytes)})`)));
+  }).catch(e => fill(box, h('p', { class: 'hint' }, String(e))));
+  draw();
+  return box;
 }
 function danger(title, text, yes, act) {
   return h('div', { class: 'spec', style: { display: 'grid', gap: '8px', alignContent: 'space-between' } }, h('b', {}, title), h('small', {}, text),

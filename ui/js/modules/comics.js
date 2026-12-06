@@ -17,7 +17,7 @@ export function templateProblem(t) {
   return null;
 }
 import * as GUIDE from '../guide.js';
-import { stateChip2, st2, trail as trailView, moreRows, listLimit, LIST_STEP, flowBar, modelReady, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, treeTwisty, buildTree, treeRows, soft, libPath, libAdd, libEmpty, LIB, queueButton } from '../upload.js';
+import { stateChip2, st2, trail as trailView, moreRows, listLimit, LIST_STEP, flowBar, modelReady, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, treeTwisty, buildTree, treeRows, soft, libPath, libAdd, libEmpty, LIB, queueButton, readerView } from '../upload.js';
 import { whereDrawer } from '../where.js';
 import { optRow, ctlRow } from '../help.js';
 import * as Queue from '../queue.js';
@@ -139,8 +139,9 @@ export default {
   // вернулись в раздел - обновить «Готовое» (могли сохранить или удалить файлы)
   show() {
     // папку поменяли в «Настройки» → «Папки» - открыть её
-    const want = (C.config.comics || {}).root;
-    if (S && !S.busy && want && want !== S.root) { scan(want); return; }
+    if (S && !S.busy && (S.root !== libPath(C, 'manga') || (S.extra || [])[0] !== libPath(C, 'comics'))) {
+      S.root = libPath(C, 'manga'); S.extra = [libPath(C, 'comics')]; save();
+      Promise.all([S.root, S.extra[0]].map(d => call('library_add', { paths: [], dst: d, exts: [] }).catch(() => {}))).then(() => scan(S.root)); return; }
     // готовое на диске сверяем не чаще раза в 15 с: частые переходы между разделами не гоняют диск
     if (S && S.items.length && !S.busy && Date.now() - (S.readyCheckedAt || 0) > 15000) refreshReady();
   },
@@ -200,7 +201,7 @@ function importBar() {
   const done = () => { S.libAsked = true; save(); render(); };
   return h('div', { class: 'fresh-bar lib-import' }, h('span', { html: icon('folder') }),
     h('div', {}, h('b', {}, `Прежние папки: ${from.map(leafOf).join(', ')}`),
-      h('small', {}, 'Теперь манга и комиксы живут в InkMaiden\\Manga и InkMaiden\\Comics. Скопировать туда? Ваши файлы останутся на месте.')),
+      h('small', {}, 'Теперь манга и комиксы живут в папке программы: Библиотека\\Манга и Комиксы. Скопировать туда? Ваши файлы останутся на месте.')),
     h('span', { class: 'grow' }),
     h('button', { class: 'btn quiet', onclick: done }, 'Не надо'),
     h('button', { class: 'btn', onclick: async e => { e.currentTarget.disabled = true;
@@ -221,7 +222,7 @@ function render() {
   const keep = ['.blist', '.side'].map(sel => [sel, $(sel, root) ? $(sel, root).scrollTop : 0]);
   fill(root,
     flow(), importBar(),
-    S.scanned && !S.items.length && S.busy !== 'scan' ? libEmpty(C, 'manga', () => scan(S.root), 'Библиотека пуста', 'Перетащите сюда тома или папки - они скопируются в InkMaiden\\Manga (или в Comics, если в имени есть «комикс»). CBZ, CBR, ZIP, RAR, PDF. Ваши файлы останутся на месте.') : null,
+    S.scanned && !S.items.length && S.busy !== 'scan' ? libEmpty(C, 'manga', () => scan(S.root), 'Библиотека пуста', 'Добавьте тома кнопкой ниже или перетащите их сюда. Подходят CBZ, CBR, ZIP, RAR и PDF. Если в имени файла или папки есть «комикс», он попадёт в «Комиксы».') : null,
     S.busy === 'scan' && !S.items.length ? busy(h('section', { class: 'panel scan-wait' }, skelRows(7)), 'Сканирование…') : null,
     // при сканировании - одна плашка на весь блок вместе с кнопками
     S.items.length ? busy(h('div', { class: 'stack busy-block' }, work(), S.busy === 'scan' ? actions() : null),
@@ -250,8 +251,8 @@ function flow() {
     // обе папки готового рядом (обычно PB743K3\\Manga и PB743K3\\Comics) - показать короче
     ready: { path: parent(d.dirs.manga) === parent(d.dirs.comics) ? `${parent(d.dirs.manga)}\\${d.dirs.manga.split(/[\\/]/).pop()}, ${d.dirs.comics.split(/[\\/]/).pop()}` : `${d.dirs.manga} · ${d.dirs.comics}`,
       count: S.ready.length, wait: checked ? S.ready.length - on : 0 },
-    reader: { where: `${d.readerDirs.manga}, ${d.readerDirs.comics}`, count: conn ? on : null },
-    lib: { short: 'InkMaiden\\Manga, Comics', add: addMenu() },
+    reader: { where: 'все папки', count: conn && S.rd && S.rd.files ? S.rd.files.length : null },
+    lib: { short: 'Библиотека\\Манга, Комиксы', add: addMenu() },
     onPick: () => scan(S.root), onMap: () => whereDrawer(C, 'comics'),
     onHelp: more => GUIDE.hint(C, 'manga', { reader: [d.readerDirs.manga, d.readerDirs.comics].filter(Boolean).join(', ') }, more),
     scope: S.items.length ? scopeSelect(S.items.map(x => x.rel), S.scope, setScope, S.items.length) : null,
@@ -422,7 +423,8 @@ function listPanel() {
     const idxOf = f => S._byRel.get(nrm(f.rel).toLowerCase());
     return h('section', { class: 'panel list-panel' },
       S.view === 'ready' ? freshBar(nf, ['том', 'тома', 'томов'], { verb: 'Подготовить', busy: S.busy, onShow: () => { S.view = 'src'; render(); }, onSave: () => run('copies', { onlyNew: true }) }) : null,
-      h('div', { class: 'blist' }, readyView(S, { ctx: C, kind: 'manga', verb: 'Подготовить', chip: s => stateChip2(s, null, { need: 'Требует сжатия' }), dir: folders('manga').out_dir, dirs: KINDS.map(k => folders(k).out_dir), scope: S.scope, icon: 'comics', rerender: render, onRemoved: refreshReady, fmt: true,
+      S.view === 'reader' ? h('div', { class: 'blist' }, readerView(C, S, 'manga', { word: ['том', 'тома', 'томов'], libNames: new Set(S.items.map(it => String(it.newName || it.name || '').toLowerCase()).concat(S.items.map(it => String(it.name || it.fileName || '').toLowerCase()))), after: again => again ? scan(S.root) : render() }))
+      : h('div', { class: 'blist' }, readyView(S, { ctx: C, kind: 'manga', verb: 'Подготовить', chip: s => stateChip2(s, null, { need: 'Требует сжатия' }), dir: folders('manga').out_dir, dirs: KINDS.map(k => folders(k).out_dir), scope: S.scope, icon: 'comics', rerender: render, onRemoved: refreshReady, fmt: true,
         only: S.view === 'reader' ? 'on' : null, skip: stale,
         sub: f => stale(f) ? `старая копия: серия теперь ${f.kind === 'manga' ? 'комикс' : 'манга'}` : f.kind === 'manga' ? 'манга' : 'комикс',
         // по папкам - те же папки, что в «Скачанном»; по сериям - файл → его исходный том → та же серия
@@ -872,7 +874,7 @@ async function refreshReady() {
   S.readyCheckedAt = Date.now();
   const items = S.items;
   const res = await Promise.all(KINDS.map(k => Promise.all([call('comics_done', { out: folders(k).out_dir }).catch(() => []),
-    call('ready_list', { dir: folders(k).out_dir, exts: [], reader: readerPath(C, k) }).catch(() => [])])));
+    call('ready_list', { dir: folders(k).out_dir, exts: [], reader: readerPath(C, k), readerRoot: C.work().connected || null }).catch(() => [])])));
   if (items !== S.items) return; // пока считали, папку пересканировали
   const done = new Set(), ready = [];
   // том сохранён, если копия есть в папке его вида (манга - в Manga, комикс - в Comics)

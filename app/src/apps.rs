@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-fn dir(app: &App) -> PathBuf { app.root.join("Apps") }
+fn dir(app: &App) -> PathBuf { app.root.join(crate::layout::SERVICE).join("Приложения") }
 /// папка «только для этой читалки»: Apps\PB<код модели> (как метка диска читалки, например PB743K3)
 fn dev_dir(app: &App, code: &Option<String>) -> Option<PathBuf> {
     let c = code.as_deref()?.trim().trim_start_matches("PB").to_string();

@@ -242,7 +242,7 @@ pub fn device_merge(app: tauri::State<App>, from: String, into: String) -> Resul
     let a = st.device(&from)?; let b = st.device(&into)?;
     if a.seen.code != b.seen.code { return Err("Это разные модели - объединить нельзя.".into()) }
     if !st.jobs.active().is_empty() { return Err("Дождитесь окончания текущей операции.".into()) }
-    let (moved, kept) = pb_core::files::merge_dirs(&st.root.join(&from), &st.root.join(&into)).map_err(|e| e.to_string())?;
+    let (moved, kept) = pb_core::files::merge_dirs(&st.dev_dir(&from), &st.dev_dir(&into)).map_err(|e| e.to_string())?;
     // очередь загрузок и прочее по id - к прежней
     if let Some(mut q) = st.config.get("queue").as_object().cloned() {
         if let Some(Value::Array(x)) = q.remove(&from) {
@@ -260,9 +260,10 @@ pub fn device_merge(app: tauri::State<App>, from: String, into: String) -> Resul
 fn orphans(app: &App, d: &Device) -> Vec<Value> {
     let base = format!("PB{}", d.seen.code.to_uppercase().replace(|c: char| !c.is_ascii_alphanumeric(), ""));
     let known: Vec<String> = app.store().list().into_iter().map(|x| x.id).collect();
-    let Ok(rd) = std::fs::read_dir(&app.root) else { return vec![] };
+    // 1.21: папки читалок - в «Читалки», чья папка - видно по файлу-метке внутри
+    let Ok(rd) = std::fs::read_dir(app.root.join(crate::layout::READERS)) else { return vec![] };
     let mut v: Vec<Value> = rd.flatten().filter(|e| e.file_type().map(|t| t.is_dir()).unwrap_or(false)).filter_map(|e| {
-        let n = e.file_name().to_string_lossy().to_string();
+        let n = std::fs::read_to_string(e.path().join(crate::layout::MARK)).ok()?.trim().to_string();
         let ok = n == base || n.strip_prefix(&format!("{base}-")).map(|r| r.parse::<u32>().is_ok()).unwrap_or(false);
         if !ok || known.contains(&n) { return None }
         let files = count_files(&e.path(), 0);
@@ -288,11 +289,14 @@ pub fn device_rename(app: tauri::State<App>, id: String, to: String) -> Result<V
     let mut d = st.device(&id)?;
     if !orphans(st, &d).iter().any(|o| o["id"] == to) { return Err(format!("Папки {to} без записи читалки нет.")) }
     if !st.jobs.active().is_empty() { return Err("Дождитесь окончания текущей операции.".into()) }
-    let (moved, kept) = pb_core::files::merge_dirs(&st.root.join(&id), &st.root.join(&to)).map_err(|e| e.to_string())?;
+    let (from_dir, to_dir) = (st.dev_dir(&id), st.dev_dir(&to));
+    let (moved, kept) = pb_core::files::merge_dirs(&from_dir, &to_dir).map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_file(from_dir.join(crate::layout::MARK)); let _ = std::fs::remove_dir_all(&from_dir);
+    let _ = std::fs::write(to_dir.join(crate::layout::MARK), &to);
     let store = st.store();
     d.id = to.clone(); d.reader.id = to.clone();
     // свои пути, указывавшие в старую папку, - в новую
-    let old = st.root.join(&id).display().to_string(); let new = st.root.join(&to).display().to_string();
+    let old = from_dir.display().to_string(); let new = to_dir.display().to_string();
     for v in d.paths.pc.values_mut() { if v.starts_with(&old) { *v = v.replacen(&old, &new, 1) } }
     store.save(&d).map_err(|e| e.to_string())?;
     let (po, pn) = (store.photo_path(&id), store.photo_path(&to));
@@ -325,7 +329,7 @@ pub fn device_diag_load(app: tauri::State<App>, id: String, path: String) -> Res
     let g = pb_core::diag::parse(&t);
     let mut d = app.device(&id)?;
     // копия - в папку Diagnostics этой читалки, если файл не оттуда
-    let dir = app.root.join(&id).join("Diagnostics");
+    let dir = app.dev_dir(&id).join("Проверка читалки");
     let src = std::path::PathBuf::from(&path);
     let file = if src.starts_with(&dir) { src } else {
         let _ = std::fs::create_dir_all(&dir);
@@ -369,7 +373,7 @@ pub async fn device_details(h: tauri::AppHandle, id: String) -> Result<Value, St
     let app = h.state::<App>();
     let Some(root) = app.connected_root(&id) else { return Ok(app.device(&id)?.details.unwrap_or(Value::Null)) };
     app.jobs.start("details"); // чтобы «Безопасное извлечение» подождало
-    let diag_dir = app.root.join(&id).join("Diagnostics");
+    let diag_dir = app.dev_dir(&id).join("Проверка читалки");
     let auto_remove = app.behavior("diagAutoRemove");
     let h2 = h.clone();
     let v = tauri::async_runtime::spawn_blocking(move || {
@@ -408,7 +412,7 @@ pub async fn device_details(h: tauri::AppHandle, id: String) -> Result<Value, St
     // самый свежий файл из папки Diagnostics этой читалки
     if v.get("diag").map(|x| x.is_null()).unwrap_or(true) {
         if let Some(old) = d.details.as_ref().filter(|o| o.get("diag").map(|x| !x.is_null()).unwrap_or(false)) { for k in ["diag", "diagFile"] { if let Some(x) = old.get(k) { v[k] = x.clone() } } }
-        else if let Some((f, g)) = latest_report(&h.state::<App>().root.join(&id).join("Diagnostics")) { v["diag"] = g; v["diagFile"] = json!(f); }
+        else if let Some((f, g)) = latest_report(&h.state::<App>().dev_dir(&id).join("Проверка читалки")) { v["diag"] = g; v["diagFile"] = json!(f); }
     }
     d.details = Some(v.clone());
     app.store().save(&d).map_err(|e| e.to_string())?;
@@ -429,8 +433,8 @@ pub fn diag_remove(app: tauri::State<App>, id: String) -> Result<(), String> {
     let _serial = crate::serial(); // по одной, как раньше в главном потоке: без гонок в данных читалок
     let root = app.connected_root(&id).ok_or("Читалка не подключена.")?;
     // отчёт, который ещё не забрали, сначала копируется на компьютер - чтобы не пропал вместе с модулем
-    pb_core::diag::collect(&root, &app.root.join(&id).join("Diagnostics")).map_err(|e| e.to_string())?;
-    let _ = pb_core::diag::collect_desktop(&root, &app.root.join(&id).join("Desktop").join("system"));
+    pb_core::diag::collect(&root, &app.dev_dir(&id).join("Проверка читалки")).map_err(|e| e.to_string())?;
+    let _ = pb_core::diag::collect_desktop(&root, &app.dev_dir(&id).join("Рабочий стол").join("system"));
     pb_core::diag::remove(&root).map(|_| ()).map_err(|e| e.to_string())
 }
 
@@ -458,4 +462,26 @@ pub async fn device_eject(h: tauri::AppHandle, id: String) -> Result<(), String>
     }
     let _ = h.emit("devices://changed", ());
     Ok(())
+}
+
+/* ---------- 1.21: порядок на читалке: книги - в «Книги», манга - в «Манга», комиксы - в «Комиксы» ---------- */
+const TIDY: (&str, &str, &str) = ("Книги", "Манга", "Комиксы");
+/// как станет (ничего не меняет)
+#[tauri::command(async)]
+pub fn reader_tidy_plan(app: tauri::State<App>, id: String) -> Result<pb_core::tidy::Plan, String> {
+    let root = app.connected_root(&id).ok_or("Читалка не подключена.")?;
+    Ok(pb_core::tidy::plan(&root, TIDY.0, TIDY.1, TIDY.2))
+}
+/// перенести на читалке (после подтверждения) и запомнить новые папки читалки
+#[tauri::command(async)]
+pub fn reader_tidy_apply(app: tauri::State<App>, id: String, moves: Vec<pb_core::tidy::Move>) -> Result<pb_core::tidy::Done, String> {
+    let _serial = crate::serial();
+    if !app.jobs.active().is_empty() { return Err("Дождитесь окончания текущей операции.".into()) }
+    let root = app.connected_root(&id).ok_or("Читалка не подключена.")?;
+    let done = pb_core::tidy::apply(&root, &moves);
+    if let Ok(mut d) = app.device(&id) {
+        for (k, v) in [("books", TIDY.0), ("manga", TIDY.1), ("comics", TIDY.2)] { d.paths.reader.insert(k.into(), v.into()); }
+        let _ = app.store().save(&d);
+    }
+    Ok(done)
 }

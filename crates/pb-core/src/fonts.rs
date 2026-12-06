@@ -95,30 +95,30 @@ pub fn checks(files: &[(String, Info)]) -> Vec<Check> {
     let good: Vec<&(String, Info)> = files.iter().filter(|(_, i)| i.kind == "ttf" || i.kind == "otf").collect();
     for (n, i) in files.iter().filter(|(_, i)| i.kind != "ttf" && i.kind != "otf") {
         out.push(match i.kind.as_str() {
-            "woff" | "woff2" => bad(&format!("{} - шрифт для сайтов", i.kind.to_uppercase()), &format!("{n}: читалка его не покажет. Нужен тот же шрифт в TTF или OTF")),
-            "ttc" => bad("TTC - сборник шрифтов", &format!("{n}: читалка такие не берёт, нужен отдельный TTF на каждое начертание")),
+            "woff" | "woff2" => bad(&format!("Шрифт для сайтов ({})", i.kind.to_uppercase()), &format!("{n}: читалка его не покажет. Найдите этот же шрифт в формате TTF или OTF")),
+            "ttc" => bad("Сборник шрифтов в одном файле (TTC)", &format!("{n}: читалка такие не берёт. Нужны отдельные файлы TTF - обычный, жирный, курсив")),
             _ => bad("Это не шрифт или файл повреждён", n),
         });
     }
     if good.is_empty() { return out }
     let kinds: Vec<String> = { let mut k: Vec<String> = good.iter().map(|(_, i)| i.kind.to_uppercase()).collect(); k.sort(); k.dedup(); k };
-    out.insert(0, ok(&format!("{} - читалка откроет", kinds.join(", "))));
+    out.insert(0, ok(&format!("Читалка его откроет (формат {})", kinds.join(", "))));
     let miss = good.iter().map(|(_, i)| i.cyr_missing).max().unwrap_or(0);
-    out.push(if miss == 0 { ok("Русские буквы и «ё» есть") }
-        else if miss >= 60 { bad("Нет русских букв", "в книгах вместо текста будут квадратики") }
+    out.push(if miss == 0 { ok("Русский текст покажет полностью, с «ё»") }
+        else if miss >= 60 { bad("Нет русских букв", "в книгах вместо текста будут квадратики - для русских книг не подойдёт") }
         else { warn(&format!("Нет некоторых русских букв ({miss})"), "на их месте в книгах будут квадратики - чаще всего это «ё»") });
     let have: std::collections::HashSet<&str> = good.iter().map(|(_, i)| i.style.as_str()).collect();
     if good.iter().any(|(_, i)| i.variable) {
-        out.push(warn("Переменный шрифт", "один файл на все толщины - на читалке будет одна толщина, та, что в файле по умолчанию"));
+        out.push(warn("Одна толщина на всё", "это «переменный» шрифт: читалка покажет только одну толщину, без настоящего жирного"));
     } else {
         let missing: Vec<&str> = [("Bold", "жирного"), ("Italic", "курсива"), ("BoldItalic", "жирного курсива")].iter()
             .filter(|(k, _)| !have.contains(k)).map(|(_, t)| *t).collect();
-        if missing.is_empty() { out.push(ok("Все 4 начертания")) }
-        else if missing.len() == 3 { out.push(warn("Только обычное начертание", "жирный и курсив в книгах будут обычным шрифтом")) }
+        if missing.is_empty() { out.push(ok("Есть жирный и курсив")) }
+        else if missing.len() == 3 { out.push(warn("Нет жирного и курсива", "выделенные места в книгах будут обычным шрифтом")) }
         else { out.push(warn(&format!("Нет {}", missing.join(" и ")), "эти места в книгах будут обычным шрифтом")) }
     }
-    if have.len() < good.len() { out.push(warn("Начертания повторяются", "несколько файлов похожи на одно начертание - на читалку уйдёт один")) }
-    if good.iter().any(|(_, i)| i.style == "Regular" && i.weight > 0 && i.weight < 350) { out.push(warn("Тонкий шрифт", "на e-ink может выглядеть бледно")) }
+    if have.len() < good.len() { out.push(warn("Есть лишние файлы", "несколько файлов одинаковые по виду - на читалку уйдёт один")) }
+    if good.iter().any(|(_, i)| i.style == "Regular" && i.weight > 0 && i.weight < 350) { out.push(warn("Тонкий шрифт", "на экране читалки может выглядеть бледно")) }
     out
 }
 pub fn worst(c: &[Check]) -> &'static str { if c.iter().any(|c| c.st == "bad") { "bad" } else if c.iter().any(|c| c.st == "warn") { "warn" } else { "ok" } }
@@ -155,7 +155,7 @@ mod tests {
     fn partial_family() {
         let i = |st: &str| Info { kind: "ttf".into(), family: "X".into(), style: st.into(), weight: 400, ..Default::default() };
         let c = checks(&[("a".into(), i("Regular"))]); assert_eq!(worst(&c), "warn");
-        assert!(c.iter().any(|c| c.t == "Только обычное начертание"));
+        assert!(c.iter().any(|c| c.t == "Нет жирного и курсива"));
         let mut thin = i("Regular"); thin.weight = 200; let c = checks(&[("a".into(), thin), ("b".into(), i("Bold")), ("c".into(), i("Italic")), ("d".into(), i("BoldItalic"))]);
         assert!(c.iter().any(|c| c.t == "Тонкий шрифт"));
         let mut nocyr = i("Regular"); nocyr.cyr_missing = 66; assert_eq!(worst(&checks(&[("a".into(), nocyr)])), "bad");

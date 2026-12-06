@@ -9,6 +9,7 @@ mod img;
 mod update;
 mod books;
 mod library;
+mod layout;
 mod backups;
 mod comics;
 mod desktop;
@@ -45,7 +46,17 @@ pub struct App {
 }
 
 impl App {
-    pub fn store(&self) -> Store { Store { dir: self.root.join("Readers") } }
+    pub fn store(&self) -> Store { Store { dir: self.root.join(layout::SERVICE).join(layout::STORE) } }
+    /// 1.21: папка читалки на компьютере - «Читалки\<имя>» (узнаётся по файлу-метке внутри, переименование читалки не теряет её)
+    pub fn dev_dir(&self, id: &str) -> PathBuf {
+        let name = if id == LOCAL { "Без читалки".to_string() } else { self.store().get(id).map(|d| d.name).unwrap_or_else(|| id.to_string()) };
+        layout::dev_dir(&self.root, id, &name)
+    }
+    /// «Бэкапы\<имя читалки>»
+    pub fn dev_backups(&self, id: &str) -> PathBuf {
+        let d = self.dev_dir(id);
+        self.root.join(layout::BACKUPS).join(d.file_name().unwrap_or_default())
+    }
     /// Профиль сохранённой читалки (размер экрана, корпус, имитация e-ink); «Local» - профиль работы без читалки
     pub fn reader(&self, id: &str) -> Option<Reader> { if id == LOCAL { return Some(self.local_device().reader) } self.store().get(id).map(|d| d.reader) }
     /// модель для работы без читалки выбрана пользователем (иначе - Verse, только для просмотра)
@@ -66,7 +77,7 @@ impl App {
     pub fn pc_dir(&self, d: &Device, kind: &str) -> PathBuf {
         let general = self.config.get("paths").get("out").and_then(|o| o.get(kind)).and_then(|v| v.as_str()).map(String::from);
         d.paths.pc.get(kind).cloned().filter(|s| !s.trim().is_empty()).or(general.filter(|s| !s.trim().is_empty())).map(PathBuf::from)
-            .unwrap_or_else(|| self.root.join(&d.id).join(KINDS.iter().find(|k| k.0 == kind).map(|k| k.1).unwrap_or(kind)))
+            .unwrap_or_else(|| self.dev_dir(&d.id).join(KINDS.iter().find(|k| k.0 == kind).map(|k| k.1).unwrap_or(kind)))
     }
     /// Корень подключённой читалки
     pub fn connected_root(&self, id: &str) -> Option<PathBuf> {
@@ -90,8 +101,12 @@ fn writable(dir: &Path) -> bool {
 
 #[tauri::command(async)] // не в главном потоке: запись на диск не подвешивает окно
 fn app_info(app: tauri::State<App>) -> Value {
+    let lib = app.root.join(layout::LIBRARY);
     json!({
         "version": env!("CARGO_PKG_VERSION"),
+        // 1.21: папки программы - окно берёт их отсюда, а не собирает само
+        "lib": { "books": lib.join("Книги"), "manga": lib.join("Манга"), "comics": lib.join("Комиксы"), "fonts": lib.join("Шрифты") },
+        "backups": app.root.join(layout::BACKUPS), "readersDir": app.root.join(layout::READERS), "service": app.root.join(layout::SERVICE),
         "models": app.models.list.iter().map(|m| json!({ "code": m.code, "name": m.name, "year": m.year, "display": m.display, "inches": m.inches,
             "width": m.width, "height": m.height, "color": m.color, "ppi": m.ppi(), "colorPpi": m.color_ppi, "body": m.body_mm })).collect::<Vec<_>>(),
         "modelsSource": app.models.source, "modelErrors": app.models.errors,
@@ -164,7 +179,10 @@ fn main() {
                 a.path().data_dir().map(|d| d.join("InkMaiden")).unwrap_or_else(|_| beside.join("InkMaiden-data"))
             };
             let _ = std::fs::create_dir_all(&root);
-            let config = Settings::open(root.join("Config.json"));
+            // 1.21: новая структура папок - один раз переносит всё из прежней (Readers, PB743K3, Books…)
+            let moved = layout::migrate(&root);
+            let config = Settings::open(root.join(layout::SERVICE).join("Config.json"));
+            layout::fix_config(&config, &root, &moved);
             // старые настройки комиксов из «Полки» - один раз
             if config.get("comics").is_null() {
                 if let Some(old) = a.path().config_dir().ok().map(|d| d.join("kg.polka.pocketbook").join("settings.json")).filter(|p| p.exists()) {
@@ -223,7 +241,7 @@ fn main() {
             books::books_scan, books::books_process, books::books_done,
             desktop::desktop_read, desktop::desktop_apply, desktop::desktop_backups, desktop::desktop_restore, desktop::desktop_icon_save,
             books::books_cover, books::books_parts, books::books_part, books::books_render_part, books::books_check_part,
-            comics::comics_scan, comics::comics_mode_opt, comics::comics_names, comics::comics_use, comics::comics_done, comics::comics_name_samples, comics::comics_preview, comics::comics_cover, library::library_add, library::library_count, fonts::fonts_coverage, comics::comics_mode_estimates,
+            comics::comics_scan, comics::comics_mode_opt, comics::comics_names, comics::comics_use, comics::comics_done, comics::comics_name_samples, comics::comics_preview, comics::comics_cover, library::library_add, library::library_count, fonts::fonts_coverage, files::reader_files, layout::layout_info, layout::backups_delete, devices::reader_tidy_plan, devices::reader_tidy_apply, comics::comics_mode_estimates,
             comics::comics_volume_estimate, comics::comics_estimate_all, comics::comics_run, comics::comics_compare,
         ])
         .run(tauri::generate_context!())

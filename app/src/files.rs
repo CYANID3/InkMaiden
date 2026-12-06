@@ -100,7 +100,7 @@ pub fn dir_has_files(path: String) -> bool {
 /// reader - та же папка на подключённой читалке: тогда у каждого файла onReader: "same" (есть, тот же размер),
 /// "diff" (есть, другой размер), "none" (нет); без читалки - null.
 #[tauri::command]
-pub async fn ready_list(dir: String, exts: Vec<String>, reader: Option<String>) -> Result<Vec<Value>, String> {
+pub async fn ready_list(dir: String, exts: Vec<String>, reader: Option<String>, reader_root: Option<String>) -> Result<Vec<Value>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         fn walk(root: &std::path::Path, p: &std::path::Path, depth: u32, exts: &[String], out: &mut Vec<Value>) {
             let Ok(rd) = std::fs::read_dir(p) else { return };
@@ -125,14 +125,63 @@ pub async fn ready_list(dir: String, exts: Vec<String>, reader: Option<String>) 
         let root = PathBuf::from(&dir);
         let mut out = vec![];
         walk(&root, &root, 0, &exts, &mut out);
+        // 1.21: книга может лежать на читалке в любой папке («Книги», «Books», «Фантастика»…) - ищем по имени по всей читалке
+        let index = reader_root.as_ref().map(|r| reader_index(Path::new(r), &exts)).unwrap_or_default();
         if let Some(r) = reader.map(PathBuf::from) {
             for f in out.iter_mut() {
                 let rel = f["rel"].as_str().unwrap_or("").to_string();
-                let st = match std::fs::metadata(r.join(&rel)) { Ok(m) if m.len() == f["size"].as_u64().unwrap_or(0) => "same", Ok(_) => "diff", Err(_) => "none" };
+                let size = f["size"].as_u64().unwrap_or(0);
+                let mut st = match std::fs::metadata(r.join(&rel)) { Ok(m) if m.len() == size => "same", Ok(_) => "diff", Err(_) => "none" };
+                if st == "none" {
+                    let name = rel.rsplit('/').next().unwrap_or("").to_lowercase();
+                    if let Some(hits) = index.get(&name) {
+                        st = if hits.iter().any(|(s, _)| *s == size) { "same" } else { "diff" };
+                        f["at"] = json!(hits[0].1);
+                    }
+                }
                 f["onReader"] = json!(st);
             }
         }
         Ok(out)
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// папки читалки, где не бывает книг пользователя
+pub fn reader_skip(name: &str) -> bool {
+    let l = name.to_lowercase();
+    l.starts_with('.') || l.starts_with('$') || matches!(l.as_str(), "system" | "applications" | "koreader" | "system volume information" | "android" | "lost.dir" | "fonts")
+}
+/// все подходящие файлы на читалке: имя (в нижнем регистре) → [(размер, путь от корня читалки)]
+pub fn reader_index(root: &Path, exts: &[String]) -> std::collections::HashMap<String, Vec<(u64, String)>> {
+    let mut m: std::collections::HashMap<String, Vec<(u64, String)>> = Default::default();
+    for (rel, size, _) in reader_walk(root, exts) { let n = rel.rsplit('/').next().unwrap_or("").to_lowercase(); m.entry(n).or_default().push((size, rel)) }
+    m
+}
+fn reader_walk(root: &Path, exts: &[String]) -> Vec<(String, u64, u64)> {
+    fn walk(root: &Path, p: &Path, depth: u32, exts: &[String], out: &mut Vec<(String, u64, u64)>) {
+        let Ok(rd) = std::fs::read_dir(p) else { return };
+        for e in rd.flatten() {
+            if out.len() >= 50_000 { return }
+            let name = e.file_name().to_string_lossy().to_string();
+            let Ok(t) = e.file_type() else { continue };
+            if t.is_dir() { if depth < 10 && !reader_skip(&name) { walk(root, &e.path(), depth + 1, exts, out) } continue }
+            let low = name.to_lowercase();
+            if !exts.is_empty() && !exts.iter().any(|x| low.ends_with(&format!(".{x}"))) { continue }
+            let m = e.metadata().ok();
+            let mtime = m.as_ref().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0);
+            let rel = e.path().strip_prefix(root).unwrap_or(&e.path()).to_string_lossy().replace('\\', "/");
+            out.push((rel, m.map(|m| m.len()).unwrap_or(0), mtime));
+        }
+    }
+    let mut out = vec![]; walk(root, root, 0, exts, &mut out); out
+}
+/// 1.21: все книги (или тома) на читалке, в любых папках кроме системных - для вида «Читалка»
+#[tauri::command]
+pub async fn reader_files(root: String, exts: Vec<String>) -> Result<Vec<Value>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let r = PathBuf::from(&root);
+        if !r.is_dir() { return Err("Читалка не подключена.".to_string()) }
+        Ok(reader_walk(&r, &exts).into_iter().map(|(rel, size, mtime)| json!({ "rel": rel, "path": r.join(&rel), "size": size, "mtime": mtime })).collect())
     }).await.map_err(|e| e.to_string())?
 }
 
@@ -145,6 +194,10 @@ pub fn ready_remove(paths: Vec<String>) -> Result<usize, String> {
 /// то же без очереди команд - для вызова из других команд (иначе они ждали бы сами себя)
 pub fn remove_ready(paths: Vec<String>) -> Result<usize, String> {
     let files: Vec<PathBuf> = paths.iter().map(PathBuf::from).filter(|p| p.is_file()).collect();
+    to_trash(files)
+}
+/// в корзину Windows (файлы и папки); вне Windows - удалить
+pub fn to_trash(files: Vec<PathBuf>) -> Result<usize, String> {
     if files.is_empty() { return Ok(0) }
     #[cfg(windows)] {
         use std::os::windows::ffi::OsStrExt;
@@ -160,7 +213,7 @@ pub fn remove_ready(paths: Vec<String>) -> Result<usize, String> {
         let r = unsafe { SHFileOperationW(&mut op) };
         if r != 0 || op.fAnyOperationsAborted != 0 { return Err(format!("Не удалось убрать в корзину (код {r}).")) }
     }
-    #[cfg(not(windows))] { for f in &files { std::fs::remove_file(f).map_err(|e| e.to_string())?; } }
+    #[cfg(not(windows))] { for f in &files { if f.is_dir() { std::fs::remove_dir_all(f) } else { std::fs::remove_file(f) }.map_err(|e| e.to_string())?; } }
     Ok(files.len())
 }
 

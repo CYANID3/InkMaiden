@@ -18,6 +18,8 @@ import settings from './modules/settings.js';
 import uploads from './modules/uploads.js';
 import * as Q from './queue.js';
 import { welcome } from './welcome.js';
+import { agree } from './agree.js';
+import { showNews, newsFor } from './news.js';
 import * as UPD from './update.js';
 import * as GUIDE from './guide.js';
 const OFF_BY_DEFAULT = new Set(['openFolderAfterSave']);
@@ -224,11 +226,16 @@ let current = null;
 // остаются как были. Заново строятся только «Настройки» и все страницы при смене текущей читалки.
 const pages = new Map(); let pagesFor = null;
 function dropPages() { for (const [id, el] of pages) { const m = ALL.find(x => x.id === id); try { m && m.unmount && m.unmount(); } catch (e) { console.error(e); } el.remove(); } pages.clear(); }
+/** точка на значке настроек, пока после обновления их не открыли */
+function attn() { const b = $('.nav-item[data-id="settings"]'); if (b) { b.classList.toggle('attn', !!ctx.config.checkSettings); if (ctx.config.checkSettings) b.title = 'Настройки: после обновления проверьте папки'; } }
+
 function show(id) {
   GUIDE.close(); // руководство открыто как отдельный раздел - уходим из него
   const m = ALL.find(x => x.id === id) || MODULES[0];
   $$('.nav-item, #cur, #qbtn').forEach(b => b.removeAttribute('aria-current'));
   const navEl = m.id === 'device' ? $('#cur') : m.id === 'uploads' ? $('#qbtn') : $(`.nav-item[data-id="${m.id}"]`); if (navEl) navEl.setAttribute('aria-current', 'page');
+  // 1.21.1: после обновления просили проверить настройки - открыли, точку убираем
+  if (m.id === 'settings' && ctx.config.checkSettings) { ctx.set('checkSettings', null).catch(() => {}); attn(); }
   const main = $('#main');
   const cur = ctx.work() ? ctx.work().id : null;
   if (pagesFor !== cur) {
@@ -283,6 +290,7 @@ async function start() {
   // «?» - руководство «Как пользоваться» (поверх раздела, закрывается крестиком или Esc)
   $('#nav-foot').append(h('button', { class: 'nav-item', 'data-id': 'guide', title: 'Как пользоваться', onclick: () => GUIDE.toggle(ctx) }, h('span', { html: icon('help') }), h('b', {}, 'Как пользоваться')));
   FOOT.forEach(m => $('#nav-foot').append(item(m)));
+  attn();
   // карточка читалки ведёт на «Моё устройство»; её настройки - только в «Настройках»
   $('#cur').addEventListener('click', () => show(ctx.cur() ? 'device' : 'settings'));
   let t = ctx.config.theme; if (!t) { try { t = localStorage.getItem('inkmaiden-theme'); } catch (e) {} }
@@ -323,9 +331,18 @@ async function start() {
   // первый запуск - рядом с программой не было Config.json (или он был повреждён): приветствие Мэйди
   if (ctx.info.configBroken) toast(`Файл настроек был повреждён - начинаю с чистого листа. Старый сохранён: ${String(ctx.info.configBroken).split(/[\\/]/).pop()}`, 9000);
   // (или первая настройка не была закончена: приветствие не пройдено, а папок ещё нет)
+  // 1.21: сначала соглашение (один раз), потом приветствие
+  if (!(await agree(ctx))) return;
   const cfg = ctx.config, unfinished = !cfg.welcomed && !(cfg.books || {}).root && !(cfg.comics || {}).root && !(cfg.comics || {}).ws;
   if (ctx.info.firstRun || unfinished) ctx.welcome();
-  if (!ctx.info.firstRun && !unfinished) UPD.greet(ctx).catch(() => {}); // только что обновились - карточка в углу
+  // 1.21.1: обновились на версию с заметными переменами - «Что изменилось» по шагам и просьба проверить настройки
+  const prevV = cfg.lastVersion;
+  if (!ctx.info.firstRun && !unfinished && prevV && prevV !== ctx.info.version && newsFor(ctx.info.version) && !newsFor(prevV)) {
+    call('update_done').catch(() => {});
+    await ctx.set('lastVersion', ctx.info.version).catch(() => {});
+    await ctx.set('checkSettings', ctx.info.version).catch(() => {}); attn();
+    showNews(ctx, ctx.info.version, () => show('settings'));
+  } else if (!ctx.info.firstRun && !unfinished) UPD.greet(ctx).catch(() => {}); // только что обновились - карточка в углу
   else ctx.set('lastVersion', ctx.info.version).catch(() => {});
   UPD.auto(ctx); // новая версия на GitHub - кнопка «Обновить до …» в верхней панели
 }
