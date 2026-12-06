@@ -2,7 +2,20 @@
 // Манга и комиксы - в одном списке, по сериям. Что серия - манга или комикс, видно по её папке («Манга», «Comics»…)
 // или по отметке; готовое ложится в папку читалки Manga или Comics (PB743K3\Manga), оттуда - на читалку в Manga/Comics.
 import { call, on, pickFolder, openPath } from '../api.js';
-import { $, $$, h, fill, inch, size, plural, pct, toast, dialog, icon, busy, lock, menuButton, selectMenu, loading, mzEmpty } from '../ui.js';
+import { $, $$, h, fill, inch, size, plural, pct, toast, dialog, icon, busy, lock, menuButton, selectMenu, loading, mzEmpty, skelRows } from '../ui.js';
+
+/** что не так в своём шаблоне названий - и что сделать (null - всё в порядке) */
+export function templateProblem(t) {
+  if (!t) return null;
+  if (/[\\/:*?"<>|]/.test(t.replace(/\{\w+:\d+\}/g, ''))) return 'Нельзя знаки \\ / : * ? " < > | - уберите их.';
+  let d = 0, b = 0; for (const c of t) { d += c === '{' ? 1 : c === '}' ? -1 : 0; b += c === '[' ? 1 : c === ']' ? -1 : 0; if (d < 0 || d > 1 || b < 0) break; }
+  if (d) return 'Скобки { } не парные - у каждого поля должны быть обе, например {series}.';
+  if (b) return 'Скобки [ ] не парные - закройте кусок, который пропадает.';
+  const bad = [...t.matchAll(/\{([^}:]*)(?::\d+)?\}/g)].map(m => m[1]).filter(f => !['series', 'vol', 'ch', 'title', 'n', 'folder', 'name'].includes(f));
+  if (bad.length) return `Нет поля {${bad[0]}} - есть {series} {vol} {ch} {title} {n} {folder} {name}.`;
+  if (!/\{[a-z]+(:\d+)?\}/.test(t)) return 'Нет ни одного поля - тогда у всех файлов будет одно имя. Добавьте, например, {ch:3}.';
+  return null;
+}
 import * as GUIDE from '../guide.js';
 import { stateChip2, st2, trail as trailView, moreRows, listLimit, LIST_STEP, flowBar, modelReady, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, treeTwisty, buildTree, treeRows, soft } from '../upload.js';
 import { whereDrawer } from '../where.js';
@@ -173,7 +186,7 @@ function render() {
   const keep = ['.blist', '.side'].map(sel => [sel, $(sel, root) ? $(sel, root).scrollTop : 0]);
   fill(root,
     S.items.length || S.root ? flow() : drop('Перетащите папку с мангой и комиксами', 'Или выберите её - вложенные папки тоже найдутся. Манга и комиксы в разных папках? Начните с одной, вторую добавьте через «Папка → Добавить ещё папку».', choose, C.srcFor('comics') || C.srcFor('manga'), p => scan(p)),
-    S.busy === 'scan' && !S.items.length ? busy(h('section', { class: 'panel scan-wait' }), 'Сканирование…') : null,
+    S.busy === 'scan' && !S.items.length ? busy(h('section', { class: 'panel scan-wait' }, skelRows(7)), 'Сканирование…') : null,
     // при сканировании - одна плашка на весь блок вместе с кнопками
     S.items.length ? busy(h('div', { class: 'stack busy-block' }, work(), S.busy === 'scan' ? actions() : null),
       S.busy === 'scan' ? 'Сканирование…' : null) : null,
@@ -413,7 +426,7 @@ function listPanel() {
       note: st && st.done && st.ok ? (st.out ? `теперь ${size(st.out)}` : st.text) : '', ready: readyOf(i), queued: isQueued(readyOf(i)), connected: conn },
       est != null ? `станет ≈ ${size(est)} вместо ${size(it.size)}` : null, { need: 'Требует сжатия' });
     return rowEl({ multi, checked: sel.has(i), picked: S.picked && i === S.sel && !S.selDir, cls: 'vol' + (deep === true ? ' deep' : deep === 'tree' ? ' in-tree' : ''), tip: it.rel ? `${it.rel}/${it.name}` : it.name,
-      cover: h('span', { class: 'ic', html: icon('comics') }), title: it.newName,
+      cover: volCover(i), title: it.newName,
       sub: [it.newName !== it.name ? `было: ${it.name}` : null, est != null ? `${size(it.size)} → ≈ ${size(est)}${S.stale ? ' (по прежним настройкам)' : ''}` : size(it.size)].filter(Boolean).join(' · '),
       tags: [h('span', { class: 'chip mute' }, it.kind), state],
       menu: [{ label: 'Как будет на читалке', onClick: () => openPreview(i) }, { label: 'Сравнить режимы', onClick: () => openCompare(i) },
@@ -542,16 +555,56 @@ function mainBtns(idx, todo, ss, n) {
     h('div', { class: 'row' }, h('button', { class: 'btn quiet', disabled: b, onclick: () => run('copies', { list: idx }) }, h('span', { html: icon('refresh') }), 'Подготовить заново')));
 }
 /** справа сверху: выбранная серия - манга или комикс, куда ляжет, быстрые действия */
+/* обложки томов: первая страница, грузится, когда строка видна (по 2 сразу), и вставляется на место значка без перерисовки */
+const COV = new Map(); let covQ = [], covN = 0;
+const covKey = i => { const it = S.items[i]; return it ? `${S.root}|${it.rel || ''}|${it.name}` : ''; };
+const covIO = typeof IntersectionObserver === 'function' ? new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { covIO.unobserve(e.target); covAsk(+e.target.dataset.cv); } }, { rootMargin: '200px' }) : null;
+function covAsk(i) { const k = covKey(i); if (!k || COV.has(k)) return; COV.set(k, null); covQ.push(i); covPump(); }
+function covPump() {
+  while (covN < 2 && covQ.length) { const i = covQ.shift(), k = covKey(i); covN++;
+    call('comics_cover', { index: i }).then(u => { COV.set(k, u || ''); covPatch(i, u); }, () => COV.set(k, ''))
+      .finally(() => { covN--; covPump(); }); }
+}
+function covPatch(i, url) { if (!url || !root) return;
+  for (const el of root.querySelectorAll(`[data-cv="${i}"]`)) { el.removeAttribute('data-cv'); el.textContent = ''; el.classList.add('has'); el.append(h('img', { src: url, alt: '', decoding: 'async' })); } }
+/** обложка тома: готовая - картинкой, иначе значок, а обложка подгрузится, когда её станет видно */
+function volCover(i, cls = 'ic') {
+  const url = COV.get(covKey(i));
+  if (url) return h('span', { class: cls + ' cv has' }, h('img', { src: url, alt: '', decoding: 'async' }));
+  const el = h('span', { class: cls + ' cv', html: icon('comics'), 'data-cv': String(i) });
+  if (url == null && covIO) requestAnimationFrame(() => el.isConnected && el.dataset.cv && covIO.observe(el));
+  return el;
+}
+/** ничего не выбрано - сводка по папке (как у книг): сколько томов где и одна кнопка для того, что требует сжатия */
+function sumCard() {
+  const idx = inScopeIdx(), n = idx.length, conn = !!C.work().connected, by = { need: 0, ready: 0, queue: 0, reader: 0, broken: 0 };
+  if (!n) return null;
+  for (const i of idx) { const it = S.items[i], r = readyOf(i);
+    const k = it.error ? 'broken' : !isSaved(i) ? 'need' : isQueued(r) ? 'queue' : conn && r && r.onReader === 'same' ? 'reader' : 'ready'; by[k]++; }
+  const COL = { need: 'var(--warn)', ready: 'var(--olive)', queue: 'var(--line-strong)', reader: 'var(--ok)', broken: 'var(--err)' };
+  const NAME = { need: 'Требуют сжатия', ready: 'Готовы к передаче', queue: 'В очереди', reader: 'На читалке', broken: 'Не открываются' };
+  const FIL = { need: 'wait', ready: 'ready', queue: 'queue', reader: 'reader' };
+  const keys = Object.keys(NAME).filter(k => by[k]), todo = idx.filter(i => !S.items[i].error && !isSaved(i));
+  return h('section', { class: 'panel sum-card' }, h('div', { class: 'insp-sum' },
+    h('div', {}, h('div', { class: 'big' }, `${n} ${plural(n, 'том', 'тома', 'томов')}`), h('small', { class: 'hint' }, S.scope ? `в подпапке «${S.scope.split('/').pop()}»` : 'в папке на компьютере')),
+    h('div', { class: 'sbar', 'aria-hidden': 'true' }, keys.map(k => h('i', { style: { width: `${100 * by[k] / n}%`, background: COL[k] } }))),
+    h('div', { class: 'legend' }, keys.map(k => h('button', { type: 'button', title: FIL[k] ? 'Показать только их' : null, disabled: !FIL[k],
+      onclick: () => { if (FIL[k]) { S.kfilter = FIL[k]; render(); } } }, h('i', { style: { background: COL[k] } }), NAME[k], h('b', {}, String(by[k]))))),
+    todo.length ? h('button', { class: 'btn', disabled: !!S.busy, onclick: () => run('copies', { list: todo }) }, h('span', { html: icon('wand') }), `Подготовить всё, что требует сжатия (${todo.length})`) : null,
+    h('p', { class: 'hint', style: { margin: 0 } }, 'Выберите серию или папку - здесь появится, манга это или комикс, куда ляжет готовое и где тома сейчас.')));
+}
 function serCard() {
   if (S.selDir && S.groupBy !== 'series' && S.view === 'src' && S.selDirNode) return dirCard(S.selDirNode);
+  if (!S.picked && S.view === 'src') return sumCard();
   const it = S.items[S.sel]; if (!it) return null;
   const g = seriesList().find(x => x.key === serKey(it)); if (!g) return null;
   const d = C.work(), n = g.idx.length, ss = serState(g), k = g.kind;
   const rel = g.rel ? '\\' + g.rel.replace(/\//g, '\\') : '';
   const todo = g.idx.filter(i => !isSaved(i));
   return h('section', { class: 'panel ser-card' },
-    h('h2', {}, g.title),
-    h('p', { class: 'sub' }, `${n} ${plural(n, 'том', 'тома', 'томов')} · ${size(g.size)}`),
+    // обложка серии - первая страница первого тома
+    h('div', { class: 'ser-head' }, volCover(g.idx[0], 'ser-cov'), h('div', {}, h('h2', {}, g.title),
+      h('p', { class: 'sub' }, `${n} ${plural(n, 'том', 'тома', 'томов')} · ${size(g.size)}`))),
     h('div', { class: 'krow' }, h('span', {}, 'Это'), lock(h('div', { class: 'seg', role: 'group', 'aria-label': 'Манга или комикс' }, KINDS.map(x =>
       h('button', { 'aria-pressed': k === x, title: `Готовое - в папку ${d.readerDirs[x]} на читалке`, onclick: () => { if (k !== x) setKind(g, x); } }, x === 'manga' ? 'Манга' : 'Комикс'))), !!S.busy)),
     pathOf(n, ss),
@@ -650,17 +703,30 @@ async function templateDialog() {
         onclick: () => { mine = mine.filter(m => m !== x.t); if (sel === x.t) sel = ''; draw(); } }) : null)));
   };
   const inp = h('input', { class: 'input mono', placeholder: '{series} - {ch:3}', 'aria-label': 'Свой шаблон' });
-  const newSmp = h('small', { class: 'hint' });
+  const newSmp = h('small', { class: 'hint', 'aria-live': 'polite' });
+  const addBtn = h('button', { type: 'button', class: 'btn', onclick: () => add() }, 'Добавить');
+  // 20.9: поля - кнопками: щелчок вставляет поле туда, где стоит курсор
+  const putField = f => { const a = inp.selectionStart ?? inp.value.length, b = inp.selectionEnd ?? a;
+    inp.value = inp.value.slice(0, a) + f + inp.value.slice(b); inp.focus(); inp.setSelectionRange(a + f.length, a + f.length); inp.dispatchEvent(new Event('input')); };
+  const chips = h('div', { class: 'tpl-fields', role: 'group', 'aria-label': 'Вставить поле' },
+    [['{series}', 'серия'], ['{vol}', 'том'], ['{ch:3}', 'глава'], ['{title}', 'название главы'], ['{n}', 'номер по порядку'], ['{folder}', 'папка']]
+      .map(([f, t]) => h('button', { type: 'button', class: 'chip tpl-f', title: `Вставить ${f}`, onclick: () => putField(f) }, t)));
+  const tplBox = h('div', { class: 'field' }, h('span', {}, 'Свой вариант'), chips, h('div', { class: 'row' }, inp, addBtn), newSmp);
   let tT = 0;
-  inp.addEventListener('input', () => { clearTimeout(tT); tT = setTimeout(async () => { const t = inp.value.trim(); const r = t ? await sample([t]) : null; fill(newSmp, r ? `станет: ${r.names[0]}` : ''); }, 200); });
-  const add = () => { const t = inp.value.trim(); if (!t) return; if (!presets.includes(t)) mine = [t, ...mine.filter(m => m !== t)].slice(0, 4); sel = t; inp.value = ''; fill(newSmp, ''); draw(); };
+  // «защита от дураков»: ошибка в шаблоне видна сразу, с подсказкой, что исправить; «Добавить» до исправления не нажать
+  const check = () => { const t = inp.value.trim(), bad = templateProblem(t);
+    tplBox.classList.toggle('invalid', !!bad); inp.setAttribute('aria-invalid', bad ? 'true' : 'false'); addBtn.disabled = !!bad;
+    if (bad) { clearTimeout(tT); newSmp.innerHTML = icon('alert'); newSmp.append(bad); }
+    return bad; };
+  inp.addEventListener('input', () => { clearTimeout(tT); if (check()) return; tT = setTimeout(async () => { const t = inp.value.trim(); const r = t ? await sample([t]) : null; if (!check()) fill(newSmp, r ? `станет: ${r.names[0]}` : ''); }, 200); });
+  const add = () => { const t = inp.value.trim(); if (!t || check()) return; if (!presets.includes(t)) mine = [t, ...mine.filter(m => m !== t)].slice(0, 4); sel = t; inp.value = ''; fill(newSmp, ''); draw(); };
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
   draw();
   const ok = await dialog(close => h('div', { class: 'dlg dlg-wide' }, h('h2', {}, target ? `Как называть файлы в «${target.split('/').pop()}»` : 'Как называть файлы'),
     target ? h('p', { class: 'hint', style: { margin: 0 } }, `Шаблон только для подпапки ${target} и вложенных в неё. Другие папки - по своим шаблонам или по общему. Пример - по тому из этой подпапки.`) : null,
     !target && Object.keys(S.tplByDir || {}).length ? h('p', { class: 'hint', style: { margin: 0 } }, `Свои шаблоны у подпапок: ${Object.keys(S.tplByDir).join(', ')}. Общий шаблон к ним не применяется.`) : null,
     was, list,
-    h('div', { class: 'field' }, h('span', {}, 'Свой вариант'), h('div', { class: 'row' }, inp, h('button', { type: 'button', class: 'btn', onclick: add }, 'Добавить')), newSmp),
+    tplBox,
     // как писать свой шаблон - свёрнуто, это нужно редко
     h('details', { class: 'fine' }, h('summary', {}, 'Как написать свой шаблон'), h('p', { class: 'hint', style: { margin: 0 } }, 'Поля: {series} серия · {vol} том · {ch} глава · {title} название главы · {n} номер по порядку · {folder} папка · {name} исправленное название. {ch:3} - номер с нулями (004). Кусок в [ … ] пропадает, если поле внутри пустое.')),
     h('div', { class: 'dlg-foot' }, h('button', { class: 'btn', type: 'button', onclick: () => close(false) }, 'Отмена'), h('button', { class: 'btn primary', type: 'button', onclick: () => close(true) }, 'Готово'))));

@@ -157,6 +157,19 @@ fn volume(h: &AppHandle, index: usize) -> Result<(Pages, String), String> {
     Ok((pages, kind))
 }
 
+/// Обложка тома - первая страница, уменьшенная до 168 px по высоте (для списка томов и карточки серии).
+/// Читается только первая страница архива; ошибка - просто нет обложки, в списке останется значок.
+#[tauri::command]
+pub async fn comics_cover(h: AppHandle, index: usize) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = app(&h).comics.locked().plan.as_ref().and_then(|p| p.items.get(index)).map(|i| i.path.clone()).ok_or("Том не найден.")?;
+        let c = archive::read(&path, Some(&[0]))?;
+        let first = c.pages.into_iter().map(|(_, b)| b).find(|b| !b.is_empty()).ok_or("В этом томе нет страниц.")?;
+        let p = pb_image::decode(&first)?;
+        Ok(data_url(&p, 168))
+    }).await.map_err(|e| e.to_string())?
+}
+
 #[derive(Deserialize)]
 pub struct PreviewArgs { index: usize, page: usize, opt: PageOpt, readers: Vec<String> }
 

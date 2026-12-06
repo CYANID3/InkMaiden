@@ -3,7 +3,7 @@
 // Читается с читалки (или последний снимок на компьютере); правки - черновик (config «desktop» по читалкам),
 // записываются одним пунктом в очередь на читалку (desktop_apply накладывает их на файл, который лежит на читалке в момент записи).
 import { call, pickFiles, openPath } from '../api.js';
-import { h, fill, icon, toast, dialog, menuButton, plural, dateTime, busy, maidy } from '../ui.js';
+import { h, fill, icon, toast, dialog, menuButton, plural, dateTime, busy, maidy, guard } from '../ui.js';
 import * as Q from '../queue.js';
 import { rowEl } from '../upload.js';
 import { tip } from '../help.js';
@@ -514,11 +514,14 @@ async function uninstall(a) {
   S.draft.ops[a.key] = { uninstall: true, path: `/mnt/ext1/applications/${a.file}` }; saveDraft(); render();
 }
 async function rename(a) {
-  const v = await dialog(close => { const inp = h('input', { class: 'input', value: a.title, maxlength: 40, onkeydown: e => { if (e.key === 'Enter') close(inp.value); } });
+  const v = await dialog(close => { const go = () => { if (box.check()) close(inp.value); };
+    const inp = h('input', { class: 'input', value: a.title, maxlength: 40, 'aria-label': 'Название на рабочем столе', onkeydown: e => { if (e.key === 'Enter') go(); } });
+    const ok = h('button', { class: 'btn primary', onclick: go }, 'Готово');
+    const box = guard(inp, v => v ? null : 'Пусто - введите название, иначе подпись под иконкой пропадёт.', { ok });
     setTimeout(() => { inp.focus(); inp.select(); }, 30);
-    return h('div', { class: 'dlg' }, h('h2', {}, 'Название на рабочем столе'), inp,
+    return h('div', { class: 'dlg' }, h('h2', {}, 'Название на рабочем столе'), box,
       h('p', { class: 'hint', style: { margin: 0 } }, 'Так приложение будет подписано в «Приложениях» и на главном экране.'),
-      h('div', { class: 'dlg-foot' }, h('button', { class: 'btn', onclick: () => close(null) }, 'Отмена'), h('button', { class: 'btn primary', onclick: () => close(inp.value) }, 'Готово'))); });
+      h('div', { class: 'dlg-foot' }, h('button', { class: 'btn', onclick: () => close(null) }, 'Отмена'), ok)); });
   if (v == null || !v.trim() || v.trim() === a.title) return;
   setOp(a.key, { title: v.trim() });
 }

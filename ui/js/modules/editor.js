@@ -1,8 +1,8 @@
-// Общая основа разделов «Обои» и «Иконка сна»: верхняя панель, встроенный редактор из «Мастерской»,
+// Общая основа разделов «Заставки» и «Иконка сна»: верхняя панель, встроенный редактор из «Мастерской»,
 // каталог «Мои работы» (выдвижная панель) - открыть, отправить «На читалку», удалить.
 // Нижняя панель одинакова у обоих: где лежит готовое · название · «Работы ▾» · «Сохранить» · «На читалку».
 import { call } from '../api.js';
-import { h, fill, icon, toast, dialog, dateTime, loading, plural } from '../ui.js';
+import { h, fill, icon, toast, dialog, dateTime, loading, plural, nameProblem } from '../ui.js';
 import '../bridge.js';
 import { outLine } from '../upload.js';
 import * as Q from '../queue.js';
@@ -109,7 +109,9 @@ export function editorModule(opt) {
       toast(`Добавлено в очередь на читалку: ${ws.length}`, 6000, { label: 'Открыть', run: () => api.C.show('uploads') }); };
     const draw = () => {
       const sel = list.filter(w => picked.has(w.name));
-      fill(body, tileView({
+      // 20.10: что такое «работа» и что список свой у каждой читалки
+      fill(body, h('p', { class: 'hint works-note', style: { margin: '0 0 12px' } }, h('b', {}, `Сохранено для «${api.cur().name}»: ${list.length}. `),
+        'Работа - это исходная картинка и настройки редактора: её можно открыть, поправить и снова отправить. У каждой читалки свой список.'), tileView({
         items: list, key: w => w.name, picked, onChange: draw, word: ['работа', 'работы', 'работ'],
         thumb: w => w.thumb, title: w => w.name, sub: w => dateTime(w.saved), onOpen: open, openTip: 'Открыть в редакторе',
         note: 'Щелчок - выбрать, двойной щелчок - открыть в редакторе.',
@@ -219,19 +221,23 @@ export const confirm = (title, text, yes) => dialog(close => h('div', { class: '
 function askName({ suggest, clash, has }) {
   return dialog(close => {
     const inp = h('input', { class: 'input', value: suggest, 'aria-label': 'Название работы', maxlength: 80 });
-    const note = h('p', { class: 'sub name-note' });
+    const note = h('small', { class: 'name-note', 'aria-live': 'polite' });
+    const box = h('div', { class: 'field' }, inp, note);
     const ok = h('button', { class: 'btn primary' }, 'Сохранить');
-    const sync = () => { const v = inp.value.trim(), busy = v && has(v);
-      ok.disabled = !v; ok.textContent = busy ? 'Заменить' : 'Сохранить'; ok.classList.toggle('danger-solid', !!busy);
-      note.textContent = !v ? 'Введите название.' : busy ? `Работа «${v}» уже есть - сохранение заменит её.` : 'Под этим именем работа появится в «Моих работах».'; };
-    const go = () => { const v = inp.value.trim(); if (v) close(v); };
+    // «защита от дураков»: пустое имя и знаки, которых нет в именах файлов Windows, - красная рамка и что сделать
+    const sync = () => { const v = inp.value.trim(), bad = nameProblem(v), busy = !bad && has(v);
+      ok.disabled = !!bad; ok.textContent = busy ? 'Заменить' : 'Сохранить'; ok.classList.toggle('danger-solid', !!busy);
+      box.classList.toggle('invalid', !!bad); inp.setAttribute('aria-invalid', bad ? 'true' : 'false');
+      if (bad) { note.innerHTML = icon('alert'); note.append(bad); }
+      else note.textContent = busy ? `Работа «${v}» уже есть - сохранение заменит её.` : 'Под этим именем работа появится в «Моих работах».'; };
+    const go = () => { const v = inp.value.trim(); if (!nameProblem(v)) close(v); };
     inp.addEventListener('input', sync); inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
     ok.addEventListener('click', go); sync();
     setTimeout(() => { inp.focus(); inp.select(); }, 30);
     return h('div', { class: 'dlg name-dlg' },
       h('h2', {}, clash ? `Работа «${clash}» уже есть` : 'Как назвать работу?'),
       h('p', {}, clash ? 'Можно сохранить под другим именем - его я уже подобрала - или заменить старую работу.' : 'Название пустое - я предложила своё. Можно оставить или поменять.'),
-      inp, note,
+      box,
       h('div', { class: 'dlg-foot' },
         h('button', { class: 'btn quiet', onclick: () => close(null) }, 'Отмена'),
         h('span', { class: 'grow' }),

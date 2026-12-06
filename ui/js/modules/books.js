@@ -6,7 +6,7 @@
 // По умолчанию рисуется только книгам без обложки (или всем, если включено «Заменять свои»);
 // выбор для отдельной книги или серии сильнее общих настроек.
 import { call, on, pickFolder, openPath } from '../api.js';
-import { $, h, fill, icon, size, plural, toast, dialog, busy, lock, loading, menuButton, selectMenu, mzEmpty } from '../ui.js';
+import { $, h, fill, icon, size, plural, toast, dialog, busy, lock, loading, menuButton, selectMenu, mzEmpty, skelRows } from '../ui.js';
 import * as CV from '../covers.js';
 import * as GUIDE from '../guide.js';
 import { trail as trailView, moreRows, listLimit, LIST_STEP, flowBar, modelReady, outLine, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, stateChip2, stateKey, st2, shortDate, buildTree, treeRows, treeTwisty, soft } from '../upload.js';
@@ -140,7 +140,7 @@ function render() {
     S.root ? null
       : drop('Перетащите папку с книгами', 'FB2, FB2.ZIP, EPUB, FB3 и TXT, вложенные папки тоже', choose, C.srcFor('books'), p => scan(p)),
     // первое сканирование - та же карточка с Мэйди, что при сохранении (с полосой «N из M», когда число книг известно)
-    S.busy === 'scan' && !S.items.length ? busy(h('section', { class: 'panel scan-wait' }), scanMsg()) : null,
+    S.busy === 'scan' && !S.items.length ? busy(h('section', { class: 'panel scan-wait' }, skelRows(7)), scanMsg()) : null,
     // одна плашка на весь блок: при сканировании размыто всё, при сохранении - всё, кроме нижней строки с ходом и «Остановить»
     S.items.length ? busy(h('div', { class: 'stack busy-block' }, h('div', { class: 'split' }, listPanel(), S.view !== 'src' && S.readyCur ? readyInspector() : inspector()), S.busy === 'scan' ? actions() : null),
       scanMsg() || (S.busy === 'run' ? runMsg() : null)) : null,
@@ -414,12 +414,24 @@ function listPanel() {
       actions: [h('button', { class: 'btn quiet', disabled: !!S.busy, title: 'Подготовить только выбранные (даже если они уже готовы): копии лягут в «Готовое»', onclick: () => run({ list: picked }) }, h('span', { html: icon('wand') }), `Подготовить (${picked.length})`),
         h('button', { class: 'btn apply', disabled: !!S.busy, title: 'Подготовить выбранные и добавить их в очередь на читалку', onclick: () => sendSrc(picked) }, h('span', { html: icon('apply') }), `В очередь на читалку (${picked.length})`)] }) : null,
     h('div', { class: 'blist ready-list', role: 'listbox', 'aria-label': 'Книги' },
-      rows.length && dirsOn() ? bookTree(rows, bookRow, sel, multi, RL)
+      rows.length && S.groupBy === 'grid' ? h('div', { class: 'btiles' }, rows.slice(0, lim).map(bookTile))
+      : rows.length && dirsOn() ? bookTree(rows, bookRow, sel, multi, RL)
       : rows.length ? rows.slice(0, lim).map(bookRow)
         : S.q.trim() ? mzEmpty('ask', `По «${S.q.trim()}» ничего нет`, `Поиск идёт по названию, автору и серии${S.scope ? ` в подпапке «${S.scope.split('/').pop()}»` : ''}. Попробуйте другое слово${S.scope ? ' или покажите всю папку' : ''}.`,
             [S.scope ? h('button', { class: 'btn', onclick: () => setScope('') }, 'Искать во всей папке') : null, h('button', { class: 'btn quiet', onclick: () => { S.q = ''; render(); } }, 'Очистить поиск')])
           : mzEmpty('ask', 'Под этот отбор книг нет', 'Покажите все книги - или выберите другой отбор над списком.', [h('button', { class: 'btn', onclick: () => { S.filter = 'all'; render(); } }, 'Показать все')]),
       !dirsOn() && rows.length > lim ? moreRows(() => { RL.n += LIST_STEP * 2; render(); }) : null));
+  /** обложками: плитка - обложка, название, автор и одна метка состояния; щелчок - выбрать, двойной - открыть */
+  function bookTile(it) { const b = book(it), on = sel.has(it.index), cur = S.picked && it.index === S.sel;
+    const st = [...tags(it).childNodes].find(n => n.classList && n.classList.contains('st2'));
+    const act = () => { if (multi) { on ? sel.delete(it.index) : sel.add(it.index); render(); } else select(it.index); };
+    const el = h('div', { class: 'btile' + (on ? ' sel' : '') + (cur ? ' picked' : ''), role: 'option', tabindex: 0, 'aria-selected': String(on || cur), title: it.rel,
+        onclick: act, ondblclick: () => openBook(it.index), onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); } } },
+      h('div', { class: 'btile-cov' }, coverEl(it, 240, 'cov')),
+      h('label', { class: 'btile-cbx', title: 'Выбрать несколько', onclick: e => e.stopPropagation() },
+        h('input', { type: 'checkbox', class: 'cbx', checked: on, disabled: !!it.error, 'aria-label': `Выбрать «${b.title}»`, onchange: () => { on ? sel.delete(it.index) : sel.add(it.index); render(); } })),
+      h('b', {}, b.title), h('small', {}, b.author || '\u00a0'), h('small', { class: 'btile-fmt' }, [it.format, size(it.size)].filter(Boolean).join(' · ')), st || null);
+    el.dataset.i = it.index; return el; }
   function bookRow(it) { const b = book(it);
         const el = rowEl({ multi, checked: sel.has(it.index), picked: S.picked && it.index === S.sel, tip: it.rel,
           cover: coverEl(it, 120, 'cov'), title: b.title,
@@ -434,11 +446,12 @@ function listPanel() {
 }
 /** книги лежат по подпапкам - показывать папками (как комиксы); все в одной папке - простым списком */
 const hasDirs = () => S.items.some(it => String(it.rel).replace(/\\/g, '/').includes('/'));
-const dirsOn = () => S.groupBy !== 'list' && hasDirs();
-/** «По папкам / Списком» - только когда есть подпапки */
-const groupSeg = () => hasDirs() ? h('div', { class: 'seg group-by', role: 'group', 'aria-label': 'Как показывать' },
-  [['dirs', 'По папкам'], ['list', 'Списком']].map(([id, label]) => h('button', { 'aria-pressed': (S.groupBy === 'list' ? 'list' : 'dirs') === id,
-    onclick: () => { if ((S.groupBy === 'list' ? 'list' : 'dirs') !== id) { S.groupBy = id; save(); render(); } } }, label))) : null;
+const dirsOn = () => S.groupBy !== 'list' && S.groupBy !== 'grid' && hasDirs();
+/** «По папкам» (только когда есть подпапки) / «Списком» / «Обложками» */
+const groupSeg = () => { const cur = S.groupBy === 'grid' ? 'grid' : S.groupBy === 'list' || !hasDirs() ? 'list' : 'dirs';
+  return h('div', { class: 'seg group-by', role: 'group', 'aria-label': 'Как показывать' },
+    [hasDirs() ? ['dirs', 'По папкам'] : null, ['list', 'Списком'], ['grid', 'Обложками']].filter(Boolean).map(([id, label]) => h('button', { 'aria-pressed': cur === id,
+      onclick: () => { if (cur !== id) { S.groupBy = id; save(); render(); } } }, label))); };
 function bookTree(rows, bookRow, sel, multi, RL) {
   const top = buildTree(rows.map(it => ({ data: it, path: String(it.rel).replace(/\\/g, '/').split('/').filter(Boolean).slice(0, -1) })));
   const shut = S.shut = S.shut || new Set(), open = S.open = S.open || new Set(), q = !!(S.q || '').trim();
@@ -558,7 +571,7 @@ function summaryCard() {
     h('div', { class: 'sbar', 'aria-hidden': 'true' }, keys.map(k => h('i', { style: { width: `${100 * by[k] / Math.max(1, n)}%`, background: COL[k] } }))),
     h('div', { class: 'legend' }, keys.map(k => h('button', { type: 'button', title: 'Показать только их', onclick: () => { S.filter = k === 'broken' ? 'err' : k; render(); } },
       h('i', { style: { background: COL[k] } }), NAME[k], h('b', {}, String(by[k]))))),
-    by.need ? h('button', { class: 'btn primary', disabled: !!S.busy, onclick: () => run({ list: all.filter(i => !i.error && FK.need(keyOf(i))) }) }, h('span', { html: icon('wand') }), `Подготовить всё, что требует обработки (${by.need})`) : null,
+    by.need ? h('button', { class: 'btn', disabled: !!S.busy, onclick: () => run({ list: all.filter(i => !i.error && FK.need(keyOf(i))) }) }, h('span', { html: icon('wand') }), `Подготовить всё, что требует обработки (${by.need})`) : null,
     h('p', { class: 'hint', style: { margin: 0 } }, 'Выберите книгу - здесь появится, что программа с ней сделает и где она сейчас. Двойной щелчок - подробное окно.')));
 }
 function inspector() {

@@ -71,6 +71,7 @@ body { font-size: var(--t-body); line-height: var(--lh); }
 .field { display: grid; gap: 6px; min-width: 0; }
 .field > label, .field > .lbl { font-size: var(--t-small); font-weight: 500; color: var(--ink-2); }
 .field > small { font-size: var(--t-cap); color: var(--muted); }
+.field > small:empty { display: none; }
 .field.invalid > small { color: var(--err); display: flex; gap: 6px; align-items: center; }
 .field.invalid > small svg { width: 14px; height: 14px; flex: none; }
 .input, select.input { height: 36px; padding: 0 var(--s3); border-radius: var(--r-2); border: 1px solid var(--line-strong); background: var(--card); color: var(--ink); font-size: var(--t-body);
