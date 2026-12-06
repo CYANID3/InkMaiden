@@ -260,15 +260,16 @@ function draw() {
     nf.length ? h('div', { class: 'panel fresh-bar dk-found' }, h('span', { html: icon('plus') }),
       h('div', {}, h('b', {}, `${nf.slice(0, 3).join(', ')}${nf.length > 3 ? ' …' : ''} - ${nf.length > 1 ? 'есть на читалке, но их нет на рабочем столе' : 'есть на читалке, но его нет на рабочем столе'}`)),
       h('span', { class: 'grow' }), h('button', { class: 'btn primary', onclick: () => addFound(nf) }, nf.length > 1 ? 'Добавить все' : 'Добавить')) : null,
-    busy(h('div', { class: 'split' },
+    // 1.19.45 (Этап 8): Мэйди - короткая подсказка над списком, список приложений - на всю ширину
+    maidyBox(list),
+    busy(h('div', { class: 'split dk-one' },
       h('section', { class: 'panel list-panel' },
         h('div', { class: 'list-head' },
           h('div', { class: 'vtabs', role: 'tablist', 'aria-label': 'Группа' }, groups.map(g => h('button', { class: 'vtab', role: 'tab', 'aria-selected': String(S.group === g), onclick: () => { S.group = g; render(); } },
             g === OWN ? 'Сторонние' : g === PANEL ? 'Главный экран' : gName(g), h('span', { class: 'count' }, String(cnt(g))))), tip(S.group === PANEL ? 'panel' : 'desktop')),
           h('span', { class: 'grow' }), h('small', {}, `скрыто: ${list.filter(a => a.hidden).length}`)),
         S.group === PANEL ? h('div', { class: 'blist dk-list' }, panelBox(list)) : h('div', { class: 'blist dk-list' }, S.group === OWN ? secHead('На читалке', inG.length, 'Ваши приложения в папке applications на читалке. Переключатель - видно ли его в «Приложениях».') : null, inG.length ? inG.map(row) : h('p', { class: 'empty-note', style: { padding: '20px' } }, S.group === OWN ? 'На читалке пока нет сторонних приложений.' : 'В этой группе пусто.'),
-          S.group === OWN ? libBox() : null)),
-      h('div', { class: 'stack side' }, maidyBox(list))), S.loading ? 'Читаю…' : null),
+          S.group === OWN ? libBox() : null))), S.loading ? 'Читаю…' : null),
     actions());
 }
 const head = () => h('header', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Рабочий стол'),
@@ -331,7 +332,7 @@ function maidyBox(list) {
     : S.group === OWN ? ['usb', 'mz-bob', 'Свои приложения', 'Добавьте файл .app или zip - сохраню его на компьютере и поставлю на читалку.']
     : hidden ? ['peek', 'mz-bob', `Скрыто: ${hidden}`, 'Скрытые не удаляются - их можно вернуть переключателем.']
     : ['hug', 'mz-bob', 'Всё как на читалке', 'Переключатель - видно ли приложение. «⋯» - группа и название.'];
-  return h('section', { class: 'panel dk-maidy', key: pose }, h('div', { class: 'dk-say' }, h('b', {}, title), h('p', {}, text)), maidy(pose, anim));
+  return h('section', { class: 'dk-tip', key: pose }, maidy(pose, anim), h('div', {}, h('b', {}, title), h('p', {}, text)));
 }
 /** что поменяется - строками (подсказка у «Изменений: N») */
 function changeLines() {
@@ -352,7 +353,7 @@ function actions() {
   return h('div', { class: 'actions' },
     h('div', { class: 'where' }, q ? `Ждёт в очереди на читалку: ${q.label}` : n ? h('span', { title: changeLines().join('\n') }, `Изменений: ${n}`) : 'Изменений нет',
       n && !q ? h('button', { class: 'btn quiet', style: { marginLeft: '8px' }, onclick: () => { S.draft = blankDraft(); saveDraft(); render(); } }, 'Отменить') : null),
-    Q.applyButton(C, n ? toQueue : null, { title: n ? 'Добавить изменения рабочего стола в очередь на читалку' : 'Открыть «На читалку»' }));
+    Q.applyButton(C, n ? toQueue : null, { title: n ? 'Добавить изменения рабочего стола в очередь на читалку' : 'Открыть «На читалку»', label: n ? `В очередь на читалку (${n})` : null }));
 }
 // точный список: модуль диагностики на читалку → запустить на ней → подключить; отчёт и каталог заберутся сами
 /** «?»: анимация - что делает раздел и когда изменения появятся на читалке */
