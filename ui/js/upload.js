@@ -30,8 +30,7 @@ export async function modelReady(ctx, force = false) {
 }
 
 /**
- * Цепочка «Скачанное → Готовое → На читалке» над списком раздела: три места, где живут файлы, и действия между ними.
- * Шаг - это и вкладка списка: «Скачанное» - ваши файлы, «Готовое» - папка готового, «На читалке» - готовое, что уже там.
+ * Верх раздела «Книги» / «Комиксы»: «Компьютер / Читалка», папка и инструменты (см. spaceBar).
  * opts: { kind (недавние папки), title (окно выбора), src: { path, count, fresh, tip }, ready: { path, count, wait },
  *   reader: { where, count }, view, onView(id), onPick(path), onMap(), scope, settings, locked, progress }
  */
@@ -49,43 +48,9 @@ export function flowBar(ctx, o) {
       saved.length ? [{ sep: 'Мои папки' }, ...saved.map(x => ({ label: x.name, hint: x.path, title: x.path, onClick: () => o.onPick(x.path) }))] : null,
       list.length ? [{ sep: 'Недавние' }, ...list.slice(0, 8).map(p => ({ label: short(p), hint: p, title: p, onClick: () => o.onPick(p) }))] : null,
     ].flat().filter(Boolean);
-  }, { icon: 'folder', cls: 'icon-only', title: 'Папка со скачанным: обновить, открыть в проводнике, выбрать другую, добавить ещё' });
-  const step = (id, ic, title, path, badge, tip, disabled) => h('button', { type: 'button', class: 'fstep' + (o.view === id ? ' on' : ''), 'aria-pressed': String(o.view === id),
-      disabled: !!disabled, title: tip, onclick: e => { if (o.view === id) return;
-        // сначала сразу показать выбранный шаг, потом (после отрисовки) строить список - большой список не задерживает отклик
-        const me = e.currentTarget; me.parentNode.querySelectorAll('.fstep').forEach(x => { x.classList.toggle('on', x === me); x.setAttribute('aria-pressed', String(x === me)); });
-        const list = document.querySelector('.page-host:not([hidden]) .blist'); if (list) list.classList.add('switching');
-        // пока строится новый список - Мэйди по центру списка (на сотнях томов это заметно)
-        const box = list && (list.closest('.panel, section') || list.parentNode); if (box) { busy(box, id === 'src' ? 'Открываю скачанное…' : id === 'ready' ? 'Собираю готовое…' : 'Смотрю, что на читалке…'); const ov = box.querySelector(':scope > .busy-ov'); if (ov && !o.heavy) ov.classList.add('late'); } // большой список - Мэйди сразу
-        requestAnimationFrame(() => setTimeout(() => { try { o.onView(id); } finally { if (box && box.isConnected) { busy(box, null); if (list) list.classList.remove('switching'); } }
-          const nl = document.querySelector('.page-host:not([hidden]) .blist'); if (nl) { nl.classList.add('list-in'); setTimeout(() => nl.classList.remove('list-in'), 220); } }, 0)); } },
-    h('span', { class: 'fic', html: icon(ic) }),
-    h('span', { class: 'ftx' }, h('b', {}, title), h('small', {}, path)),
-    badge ? h('span', { class: 'fn' + (badge[1] ? ' w' : '') }, badge[0]) : null);
-  const arrow = label => h('span', { class: 'farr', 'aria-hidden': 'true' }, h('span', { html: icon('arrow') }), h('small', {}, label));
-  const sp = o.src, rp = o.ready, dp = o.reader;
-  if (o.spaces) return spaceBar(ctx, o, folderMenu, settingsButton);
-  return h('section', { class: 'flow' },
-    o.progress != null ? h('div', { class: 'progress src-prog', role: 'progressbar', 'aria-valuenow': Math.round(Math.max(0, o.progress) * 100), 'aria-valuemin': 0, 'aria-valuemax': 100 },
-      h('i', { class: o.progress < 0 ? 'indet' : '', style: { width: o.progress < 0 ? '30%' : `${Math.max(2, o.progress * 100)}%` } })) : null,
-    h('div', { class: 'flow-steps', role: 'tablist', 'aria-label': 'Где файлы' },
-      step('src', 'inbox', 'Скачанное', sp.label || sp.path || 'папка не выбрана', sp.fresh ? [`${sp.fresh} ${plural(sp.fresh, 'новый', 'новых', 'новых')}`, true] : sp.count != null ? [String(sp.count)] : null,
-        sp.tip || `Ваша папка со скачанным: ${sp.path}. Программа её не меняет.`),
-      arrow('Сохранить в папку'),
-      step('ready', 'ready', 'Готовое', rp.path, rp.wait ? [`${rp.wait} ${plural(rp.wait, 'ждёт', 'ждут', 'ждут')}`, true] : [String(rp.count || 0)],
-        `Готовое для читалки на компьютере: ${rp.path}. Сюда кладёт «Сохранить в папку», отсюда файлы уходят на читалку.`),
-      arrow('На читалку'),
-      d.local
-        // без читалки: третий шаг - под какую модель готовлю (щелчок - выбрать другую)
-        ? h('button', { type: 'button', class: 'fstep', title: 'Читалка ещё не подключалась. Щёлкните, чтобы выбрать модель, под которую готовить', onclick: () => modelReady(ctx, true).then(ok => ok && o.onView(o.view)) },
-            h('span', { class: 'fic', html: icon('readers') }), h('span', { class: 'ftx' }, h('b', {}, 'Читалка'), h('small', {}, d.modelChosen ? `не подключалась · готовлю под ${(ctx.info.models.find(m => m.code === d.code) || {}).name || d.code}` : 'не подключалась · модель не выбрана')))
-        : step('reader', 'readers', 'На читалке', d.connected ? `${d.name} › ${dp.where}` : `${d.name} не подключена`, d.connected && dp.count != null ? [String(dp.count)] : null,
-        d.connected ? `Что из готового уже лежит на читалке (${dp.where})` : 'Подключите читалку - покажу, что из готового уже на ней', !d.connected)),
-    lock(h('div', { class: 'flow-tools' }, o.scope || null,
-      // «Как это работает»: путь файла анимацией (тот же, что в «Как пользоваться»)
-      // «Как это работает»: путь файла анимацией; оттуда же - «Что во что превращается» (прежняя кнопка-карта)
-      o.onHelp ? h('button', { class: 'btn icon-only flow-help', title: 'Как это работает: откуда берётся файл, куда попадает и что с ним делает программа', 'aria-label': 'Как это работает', onclick: () => o.onHelp(o.onMap) }, h('span', { html: icon('help') })) : null,
-      o.settings ? settingsButton(o.settings) : null, folderMenu), !!o.locked));
+  }, { icon: 'folder', cls: 'icon-only', title: 'Папка с вашими файлами: обновить, открыть в проводнике, выбрать другую, добавить ещё' });
+  // 1.19.47: старой цепочки из трёх шагов больше нет - и «Книги», и «Комиксы» на «Компьютер / Читалка»
+  return spaceBar(ctx, o, folderMenu, settingsButton);
 }
 
 /**
@@ -240,26 +205,6 @@ export function stateChip2(s, need, words = {}) {
     queue: 'Ждёт записи на странице «На читалку» (вверху справа)', reader: `Подготовлено${when} и уже лежит на читалке` }[k];
   return st2(k, tip, words[k]);
 }
-export function stateChip(s) {
-  // коротко: «сохранено» / «не сохранено»; когда читалка подключена - ещё «на читалке». Подробности (дата и т. п.) - в подсказке
-  const chip = (cls, text, title) => h('span', { class: 'chip st ' + cls, title }, text);
-  if (s.saving) return chip('wait', 'сохраняю…', 'Идёт сохранение в папку готового');
-  if (s.err) return chip('warn', 'ошибка', s.err);
-  if (s.edited) return chip('edit', 'есть правки', 'Вы что-то изменили - нажмите «Подготовить», чтобы правки попали в готовое');
-  const r = s.ready;
-  // 1.19.41: «только что сохранено» не перекрывает то, что случилось после: файл уже в очереди или записан
-  if (s.savedNow && !s.queued && !(r && r.onReader === 'same')) return chip('done', 'сохранено', ['Только что сохранено в папку готового', s.note].filter(Boolean).join('. '));
-  if (s.savedNow && s.queued) return chip('wait', 'в очереди', ['Сохранено и ждёт записи на странице «На читалку»', s.note].filter(Boolean).join('. '));
-  if (r) {
-    const when = r.mtime ? ` ${shortDate(r.mtime)}` : '';
-    if (r.onReader === 'same' && !s.queued) return chip('ok', 'на читалке', `Сохранено${when} и уже лежит на читалке`);
-    if (s.queued) return chip('wait', 'в очереди', 'Ждёт записи на странице «На читалку»');
-    if (r.onReader === 'diff') return chip('warn', 'на читалке другое', 'На читалке файл с тем же именем, но другого размера');
-    return chip('done', 'сохранено', `Сохранено${when} в «Готовое»${s.connected ? ', на читалку ещё не отправлено' : ''}`);
-  }
-  if (s.fresh) return chip('new', 'не сохранено', 'Ещё не сохранено в папку готового');
-  return null;
-}
 /** та же папка на подключённой читалке (для сверки «уже на читалке») или null */
 export function readerPath(ctx, kind) {
   const d = ctx.work(); if (!d || !d.connected) return null;
@@ -331,7 +276,7 @@ export function readyView(S, opts) {
         title: (opts.title && opts.title(f)) || name,
         sub: [(opts.sub && opts.sub(f)) || parts.join(' / '), size(f.size)].filter(Boolean).join(' · '),
         tags: [opts.fmt ? h('span', { class: 'chip mute' }, (name.match(/\.(fb2\.zip|[a-z0-9]+)$/i) || ['', ''])[1].toUpperCase()) : null,
-          (opts.chip || stateChip)({ ready: f, queued: w === 'wait', connected: !!d.connected })],
+          (opts.chip || stateChip2)({ ready: f, queued: w === 'wait', connected: !!d.connected })],
         menu: [
           opts.onOpen ? { label: 'Открыть книгу', onClick: () => opts.onOpen(f) } : null,
           opts.onEdit ? { label: 'Изменить', hint: 'обложку, название, текст - у исходной книги', onClick: () => opts.onEdit(f) } : null,

@@ -4,7 +4,7 @@
 import { call, on, pickFolder, openPath } from '../api.js';
 import { $, $$, h, fill, inch, size, plural, pct, toast, dialog, icon, busy, lock, menuButton, selectMenu, loading, mzEmpty } from '../ui.js';
 import * as GUIDE from '../guide.js';
-import { stateChip2, st2, trail as trailView, moreRows, listLimit, LIST_STEP, flowBar, modelReady, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, stateChip, treeTwisty, buildTree, treeRows, soft } from '../upload.js';
+import { stateChip2, st2, trail as trailView, moreRows, listLimit, LIST_STEP, flowBar, modelReady, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, treeTwisty, buildTree, treeRows, soft } from '../upload.js';
 import { whereDrawer } from '../where.js';
 import { optRow, ctlRow } from '../help.js';
 import * as Queue from '../queue.js';

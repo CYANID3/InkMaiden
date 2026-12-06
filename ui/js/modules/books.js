@@ -9,7 +9,7 @@ import { call, on, pickFolder, openPath } from '../api.js';
 import { $, h, fill, icon, size, plural, toast, dialog, busy, lock, loading, menuButton, selectMenu, mzEmpty } from '../ui.js';
 import * as CV from '../covers.js';
 import * as GUIDE from '../guide.js';
-import { trail as trailView, moreRows, listLimit, LIST_STEP, flowBar, modelReady, outLine, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, stateChip, stateChip2, stateKey, st2, shortDate, buildTree, treeRows, treeTwisty, soft } from '../upload.js';
+import { trail as trailView, moreRows, listLimit, LIST_STEP, flowBar, modelReady, outLine, drop, toQueue, scopeSelect, inScope, freshBar, readyView, readerPath, listTools, selBar, rowEl, stateChip2, stateKey, st2, shortDate, buildTree, treeRows, treeTwisty, soft } from '../upload.js';
 import { whereDrawer } from '../where.js';
 import { optRow, ctlRow } from '../help.js';
 import { epubFromPage, fb2FromPage, makeEditable, editCmd, editState } from '../textedit.js';

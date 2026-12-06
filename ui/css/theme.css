@@ -796,24 +796,24 @@ dialog:has(.gd-hint) { width: min(920px, 94vw); }
 /* смена раздела - короткое появление; диалоги - всплывают, фон затемняется плавно */
 .page-host:not([hidden]) > .page { animation: im-page var(--d-3) var(--e-out); }
 @keyframes im-page { from { opacity: 0; transform: translateY(6px); } }
-dialog[open] { animation: im-dlg .22s var(--ease); }
-dialog[open]::backdrop { animation: im-fade .22s ease; }
+dialog[open] { animation: im-dlg var(--d-3) var(--e-out); }
+dialog[open]::backdrop { animation: im-fade var(--d-3) var(--e-out); }
 @keyframes im-dlg { from { opacity: 0; transform: translateY(8px) scale(.98); } }
 @keyframes im-fade { from { opacity: 0; } }
 /* «Как пользоваться»: появление, смена главы, увеличение снимка */
-.guide-page { animation: im-fade .2s ease; }
-.guide-page.closing { animation: im-out .16s ease forwards; }
+.guide-page { animation: im-fade var(--d-2) var(--e-out); }
+.guide-page.closing { animation: im-out 160ms var(--e-in) forwards; }
 @keyframes im-out { to { opacity: 0; } }
-.gd-inner > * { animation: im-page .32s var(--ease) both; }
+.gd-inner > * { animation: im-page var(--d-3) var(--e-out) both; }
 .gd-inner > :nth-child(2) { animation-delay: .04s; } .gd-inner > :nth-child(3) { animation-delay: .08s; } .gd-inner > :nth-child(4) { animation-delay: .12s; }
 .gd-inner > :nth-child(5) { animation-delay: .16s; } .gd-inner > :nth-child(n+6) { animation-delay: .2s; }
 .gd-shot img { transition: transform .3s var(--ease); } .gd-shot:hover img { transform: scale(1.012); }
-.gd-lightbox { animation: im-fade .2s ease; } .gd-lightbox img { animation: im-zoom .26s var(--ease); }
+.gd-lightbox { animation: im-fade var(--d-2) var(--e-out); } .gd-lightbox img { animation: im-zoom var(--d-3) var(--e-out); }
 @keyframes im-zoom { from { opacity: 0; transform: scale(.94); } }
 .gd-nav button[aria-current] i { animation: im-pop .3s var(--ease) .12s backwards; }
 @keyframes im-pop { 50% { transform: scale(1.18); } }
 /* «На читалку»: при входе сводка и группы появляются по очереди, полоса места заполняется */
-.fresh .up-sum, .fresh .up-group, .fresh .up-dev { animation: im-page .34s var(--ease) both; }
+.fresh .up-sum, .fresh .up-group, .fresh .up-dev { animation: im-page var(--d-3) var(--e-out) both; }
 .fresh .up-group:nth-of-type(2) { animation-delay: .05s; } .fresh .up-group:nth-of-type(3) { animation-delay: .1s; } .fresh .up-group:nth-of-type(n+4) { animation-delay: .15s; }
 .fresh .up-sum .sum-bar i { animation: im-grow .7s var(--ease) .15s both; transform-origin: left; }
 @keyframes im-grow { from { transform: scaleX(0); } }
@@ -1018,7 +1018,7 @@ dialog[open]::backdrop { animation: im-fade .22s ease; }
 .check input:checked:active::after { transform: translateX(12px); }
 /* сегменты: выбранный вариант мягко «встаёт» */
 /* 1.19.38: только у того, по которому щёлкнули (класс ставит main.js), а не у каждого нажатого при перерисовке */
-.seg button.press-anim { animation: im-seg .28s cubic-bezier(.22,1,.36,1); }
+.seg button.press-anim { animation: im-seg var(--d-3) cubic-bezier(.22,1,.36,1); }
 @keyframes im-seg { from { transform: scale(.94); } }
 /* всплывающее сообщение - выезжает снизу и уходит вниз */
 @media (prefers-reduced-motion: reduce) {
@@ -1093,7 +1093,7 @@ body.welcoming .top #nav, body.welcoming .top #nav-foot, body.welcoming .top #cu
 }
 /* смена «Скачанное / Готовое / На читалке»: старый список сразу бледнеет, новый мягко проявляется */
 .blist.switching { opacity: .45; transition: opacity var(--d-1); }
-.blist.list-in { animation: im-fade .18s ease; }
+.blist.list-in { animation: im-fade var(--d-2) var(--e-out); }
 @media (prefers-reduced-motion: reduce) { .blist.list-in { animation: none; } .blist.switching { transition: none; } }
 /* подпись открытого раздела сразу тёмная - не белая поверх светлой плашки, пока та переезжает */
 .top #nav.has-pill .nav-item[aria-current="page"]:not(.nav-apply) { transition: none; }
@@ -1103,7 +1103,7 @@ body.welcoming .top #nav, body.welcoming .top #nav-foot, body.welcoming .top #cu
 /* пустые «Книги» и «Комиксы»: колонка текста одной ширины - Мэйди стоит на одном месте в обоих разделах,
    а сама страница при переходе только проявляется (без сдвига) - картинка не дёргается */
 @media (min-width: 1001px) { .page > .drop.with-maidy { grid-template-columns: minmax(240px, 420px) 520px; } }
-.page-host:not([hidden]) > .page:has(> .drop.with-maidy) { animation: im-fade .22s ease; }
+.page-host:not([hidden]) > .page:has(> .drop.with-maidy) { animation: im-fade var(--d-3) var(--e-out); }
 
 /* «Рабочий стол», нагляднее: курсор нажимает переключатель, «Установить» и «Отправку»; на читалке - «Перезагрузка…» */
 .pd-cursor { position: absolute; z-index: 5; width: 22px; height: 22px; margin: -3px 0 0 -5px; opacity: 0; pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.25));
@@ -1194,7 +1194,7 @@ body.welcoming .top #nav, body.welcoming .top #nav-foot, body.welcoming .top #cu
 /* число на значке «Отправки» - точно по центру кружка */
 .ps-badge i { display: grid; place-items: center; line-height: 1; }
 /* карточка при смене списка появляется с задержкой: если список собрался быстро, её не видно вовсе */
-.busy-ov.late { animation: im-fade .2s ease .18s both; }
+.busy-ov.late { animation: im-fade var(--d-2) var(--e-out) .18s both; }
 .is-busy > .blist.switching { opacity: 1; }
 /* подпись раздела темнеет вместе с приходом плашки (плашка - быстрее, 0,32 с) - без белого текста на плашке
    и без тёмного текста на тёмной панели */
@@ -1281,11 +1281,11 @@ dialog:has(.name-dlg) { width: min(500px, 92vw); } .name-dlg { width: auto; }
 
 /* 1.19.38: появление и исчезновение - одной парой. Окна, меню «…» и панель настроек раздела уходят так же
    плавно, как появляются (раньше окна исчезали рывком, меню - мгновенно в обе стороны) */
-dialog.closing { animation: im-dlg-out .16s ease forwards; }
-dialog.closing::backdrop { animation: im-out .16s ease forwards; }
+dialog.closing { animation: im-dlg-out 160ms var(--e-in) forwards; }
+dialog.closing::backdrop { animation: im-out 160ms var(--e-in) forwards; }
 @keyframes im-dlg-out { to { opacity: 0; transform: translateY(6px) scale(.985); } }
-.hist-menu.opening, .opts-pop.opening { animation: im-menu .14s var(--ease); } /* класс - только при открытии щелчком: перерисовка открытой панели не «моргает» */
-.hist-menu.leaving, .opts-pop.leaving { animation: im-menu-out .12s ease forwards; pointer-events: none; }
+.hist-menu.opening, .opts-pop.opening { animation: im-menu var(--d-2) var(--e-out); } /* класс - только при открытии щелчком: перерисовка открытой панели не «моргает» */
+.hist-menu.leaving, .opts-pop.leaving { animation: im-menu-out var(--d-1) var(--e-in) forwards; pointer-events: none; }
 @keyframes im-menu { from { opacity: 0; transform: translateY(-4px); } }
 @keyframes im-menu-out { to { opacity: 0; transform: translateY(-4px); } }
 .hist-menu.up.opening { animation-name: im-menu-up; } .hist-menu.up.leaving { animation-name: im-menu-up-out; }
