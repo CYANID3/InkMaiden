@@ -162,7 +162,7 @@ export async function call(cmd, a = {}) {
   (globalThis.__mockArgs ||= []).push([cmd, a]);
   await wait(30);
   switch (cmd) {
-    case 'app_info': return { version: '1.19.48', models: MODELS, modelsSource: 'встроенный справочник', modelErrors: [], modes: D.info.modes, templates: D.info.templates,
+    case 'app_info': return { version: '1.20.0', models: MODELS, modelsSource: 'встроенный справочник', modelErrors: [], modes: D.info.modes, templates: D.info.templates,
       config: structuredClone(config), root: ROOT, beside: true, firstRun: scene === 'welcome' || scene === 'fresh', configBroken: null };
     case 'config_set': config[a.key] = structuredClone(a.value); return null;
     case 'config_reset': config = {}; return null;
@@ -207,7 +207,7 @@ export async function call(cmd, a = {}) {
     case 'window_ready': return null;
     case 'update_done': return location.search.includes('updated');
     case 'update_check': { await wait(300); const newer = location.search.includes('upd');
-      return { current: '1.19.48', latest: newer ? '1.19.34' : '1.19.33', newer, title: newer ? '1.19.34' : '1.19.33', page: 'https://github.com/CYANID3/InkMaiden/releases',
+      return { current: '1.20.0', latest: newer ? '1.19.34' : '1.19.33', newer, title: newer ? '1.19.34' : '1.19.33', page: 'https://github.com/CYANID3/InkMaiden/releases',
         notes: newer ? '<img width="3200" height="1800" alt="image"\nsrc="https://github.com/user-attachments/assets/x" />\n\n![InkMaiden](https://example.com/a.png)\n\n## Главное с версии 1.19.27\n\n- **Быстрее** списки манги.\n- Новая сводка в «На читалку».\n\n**Как поставить:** скачайте `InkMaiden.exe` ниже и запустите.' : '',
         asset: { name: 'InkMaiden.exe', size: 17082880, url: 'https://github.com/CYANID3/InkMaiden/releases/download/1.19.23/InkMaiden.exe', digest: null } }; }
     case 'update_install': { for (let i = 1; i <= 10; i++) { await wait(120); emit('update://progress', { done: a.asset.size * i / 10, total: a.asset.size }); } throw 'Тестовый режим: файл программы не заменяется.'; }
@@ -315,6 +315,13 @@ export async function call(cmd, a = {}) {
     case 'ready_remove': { let n = 0; for (const p of a.paths) { const name = p.split(/[\\/]/).pop();
         const bi = books.findIndex((b, i) => bookOut(i).split('/').pop() === name); if (bi >= 0 && savedIdx.books.delete(bi)) n++; } return n; }
     case 'books_done': return [...savedIdx.books];
+    case 'fonts_coverage': return { glyphs: 812, axes: [], names: [['Семейство', 'PT Serif'], ['Начертание', 'Regular'], ['Изготовитель', 'ParaType'], ['Версия', 'Version 2.003']],
+      groups: [{ name: 'Русские буквы', total: 66, missing: '', important: true }, { name: 'Латинские буквы', total: 52, missing: '', important: true }, { name: 'Цифры', total: 10, missing: '', important: true },
+        { name: 'Знаки препинания', total: 21, missing: '', important: true }, { name: 'Кыргызские и казахские буквы', total: 18, missing: 'ҢңӨөҮүӘәҒғҚқҰұҺһ', important: false },
+        { name: 'Украинские и белорусские буквы', total: 10, missing: '', important: false }, { name: 'Буквы с ударениями (европейские)', total: 44, missing: '', important: false },
+        { name: 'Греческие буквы', total: 48, missing: 'ΑΒΓΔ', important: false }, { name: 'Знаки и символы', total: 20, missing: '→←', important: false }, { name: 'Ударение в словарях (комбинируемый знак)', total: 1, missing: '', important: false }] };
+    case 'library_add': await wait(300); return { copied: a.paths.length ? 3 : 0, same: 0, failed: [], bytes: 2.4e6 };
+    case 'library_count': return { count: /Библиотека|Загрузки|Downloads/i.test(a.path) ? 46 : 12, bytes: 9.8e7 };
     case 'comics_done': { const k = /Manga$/i.test(a.out) ? 'manga' : /Comics$/i.test(a.out) ? 'comics' : ckind; return [...(savedIdx[k] || [])]; }
     case 'ready_list': {
       // что лежит в папке готового: сохранённые книги и тома; onReader - по тому, что записано через «На читалку»

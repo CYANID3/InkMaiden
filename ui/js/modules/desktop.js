@@ -5,7 +5,7 @@
 import { call, pickFiles, openPath } from '../api.js';
 import { h, fill, icon, toast, dialog, menuButton, plural, dateTime, busy, maidy, guard } from '../ui.js';
 import * as Q from '../queue.js';
-import { rowEl } from '../upload.js';
+import { rowEl, qLabel } from '../upload.js';
 import { tip } from '../help.js';
 import { deskAnim } from '../pathanim.js';
 
@@ -353,7 +353,8 @@ function actions() {
   return h('div', { class: 'actions' },
     h('div', { class: 'where' }, q ? `Ждёт в очереди на читалку: ${q.label}` : n ? h('span', { title: changeLines().join('\n') }, `Изменений: ${n}`) : 'Изменений нет',
       n && !q ? h('button', { class: 'btn quiet', style: { marginLeft: '8px' }, onclick: () => { S.draft = blankDraft(); saveDraft(); render(); } }, 'Отменить') : null),
-    Q.applyButton(C, n ? toQueue : null, { title: n ? 'Добавить изменения рабочего стола в очередь на читалку' : 'Открыть «На читалку»', label: n ? `В очередь на читалку (${n})` : null }));
+    (b => { b.classList.add('qbtn-big'); return b; })(Q.applyButton(C, n ? toQueue : async () => { toast(q ? 'Изменения уже ждут в очереди на читалку' : 'Изменений нет: выключите или включите приложения в списке'); return false; },
+      { title: 'Добавить изменения рабочего стола в очередь на читалку', label: qLabel(q ? 'уже в очереди' : n ? `изменений: ${n}` : 'изменений нет') })));
 }
 // точный список: модуль диагностики на читалку → запустить на ней → подключить; отчёт и каталог заберутся сами
 /** «?»: анимация - что делает раздел и когда изменения появятся на читалке */

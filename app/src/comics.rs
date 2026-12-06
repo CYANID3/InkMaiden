@@ -360,10 +360,14 @@ pub async fn comics_run(h: AppHandle, args: RunArgs) -> Result<Value, String> {
 /// Какие тома уже сохранены в папку готового (копия есть и не старше исходника) - индексы
 #[tauri::command]
 pub async fn comics_done(h: AppHandle, out: String) -> Result<Vec<usize>, String> {
-    let items: Vec<(PathBuf, String, String)> = app(&h).comics.locked().plan.as_ref()
-        .map(|p| p.items.iter().map(|i| (i.path.clone(), i.rel.clone(), i.new_name.clone())).collect()).unwrap_or_default();
+    let items: Vec<(PathBuf, String, String, PathBuf)> = app(&h).comics.locked().plan.as_ref()
+        .map(|p| p.items.iter().map(|i| (i.path.clone(), i.rel.clone(), i.new_name.clone(), if i.src.as_os_str().is_empty() { p.root.clone() } else { i.src.clone() })).collect()).unwrap_or_default();
     tauri::async_runtime::spawn_blocking(move || {
         let out = PathBuf::from(out);
-        items.iter().enumerate().filter(|(_, (p, rel, name))| process::is_done(p, &out.join(rel).join(name))).map(|(i, _)| i).collect()
+        let same = |a: &std::path::Path, b: &std::path::Path| a.to_string_lossy().replace('\\', "/").trim_end_matches('/').to_lowercase() == b.to_string_lossy().replace('\\', "/").trim_end_matches('/').to_lowercase();
+        // 1.20: out - сама библиотека (том правится на месте) - сжат ли он, знает её список; иначе - есть ли свежая копия в out
+        items.iter().enumerate().filter(|(_, (p, rel, name, root))| if same(root, &out) {
+            let r = if rel.is_empty() { name.clone() } else { format!("{rel}/{name}") }; process::lib_done(root, &r, &p.with_file_name(name))
+        } else { process::is_done(p, &out.join(rel).join(name)) }).map(|(i, _)| i).collect()
     }).await.map_err(|e| e.to_string())
 }

@@ -101,6 +101,49 @@ pub struct Job {
     /// своё имя готового файла (только имя, без папок): «Автор - Название.epub»; нет - как у исходного (TXT → .fb2)
     #[serde(default)]
     pub out_name: Option<String>,
+    /// библиотека (1.20): книга меняется прямо в своей папке. Оригинал один раз уходит в backup (первая версия
+    /// не затирается последующими), файл со старым именем после переименования убирается, подготовленное
+    /// записывается в <папка>\.inkmaiden\done.json
+    #[serde(skip)]
+    pub in_place: bool,
+}
+
+/// Корень папки, из которой отсканирована книга (путь без rel)
+pub fn lib_root(b: &Book) -> Option<PathBuf> {
+    let n = Path::new(&b.rel.replace('\\', "/")).components().count();
+    b.path.ancestors().nth(n).map(|p| p.to_path_buf())
+}
+/// книга лежит прямо в out - значит, правится на месте
+pub fn is_in_place(b: &Book, out: &Path) -> bool {
+    lib_root(b).map(|r| same_dir(&r, out)).unwrap_or(false)
+}
+fn same_dir(a: &Path, b: &Path) -> bool {
+    let n = |p: &Path| p.to_string_lossy().replace('\\', "/").trim_end_matches('/').to_lowercase();
+    n(a) == n(b)
+}
+fn manifest_path(root: &Path) -> PathBuf { root.join(".inkmaiden").join("done.json") }
+fn rel_key(rel: &str) -> String { rel.replace('\\', "/").to_lowercase() }
+fn stamp(p: &Path) -> Option<(u64, u64)> {
+    let m = std::fs::metadata(p).ok()?;
+    let t = m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+    Some((m.len(), t))
+}
+/// подготовленные книги библиотеки: путь → (размер, время)
+pub fn manifest(root: &Path) -> std::collections::HashMap<String, (u64, u64)> {
+    std::fs::read(manifest_path(root)).ok().and_then(|d| serde_json::from_slice(&d).ok()).unwrap_or_default()
+}
+fn mark_done(root: &Path, rel: &str, file: &Path, drop_rel: Option<&str>) {
+    let mut m = manifest(root);
+    if let Some(d) = drop_rel { m.remove(&rel_key(d)); }
+    if let Some(s) = stamp(file) { m.insert(rel_key(rel), s); }
+    let p = manifest_path(root);
+    if let Some(d) = p.parent() { let _ = std::fs::create_dir_all(d); }
+    if let Ok(j) = serde_json::to_vec(&m) { let _ = std::fs::write(&p, j); }
+}
+/// книга в библиотеке подготовлена и с тех пор не менялась
+pub fn is_done_in_place(b: &Book, root: &Path, name: Option<&str>) -> bool {
+    let rel = out_rel(b, name);
+    match (manifest(root).get(&rel_key(&rel)), stamp(&root.join(&rel))) { (Some(a), Some(b)) => *a == b, _ => false }
 }
 
 /// Готовая книга: куда легла и сколько знаков рекламы убрано
@@ -178,12 +221,30 @@ pub fn process(b: &Book, out: &Path, job: &Job) -> Result<Done, String> {
     if std::fs::metadata(&dst).map(|m| m.len() == data.len() as u64).unwrap_or(false) && std::fs::read(&dst).map(|b| b == data).unwrap_or(false) {
         // отметить свежей, чтобы «Только новые» считала её готовой
         if let Ok(f) = std::fs::File::options().write(true).open(&dst) { let _ = f.set_modified(std::time::SystemTime::now()); }
+        if job.in_place { mark_done(out, &rel, &dst, None); }
         return Ok(Done { path: dst, rel, removed, links, bytes: data.len() as u64 })
     }
     if let Some(d) = dst.parent() { std::fs::create_dir_all(d).map_err(|e| format!("не создать папку {}: {e}", d.display()))? }
     // сначала новая версия целиком во временный файл: при сбое или нехватке места готовая книга остаётся прежней
     let tmp = dst.with_extension("inkmaiden-tmp");
     if let Err(e) = std::fs::write(&tmp, &data) { let _ = std::fs::remove_file(&tmp); return Err(format!("не записать {}: {e}", dst.display())) }
+    if job.in_place {
+        // библиотека: самый первый оригинал - в «Бэкапы» один раз; дальше файл просто заменяется
+        let keep = |p: &Path, r: &str| -> Result<(), String> {
+            let Some(bk) = &job.backup else { return Ok(()) };
+            let bp = bk.join(r);
+            if bp.exists() || !p.exists() { return Ok(()) }
+            if let Some(d) = bp.parent() { std::fs::create_dir_all(d).map_err(|e| format!("не создать {}: {e}", d.display()))? }
+            std::fs::copy(p, &bp).map(|_| ()).map_err(|e| format!("не сохранить оригинал в {}: {e}", bk.display()))
+        };
+        if let Err(e) = keep(&dst, &rel).and_then(|_| keep(&b.path, &b.rel)) { let _ = std::fs::remove_file(&tmp); return Err(e) }
+        std::fs::rename(&tmp, &dst).map_err(|e| { let _ = std::fs::remove_file(&tmp); format!("не записать {}: {e}", dst.display()) })?;
+        // новое имя (или TXT → FB2): файл со старым именем убрать - он уже в «Бэкапах»
+        let renamed = !same_dir(&b.path, &dst);
+        if renamed { let _ = std::fs::remove_file(&b.path); }
+        mark_done(out, &rel, &dst, renamed.then_some(b.rel.as_str()));
+        return Ok(Done { path: dst, rel, removed, links, bytes: data.len() as u64 })
+    }
     // прежняя версия - в «Бэкапы» (одна на книгу: новая копия заменяет старую)
     if let (Some(b), true) = (&job.backup, dst.exists()) {
         let bp = b.join(&rel);

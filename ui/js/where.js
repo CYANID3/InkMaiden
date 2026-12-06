@@ -2,6 +2,7 @@
 // Только показывает: сами настройки - в «Настройках» разделов.
 import { h, icon } from './ui.js';
 import { drawer } from './modules/editor.js';
+import { libPath } from './upload.js';
 
 const ARROW = () => h('span', { class: 'wr-ar', html: icon('arrow') });
 const chips = list => h('span', { class: 'wr-f' }, list.map(x => h('i', {}, x)));
@@ -20,13 +21,13 @@ export function whereDrawer(ctx, focus = 'books') {
   const where = () => h('section', { class: 'wr-sec' },
     h('h3', {}, `Где лежат файлы - ${d.name}`),
     h('div', { class: 'wr-grid' },
-      h('span', { class: 'hd' }), h('span', { class: 'hd' }, 'Ваши файлы'), h('span', { class: 'hd' }, 'Готовое (на компьютере)'), h('span', { class: 'hd' }, 'На читалке'),
-      ...row('Книги', srcBooks, d.dirs.books, d.readerDirs.books),
-      ...row('Манга', srcComics, d.dirs.manga, d.readerDirs.manga),
-      ...row('Комиксы', srcComics, d.dirs.comics, d.readerDirs.comics),
+      h('span', { class: 'hd' }), h('span', { class: 'hd' }, 'Библиотека (правится здесь)'), h('span', { class: 'hd' }, 'Готовое (на компьютере)'), h('span', { class: 'hd' }, 'На читалке'),
+      ...row('Книги', libPath(ctx, 'books'), 'та же библиотека', d.readerDirs.books),
+      ...row('Манга', libPath(ctx, 'manga'), 'та же библиотека', d.readerDirs.manga),
+      ...row('Комиксы', libPath(ctx, 'comics'), 'та же библиотека', d.readerDirs.comics),
       ...row('Заставки', '', d.dirs.wallpapers, d.readerDirs.wallpapers),
       ...row('Иконка сна', '', d.dirs.sleep, 'system/resources')),
-    h('p', { class: 'hint' }, 'Папки внутри вашей папки сохраняются: Фантастика\\Лем\\Солярис.fb2 ляжет на читалку в Books\\Фантастика\\Лем\\. Ваши файлы программа не меняет - пишет только в «Готовое», а на читалку - только через «Записать на читалку».'));
+    h('p', { class: 'hint' }, 'Папки внутри библиотеки сохраняются: Фантастика\\Лем\\Солярис.fb2 ляжет на читалку в Books\\Фантастика\\Лем\\. Книги, манга и комиксы правятся прямо в библиотеке; самый первый оригинал каждого файла - в «Бэкапы\\Библиотека». Файлы в ваших папках программа не трогает'));
   const books = () => h('section', { class: 'wr-sec' },
     h('h3', {}, 'Книги: что во что превращается'),
     h('div', { class: 'wr-rules' },
@@ -37,7 +38,7 @@ export function whereDrawer(ctx, focus = 'books') {
         : rule(['TXT'], 'FB2', 'с обложкой и названием', 'Простой текст читалка показывает хуже - делаю из него книгу'),
       b.niceNames === false ? rule(['Имя файла'], '', 'как скачано', 'Выключено «Понятные имена файлов» в настройках раздела', true)
         : rule(['Имя файла'], 'Автор - Название', 'из данных книги', 'Только новым книгам; сохранённые раньше остаются под своим именем - на читалке не будет двух копий'),
-      rule(['PDF', 'DJVU', 'MOBI', 'AZW3', 'DOC', 'RTF'], '', 'Не трогаю', 'В готовое не попадают - такие файлы можно скопировать на читалку самому', true)));
+      rule(['PDF', 'DJVU', 'MOBI', 'AZW3', 'DOC', 'RTF'], '', 'Не трогаю', 'Лежат в библиотеке как есть - программа их не меняет', true)));
   const comics = () => h('section', { class: 'wr-sec' },
     h('h3', {}, 'Комиксы и манга'),
     h('div', { class: 'wr-rules' },

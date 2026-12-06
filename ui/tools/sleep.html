@@ -212,6 +212,17 @@ button:active:not(:disabled),.btn:active{transform:scale(.97)}
     if(w&&hh){window.__imW=w;window.__imH=hh;} lw=w;lh=hh;},true);
   window.__imW=innerWidth;window.__imH=innerHeight;})();
 </script>
+<style id="im120">
+/* 1.20: вкладки - на всю ширину панели, заметные, выбранная - оливковая */
+.tabs{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px!important;padding:10px!important;border-bottom:1px solid var(--rule)}
+.tabs button{border:1px solid var(--rule)!important;border-radius:10px!important;padding:9px 6px!important;font-size:14px!important;font-weight:600!important;color:var(--ink)!important;background:var(--paper)!important;text-align:center}
+.tabs button:hover{border-color:var(--olive)!important}
+.tabs button.on{background:var(--olive)!important;border-color:var(--olive)!important;color:#fff!important}
+:root[data-theme="dark"] .tabs button.on{color:#1B1C12!important}
+/* 1.20: «Загружено: …» - подписью поверх просмотра, а не лишней строкой под кнопками */
+#rack{position:relative}
+#rack > #status{position:absolute;left:12px;bottom:10px;max-width:70%;flex:none;margin:0;padding:5px 10px;border-radius:8px;background:color-mix(in srgb,var(--panel) 88%,transparent);box-shadow:0 1px 3px rgba(0,0,0,.15);font-size:13px;z-index:3;pointer-events:none}
+</style>
 <style>html.im-quiet *,html.im-quiet *::before,html.im-quiet *::after{animation:none!important;transition:none!important}</style>
 
 </head>
@@ -440,7 +451,7 @@ function renderMy(){
 // размеры экрана в текущем положении: горизонтально - ширина и высота меняются местами
 const dims = m => { const [W,H]=MODELS[m]; return S.orient==="l" ? [H,W] : [W,H]; };
 function buildDevices(){
-  const rack=$("rack"); rack.innerHTML=""; S.cv={};
+  const rack=$("rack"), keepSt=$("status"); rack.innerHTML=""; if(keepSt) rack.appendChild(keepSt); S.cv={};
   rack.classList.toggle("land", S.orient==="l");
   for(const m of MY){
     const [,,n,dg]=MODELS[m], [W,H]=dims(m);
@@ -1188,5 +1199,6 @@ if(document.fonts) document.fonts.ready.then(()=>render(true));
 
 document.getElementById("openOther").addEventListener("click",()=>document.getElementById("file").click());
 </script>
+<script>/* 1.20 */(function(){var st=document.getElementById('status'),r=document.getElementById('rack');if(st&&r)r.appendChild(st);})();</script>
 </body>
 </html>

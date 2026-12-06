@@ -287,6 +287,23 @@ button:active:not(:disabled),.btn:active{transform:scale(.97)}
     if(w&&hh){window.__imW=w;window.__imH=hh;} lw=w;lh=hh;},true);
   window.__imW=innerWidth;window.__imH=innerHeight;})();
 </script>
+<style id="im120">
+/* 1.20: вкладки настроек - на всю ширину панели, заметные: значок и подпись, выбранная - оливковая */
+.rail{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px!important;padding:10px!important;border-bottom:1px solid var(--line)}
+.rail button{flex-direction:column!important;align-items:center;justify-content:center;gap:4px!important;border:1px solid var(--line)!important;border-radius:10px!important;padding:8px 4px 7px!important;font-size:13px!important;font-weight:600!important;color:var(--fg)!important;background:var(--panel2)!important;min-width:0}
+.rail button svg{display:block!important;width:20px!important;height:20px!important;flex:none}
+.rail button:hover{border-color:var(--accent)!important}
+.rail button.on{background:var(--accent)!important;border-color:var(--accent)!important;color:#fff!important}
+.rail button.on svg{stroke:#fff!important}
+:root[data-theme="dark"] .rail button.on{color:#1B1C12!important}
+:root[data-theme="dark"] .rail button.on svg{stroke:#1B1C12!important}
+/* 1.20: размер и качество - подписью поверх просмотра, а не отдельной строкой под кнопками */
+.stage > .info{position:absolute;left:14px;bottom:14px;margin:0;padding:5px 10px;border-radius:8px;background:rgba(20,20,18,.72);color:#E9E9E0;pointer-events:none;z-index:5;white-space:nowrap;font-size:13px}
+.stage > .info:empty{display:none}
+.stage > .info b{color:#fff}
+.stage > .info .ok{color:#9FD7A5}
+.stage > .info .warn{color:#F2A48F}
+</style>
 <style>html.im-quiet *,html.im-quiet *::before,html.im-quiet *::after{animation:none!important;transition:none!important}</style>
 
 </head>
@@ -1165,6 +1182,9 @@ $("devSeg").addEventListener("click",function(){if(!$("simCard").hidden)setTimeo
   var sig=JSON.stringify(DK);IM.onDevices(function(){if(JSON.stringify(Object.keys(IM.wallDevices()))!==sig)location.reload();else if(st.tool==="export")renderPanel();});})();
 renderPanel();layoutAll();draw();
 })();
+</script>
+<script>/* 1.20: подпись о размере и качестве - поверх просмотра, а не отдельной строкой */
+(function(){var i=document.getElementById('info'),st=document.getElementById('stage');if(i&&st)st.appendChild(i);})();
 </script>
 </body>
 </html>

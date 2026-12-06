@@ -1008,6 +1008,21 @@ main.js держит по контейнеру `.page-host` на раздел и
 - theme.css: stroke-width 1.9 у значков верхней панели. ui.js: новый значок type.
 - pathanim: в состоянии done у кольца .prg снимается CSS-анимация (иначе она держала его на 90 %, где стоит картинка).
 
+## 1.20.0 - Библиотека в папке программы, единая кнопка очереди
+- Библиотека: upload.js LIB/libPath/libAdd/libAddMenu/libEmpty/libImportBar; app/src/library.rs (library_add, library_count).
+  books.js: S.root = InkMaiden\Books, outDir = S.root; libFrom/libAsked - разовое копирование из прежней папки.
+  comics.js: S.root = Manga, S.extra = [Comics]; folders() → библиотека + «Бэкапы\Библиотека\Манга|Комиксы»; «Подготовить» = inplace.
+- pb-books scan.rs: Job.in_place, lib_root/is_in_place, manifest <папка>\.inkmaiden\done.json, is_done_in_place;
+  первый оригинал - в backup один раз, файл со старым именем убирается. Тест tests/library.rs.
+- pb-comics process.rs: lib_done/lib_mark для InPlace; comics_done сверяет библиотеку по манифесту.
+- upload.js: queueButton/qBtn/qLabel - единая кнопка очереди (.qbtn-big, 272 px); книги, комиксы, шрифты, редакторы,
+  рабочий стол, «Мои работы», «Из папки». Кнопки очереди из правых панелей и строки выбора убраны.
+- pb-core fonts.rs coverage() + команда fonts_coverage; fonts.js fontWindow() по двойному щелчку.
+- ds.css: вид кнопок (рамка, тень, нажатие), --top-h 46 px, компактная строка .flow.spaces.
+- tools/wallpaper.html, sleep.html: вкладки сеткой на всю ширину; #info/#status переносятся на просмотр.
+- pathanim.js: класс станции st2 → stb (совпадал с компонентом статуса .st2 и ломал плитку «Обработка»); тексты books/manga.
+- settings.js «Папки» и «Как сохраняются файлы», where.js, guide.js, help.js - под библиотеку.
+
 ## 1.19.48 - Доделки обновления и аудит
 - settings.js: вкладки general/paths/saving/comfort/data («Основное / Папки / Как сохраняются файлы / Удобства /
   Для опытных»); toggle() вынесен; comicsBackup - в saving(); список моделей - в data(). pathRow проверяет путь

@@ -3,6 +3,7 @@
 // и добавляет файл в общий очередь на читалку (папка обоев на читалке, по умолчанию Wallpapers). Прямой записи на читалку нет.
 import { call, pickFolder } from '../api.js';
 import { h, fill, toast, icon, plural, size, loading } from '../ui.js';
+import { qBtn } from '../upload.js';
 import { editorModule, tileView, thumbOf, canvasB64, toB64, dataUrl } from './editor.js';
 import * as Q from '../queue.js';
 import { pathAnim } from '../pathanim.js';
@@ -25,7 +26,7 @@ function folderTab(api) { return (body, D) => {
       thumb: x => x.thumb, title: x => x.name.replace(/\.[^.]+$/, ''), sub: x => `${x.name.split('.').pop().toUpperCase()}, ${size(x.size || 0)}`,
       onOpen: edit, openTip: 'Открыть в редакторе', top: [other()],
       note: 'Отмеченные уходят на читалку как есть. Подогнать под экран - двойной щелчок по картинке.',
-      actions: [h('button', { class: 'btn apply', disabled: !sel.length, onclick: () => toQ(sel) }, h('span', { html: icon('apply') }), 'В очередь на читалку', sel.length > 1 ? h('i', { class: 'n' }, String(sel.length)) : null)] }));
+      actions: [qBtn(sel.length ? `отмеченные картинки: ${sel.length}` : 'отметьте картинки', () => sel.length ? toQ(sel) : toast('Сначала отметьте картинки'))] }));
   };
   const load = async () => {
     if (!dir) { fill(body, h('div', { class: 'drop', style: { padding: '36px' } }, h('h2', {}, 'Папка заставок не указана'), h('p', {}, 'Выберите папку с картинками - она запомнится в «Настройках».'), h('button', { class: 'btn primary', onclick: choose }, 'Выбрать папку'))); return; }

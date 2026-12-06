@@ -8,6 +8,7 @@
 mod img;
 mod update;
 mod books;
+mod library;
 mod backups;
 mod comics;
 mod desktop;
@@ -222,7 +223,7 @@ fn main() {
             books::books_scan, books::books_process, books::books_done,
             desktop::desktop_read, desktop::desktop_apply, desktop::desktop_backups, desktop::desktop_restore, desktop::desktop_icon_save,
             books::books_cover, books::books_parts, books::books_part, books::books_render_part, books::books_check_part,
-            comics::comics_scan, comics::comics_mode_opt, comics::comics_names, comics::comics_use, comics::comics_done, comics::comics_name_samples, comics::comics_preview, comics::comics_cover, comics::comics_mode_estimates,
+            comics::comics_scan, comics::comics_mode_opt, comics::comics_names, comics::comics_use, comics::comics_done, comics::comics_name_samples, comics::comics_preview, comics::comics_cover, library::library_add, library::library_count, fonts::fonts_coverage, comics::comics_mode_estimates,
             comics::comics_volume_estimate, comics::comics_estimate_all, comics::comics_run, comics::comics_compare,
         ])
         .run(tauri::generate_context!())

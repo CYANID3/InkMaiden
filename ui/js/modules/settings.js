@@ -6,6 +6,7 @@ import { h, fill, toast, size, inch, date, icon, dialog, menuButton, plural, mai
 import { confirm } from './editor.js';
 import { pathAnimSwitch } from '../pathanim.js';
 import * as GUIDE from '../guide.js';
+import { libPath } from '../upload.js';
 
 let C, root, tab = 'general', off, animKind = 'books';
 const KINDS = [['books', 'Книги', 'Books'], ['comics', 'Комиксы', 'Comics'], ['manga', 'Манга', 'Manga'], ['wallpapers', 'Заставки', 'Wallpapers'], ['sleep', 'Иконки сна', 'Sleep_icons'], ['other', 'Другое', 'Other']];
@@ -71,11 +72,11 @@ function toggle(key, label, hint) {
 /* ---------------------------------------------------------------- как сохраняются файлы */
 function saving() {
   return [
-    h('section', { class: 'panel' }, h('h2', {}, 'Ваши файлы не меняются'),
-      h('p', { class: 'hint', style: { margin: 0, maxWidth: '64ch' } }, 'Программа берёт копию вашего файла, готовое кладёт в свою папку на компьютере, а на читалку отправляет через очередь. Исключение - режим «Изменить на месте» у комиксов: там оригинал сначала убирается в запасную папку.')),
-    h('section', { class: 'panel' }, h('h2', {}, 'Куда убирать оригиналы при «Изменить на месте»'),
-      pathRow((C.config.paths || {}).comicsBackup, 'папка «_backup» рядом с комиксами', v => setPath('comicsBackup', v), { label: 'Куда класть оригиналы' })),
-    h('section', { class: 'panel' }, h('h2', {}, 'Запасные копии и папка с готовым'),
+    h('section', { class: 'panel' }, h('h2', {}, 'Библиотека в папке программы'),
+      h('p', { class: 'hint', style: { margin: 0, maxWidth: '64ch' } }, 'Книги, манга и комиксы лежат в InkMaiden\\Books, Manga и Comics. Вы копируете туда файлы (перетаскиванием или «Добавить»), программа правит их прямо там, и на читалку уходят уже изменённые. Ваши файлы в других папках не трогаются. Самый первый оригинал каждого файла сохраняется в «Бэкапы\\Библиотека».'),
+      h('div', { class: 'mz-btns' }, ['books', 'manga', 'comics'].map(k => h('button', { class: 'btn', onclick: () => openPath(libPath(C, k)).catch(e => toast(String(e))) }, h('span', { html: icon('folder') }), { books: 'Книги', manga: 'Манга', comics: 'Комиксы' }[k])),
+        h('button', { class: 'btn quiet', onclick: () => openPath(`${C.info.root}${sep()}Бэкапы${sep()}Библиотека`).catch(() => toast('Папки ещё нет - она появится при первой правке.')) }, 'Бэкапы'))),
+    h('section', { class: 'panel' }, h('h2', {}, 'Запасные копии'),
       toggle('backup', 'Сохранять прежнюю иконку сна', 'Перед заменой старая иконка копируется на компьютер - её можно вернуть.'),
       toggle('openFolderAfterSave', 'Открывать папку с готовым', 'После сохранения книг и комиксов открывать её в проводнике. Обычно не нужно - готовое и так видно в разделе.'))];
 }
@@ -183,6 +184,10 @@ function flowTable() {
   const row = (label, src, ...cells) => h('div', { class: 'ft-r' }, h('b', { class: 'ft-k' }, label), src, ...cells);
   const srcRow = (sec, val, title) => pathRow(val, `выберите папку ${title}`, v => setRoot(sec, v), { label: `Ваши файлы: ${title}` });
   const both = (a, b) => h('div', { class: 'ft-two' }, a, b);
+  // 1.20: книги, манга и комиксы живут в библиотеке программы и правятся там же - отдельного «Готового» у них нет
+  const lib = k => h('div', { class: 'prow' }, h('input', { class: 'input', value: libPath(C, k), readonly: true, 'aria-label': `Библиотека: ${k}`, title: 'Библиотека программы: сюда копируются ваши файлы, здесь они и правятся' }),
+    h('button', { class: 'btn icon-only', title: 'Открыть в проводнике', 'aria-label': 'Открыть в проводнике', html: icon('folder'), onclick: () => openPath(libPath(C, k)).catch(e => toast(String(e))) }));
+  const here = h('span', { class: 'hint ft-none' }, 'правятся прямо в библиотеке');
   const mangaOnReader = onReader(comics, d);
   // анимация пути - по «?» в заголовке, в окне (на самой странице - только таблица)
   const anim = () => pathAnimSwitch([
@@ -192,9 +197,9 @@ function flowTable() {
   ], animKind, id => { animKind = id; });
   const help = () => GUIDE.about(C, { title: 'Откуда и куда идут файлы', art: anim(), lines: ['«Ваши файлы» - папка на компьютере, куда вы скачиваете. Программа её не меняет.', '«Готовое» - готовые копии на компьютере.', '«На читалке» - папка на самой читалке, куда пишет «Записать на читалку».'], chapter: 'paths' });
   const table = h('div', { class: 'ft-t' },
-      h('div', { class: 'ft-r ft-hr' }, h('span'), head(1, 'pc', 'Ваши файлы', 'куда вы скачиваете'), head(2, 'folder', 'Готовое', 'на компьютере'), head(3, 'readers', 'На читалке', 'папка на самой читалке')),
-      row('Книги', srcRow('books', books, 'с книгами'), ready('books'), onReader(books, d) ? h('div', { class: 'ft-two' }, inPlace, h('small', { class: 'hint' }, `на место исходных, в ${short(books)}`)) : rd('books')),
-      row('Манга и комиксы', srcRow('comics', comics, 'с мангой и комиксами'), both(ready('manga'), ready('comics')), both(rd('manga'), rd('comics'))),
+      h('div', { class: 'ft-r ft-hr' }, h('span'), head(1, 'pc', 'Библиотека', 'здесь файлы правятся'), head(2, 'folder', 'Готовое', 'только для заставок и шрифтов'), head(3, 'readers', 'На читалке', 'папка на самой читалке')),
+      row('Книги', lib('books'), here, rd('books')),
+      row('Манга и комиксы', both(lib('manga'), lib('comics')), here, both(rd('manga'), rd('comics'))),
       row('Заставки', h('span', { class: 'hint ft-none' }, 'картинки выбираете в разделе «Заставки»'), ready('wallpapers'), rd('wallpapers')),
       // шрифты - одна папка на все читалки (набор и свои); на читалке - только system/fonts, другую прошивка не смотрит
       row('Шрифты', h('span', { class: 'hint ft-none' }, 'свои шрифты добавляете в разделе «Шрифты»'), fontsDir('Шрифты: папка на компьютере'),
@@ -203,9 +208,8 @@ function flowTable() {
   return h('section', { class: 'panel ft' },
     h('div', { class: 'ft-head' }, h('h2', {}, 'Откуда и куда'),
       h('button', { class: 'btn icon-only flow-help', title: 'Как это работает: анимация пути файла', 'aria-label': 'Как это работает', onclick: help }, h('span', { html: icon('help') }))),
-    h('p', { class: 'hint', style: { margin: 0 } }, d ? `Для «${d.name}». Ваши файлы не меняются: программа берёт копию, готовое хранит на компьютере, а на читалку отправляет ещё одну копию.` : 'Подключите читалку - тогда появятся её папки.'),
+    h('p', { class: 'hint', style: { margin: 0 } }, `${d ? `Для «${d.name}». ` : ''}Книги, манга и комиксы живут в библиотеке программы: вы копируете их туда, программа правит их прямо там, а на читалку уходят уже изменённые. Оригинал при первой правке сохраняется в «Бэкапы\\Библиотека».`),
     table,
-    mangaOnReader ? h('p', { class: 'hint ft-warn' }, 'Папка с мангой - на самой читалке. Для манги замена на месте пока не сделана: готовые тома лягут в папку манги рядом с исходными. Лучше выбрать папку на компьютере.') : null,
     h('p', { class: 'hint', style: { margin: 0 } }, 'Пустое поле - папка по умолчанию, она видна бледным курсивом.'));
 }
 
