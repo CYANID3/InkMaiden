@@ -155,7 +155,7 @@ function flowTable() {
   const rd = k => d ? pathRow(d.paths.reader[k], d.readerDirs[k] || '', v => setRd(k, v), { label: `На читалке: ${k}`, reader: true }) : h('span', { class: 'hint ft-none' }, '-');
   const inPlace = h('span', { class: 'chip warn ft-inplace', title: 'Книги лежат на самой читалке: готовая встанет на место исходной, без второй копии' }, 'заменю на месте');
   const row = (label, src, ...cells) => h('div', { class: 'ft-r' }, h('b', { class: 'ft-k' }, label), src, ...cells);
-  const srcRow = (sec, val, title) => pathRow(val, `выберите папку ${title}`, v => setRoot(sec, v), { label: `Скачанное: ${title}` });
+  const srcRow = (sec, val, title) => pathRow(val, `выберите папку ${title}`, v => setRoot(sec, v), { label: `Ваши файлы: ${title}` });
   const both = (a, b) => h('div', { class: 'ft-two' }, a, b);
   const mangaOnReader = onReader(comics, d);
   // анимация пути - по «?» в заголовке, в окне (на самой странице - только таблица)
@@ -164,9 +164,9 @@ function flowTable() {
     { id: 'manga', label: 'Манга и комиксы', kind: 'manga', names: { src: comics ? short(comics) : null, ready: d ? short(d.dirs.manga) : null, reader: d ? d.readerDirs.manga : null } },
     { id: 'fonts', label: 'Шрифты', kind: 'fonts' },
   ], animKind, id => { animKind = id; });
-  const help = () => GUIDE.about(C, { title: 'Откуда и куда идут файлы', art: anim(), lines: ['«Скачанное» - папка, куда вы скачиваете. Программа её не меняет.', '«Готовое» - готовые копии на компьютере.', '«На читалке» - папка на самой читалке, куда пишет «Записать на читалку».'], chapter: 'paths' });
+  const help = () => GUIDE.about(C, { title: 'Откуда и куда идут файлы', art: anim(), lines: ['«Ваши файлы» - папка на компьютере, куда вы скачиваете. Программа её не меняет.', '«Готовое» - готовые копии на компьютере.', '«На читалке» - папка на самой читалке, куда пишет «Записать на читалку».'], chapter: 'paths' });
   const table = h('div', { class: 'ft-t' },
-      h('div', { class: 'ft-r ft-hr' }, h('span'), head(1, 'inbox', 'Скачанное', 'куда вы скачиваете'), head(2, 'folder', 'Готовое', 'на компьютере'), head(3, 'readers', 'На читалке', 'папка на самой читалке')),
+      h('div', { class: 'ft-r ft-hr' }, h('span'), head(1, 'pc', 'Ваши файлы', 'куда вы скачиваете'), head(2, 'folder', 'Готовое', 'на компьютере'), head(3, 'readers', 'На читалке', 'папка на самой читалке')),
       row('Книги', srcRow('books', books, 'с книгами'), ready('books'), onReader(books, d) ? h('div', { class: 'ft-two' }, inPlace, h('small', { class: 'hint' }, `на место исходных, в ${short(books)}`)) : rd('books')),
       row('Манга и комиксы', srcRow('comics', comics, 'с мангой и комиксами'), both(ready('manga'), ready('comics')), both(rd('manga'), rd('comics'))),
       row('Заставки', h('span', { class: 'hint ft-none' }, 'картинки выбираете в разделе «Заставки»'), ready('wallpapers'), rd('wallpapers')),
@@ -189,8 +189,8 @@ function paths() {
   const names = { books: 'Книги', comics: 'Комиксы', manga: 'Манга' };
   return [flowTable(), h('details', { class: 'panel ft-more' }, h('summary', {}, 'Ещё: папки для всех читалок, мои и недавние папки'), h('div', { class: 'stack' },
     h('section', { class: 'panel' }, h('h2', {}, 'Папки для каждого вида файлов'),
-      h('p', { class: 'hint', style: { margin: 0 } }, 'Для всех читалок. «Скачанное» - папка, куда вы скачиваете. «Куда сохранять готовое» - пусто: папка читалки рядом с программой. Для одной читалки можно задать свои - в её подразделе слева.'),
-      h('div', { class: 'ptable' }, h('div', { class: 'ph' }, h('span'), h('span', {}, 'Скачанное'), h('span', {}, 'Готовое')),
+      h('p', { class: 'hint', style: { margin: 0 } }, 'Для всех читалок. «Ваши файлы» - папка, куда вы скачиваете. «Куда сохранять готовое» - пусто: папка читалки рядом с программой. Для одной читалки можно задать свои - в её подразделе слева.'),
+      h('div', { class: 'ptable' }, h('div', { class: 'ph' }, h('span'), h('span', {}, 'Ваши файлы'), h('span', {}, 'Готовое')),
         KINDS.map(([k, label, dir]) => h('div', { class: 'pr' }, h('b', {}, label),
           pathRow(((C.config.paths || {}).src || {})[k], C.source() || 'как общая папка', v => setKindPath('src', k, v), { label: `${label}: откуда` }),
           k === 'other' ? h('span', { class: 'hint', style: { margin: 0 } }, 'только в очереди на читалку') : pathRow(((C.config.paths || {}).out || {})[k], `${C.info.root}${sep()}<читалка>${sep()}${dir}`, v => setKindPath('out', k, v), { label: `${label}: куда` }))),
@@ -301,7 +301,7 @@ function device(d) {
       isCur ? h('span', { class: 'chip ok' }, 'текущая') : h('button', { class: 'btn primary', onclick: async () => { await C.setCurrent(d.id); render(); toast(`Текущая читалка - ${d.name}`); } }, 'Сделать текущей')),
     h('section', { class: 'panel' }, h('h2', {}, 'Папки этой читалки'),
       h('p', { class: 'hint', style: { margin: 0 } }, 'Пустое поле - берётся общая папка из «Папки». «На читалке» - папка на самой читалке, куда записываются файлы.'),
-      h('div', { class: 'ptable three' }, h('div', { class: 'ph' }, h('span'), h('span', {}, 'Скачанное'), h('span', {}, 'Готовое'), h('span', {}, 'На читалке')),
+      h('div', { class: 'ptable three' }, h('div', { class: 'ph' }, h('span'), h('span', {}, 'Ваши файлы'), h('span', {}, 'Готовое'), h('span', {}, 'На читалке')),
         KINDS.map(([k, label]) => h('div', { class: 'pr' }, h('b', {}, label),
           pathRow((d.paths.src || {})[k], ((C.config.paths || {}).src || {})[k] || C.source() || 'как в общих', v => setSrc(k, v), { label: `${label}: откуда`, device: d.id }),
           k === 'other' ? h('span', { class: 'hint', style: { margin: 0 } }, 'только в очереди на читалку') : pathRow(d.paths.pc[k], d.dirs[k], v => setPc(k, v), { label: `${label}: куда`, device: d.id }),

@@ -464,7 +464,7 @@ function bookTree(rows, bookRow, sel, multi, RL) {
 /** из «Готово для читалки» - к исходной книге в окне правки */
 function editFromReady(f) {
   const it = byOut().get(String(f.rel).replace(/\\/g, '/').toLowerCase());
-  if (!it) { toast('Исходной книги в «Скачанном» нет - изменить можно только её.'); return; }
+  if (!it) { toast('Исходной книги на компьютере нет - изменить можно только её.'); return; }
   S.view = 'src'; S.readyCur = null; S.sel = it.index; render(); openBook(it.index);
 }
 /** выбранные из «Ваших файлов» → сохранить и сразу в очередь на читалку */
@@ -530,12 +530,12 @@ function trail(it) {
   const onR = !d.connected ? null : !r ? 'no' : r.onReader;
   // книги на самой читалке: «На читалке» - это и есть исходная; после записи на её месте лежит готовая (размер совпадает)
   if (onReaderRoot() != null) return trailView([
-    { label: 'Скачанное', state: 'на читалке', done: true, path: `${S.root}\\${rel}` },
-    { label: 'Готовое', state: edits && r ? 'есть правки' : r ? 'сохранено' : 'ещё нет', done: !!r && !edits, path: r ? `${outDir()}\\${out}` : null },
+    { label: 'Ваша книга', state: 'на читалке', done: true, path: `${S.root}\\${rel}` },
+    { label: 'Готовое', state: edits && r ? 'есть правки' : r ? 'подготовлено' : 'ещё нет', done: !!r && !edits, path: r ? `${outDir()}\\${out}` : null },
     { label: 'На читалке', state: !r ? 'исходная' : r.size === it.size ? 'готовая' : 'заменится при записи', done: !r || r.size === it.size, path: `${S.root}\\${rel}` }]);
   return trailView([
-    { label: 'Скачанное', state: 'есть', done: true, path: `${S.root}\\${rel}` },
-    { label: 'Готовое', state: edits && r ? 'есть правки' : r ? 'сохранено' : 'ещё нет', done: !!r && !edits, path: r ? `${outDir()}\\${out}` : null },
+    { label: 'Компьютер', state: 'есть', done: true, path: `${S.root}\\${rel}` },
+    { label: 'Готовое', state: edits && r ? 'есть правки' : r ? 'подготовлено' : 'ещё нет', done: !!r && !edits, path: r ? `${outDir()}\\${out}` : null },
     { label: 'На читалке', state: !d.connected ? 'не подключена' : onR === 'same' ? 'есть' : onR === 'diff' ? 'старая версия' : 'ещё нет',
       done: onR === 'same', off: !d.connected, path: onR === 'same' || onR === 'diff' ? `${d.readerDirs.books}\\${out}`.replace(/\//g, '\\') : null }]);
 }
@@ -611,7 +611,7 @@ function readyInspector() {
       h('p', { class: 'hint', style: { margin: '2px 0 0' } }, [v && v.author, v && v.series ? `${v.series}${v.number ? ', книга ' + v.number : ''}` : null, v && v.format, size(f.size)].filter(Boolean).join(' · '))),
     v && v.err ? h('p', { class: 'hint', style: { color: 'var(--err)', margin: 0 } }, v.err) : null,
     h('div', { class: 'insp-btns' }, h('button', { class: 'btn grow', disabled: !(v && v.parts), onclick: () => openReady(f) }, h('span', { html: icon('books') }), 'Открыть книгу'),
-      menuButton('', [src ? { label: 'Изменить', hint: 'обложку, название, текст - в «Скачанном»', onClick: () => editFromReady(f) } : null,
+      menuButton('', [src ? { label: 'Изменить', hint: 'обложку, название, текст - у исходной книги', onClick: () => editFromReady(f) } : null,
         { label: 'Показать в папке', onClick: () => openPath(f.path).catch(e => toast(String(e))) }].filter(Boolean), { cls: 'quiet icon-only', icon: 'more', title: 'Ещё' })),
     !v ? h('div', { class: 'big-cover' }, '…') : v.cover ? h('span', { class: 'big-cover has' }, h('img', { src: v.cover, alt: '' })) : h('span', { class: 'big-cover' }, 'без обложки'),
     h('p', { class: 'hint', style: { margin: 0 } }, 'Готовая книга - так она уйдёт на читалку. Изменить обложку и данные - «⋯ → Изменить».'));

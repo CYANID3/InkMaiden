@@ -20,13 +20,13 @@ export function whereDrawer(ctx, focus = 'books') {
   const where = () => h('section', { class: 'wr-sec' },
     h('h3', {}, `Где лежат файлы - ${d.name}`),
     h('div', { class: 'wr-grid' },
-      h('span', { class: 'hd' }), h('span', { class: 'hd' }, 'Скачанное'), h('span', { class: 'hd' }, 'Готовое (на компьютере)'), h('span', { class: 'hd' }, 'На читалке'),
+      h('span', { class: 'hd' }), h('span', { class: 'hd' }, 'Ваши файлы'), h('span', { class: 'hd' }, 'Готовое (на компьютере)'), h('span', { class: 'hd' }, 'На читалке'),
       ...row('Книги', srcBooks, d.dirs.books, d.readerDirs.books),
       ...row('Манга', srcComics, d.dirs.manga, d.readerDirs.manga),
       ...row('Комиксы', srcComics, d.dirs.comics, d.readerDirs.comics),
       ...row('Заставки', '', d.dirs.wallpapers, d.readerDirs.wallpapers),
       ...row('Иконка сна', '', d.dirs.sleep, 'system/resources')),
-    h('p', { class: 'hint' }, 'Папки внутри «Скачанного» сохраняются: Фантастика\\Лем\\Солярис.fb2 ляжет на читалку в Books\\Фантастика\\Лем\\. Скачанное программа не меняет - пишет только в «Готовое», а на читалку - только через «На читалку».'));
+    h('p', { class: 'hint' }, 'Папки внутри вашей папки сохраняются: Фантастика\\Лем\\Солярис.fb2 ляжет на читалку в Books\\Фантастика\\Лем\\. Ваши файлы программа не меняет - пишет только в «Готовое», а на читалку - только через «Записать на читалку».'));
   const books = () => h('section', { class: 'wr-sec' },
     h('h3', {}, 'Книги: что во что превращается'),
     h('div', { class: 'wr-rules' },
