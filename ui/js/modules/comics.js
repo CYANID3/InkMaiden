@@ -233,7 +233,6 @@ function render() {
   for (const [sel, top] of keep) { const el = top ? $(sel, root) : null; if (el) el.scrollTop = top; }
 }
 
-async function choose() { const p = await pickFolder('Папка с мангой и комиксами', C.srcFor('comics') || C.srcFor('manga') || undefined); if (p) scan(p); }
 
 /** «Скачанное → Готовое → На читалке»; готовое манги и комиксов - в двух папках, на читалке - в Manga и Comics */
 function flow() {
@@ -271,13 +270,6 @@ function srcLabel() {
   const par = p => nrm(p).split('/').slice(0, -1).join('/').toLowerCase();
   const tail = p => { const a = nrm(p).split('/').filter(Boolean); return (a.length > 2 ? '…\\' : '') + a.slice(-2).join('\\'); };
   return ex.every(x => par(x) === par(S.root)) ? `${tail(S.root)}${ex.map(x => ' + ' + leafOf(x)).join('')}` : [S.root, ...ex].map(leafOf).join(' + ');
-}
-/** меню «Папка»: ещё одна папка в тот же список и уже добавленные */
-function extraMenu() {
-  const ex = (S.extra || []).filter(Boolean);
-  return [{ label: 'Добавить ещё папку…', hint: 'например, «Комиксы» рядом с «Мангой» - всё одним списком', onClick: addExtra },
-    ex.length ? [{ sep: 'Ещё в списке' }, ...ex.map(x => ({ label: leafOf(x), hint: `${x} - убрать из списка (файлы не трогаются)`, title: x,
-      onClick: () => { S.extra = ex.filter(y => y !== x); save(); scan(S.root); } }))] : null].flat().filter(Boolean);
 }
 async function addExtra() {
   const p = await pickFolder('Ещё папка с мангой или комиксами', S.root || undefined); if (!p) return;
@@ -886,8 +878,6 @@ async function refreshReady() {
   S.done = done; S.ready = ready;
   if (root && root.isConnected) render();
 }
-// готовое, которого нет на читалке (только если читалка подключена и сверка была)
-const missingNow = () => C.work().connected && S.ready.length && S.ready.every(f => f.onReader != null) ? S.ready.filter(f => f.onReader !== 'same' && !stale(f) && (!S.scope || inScope(String(f.rel).replace(/\\/g, '/').split('/').slice(0, -1).join('/'), S.scope))) : null;
 /** копия в папке другого вида: серию переотметили (манга ↔ комикс) - на читалку такую не отправлять */
 function stale(f) {
   if (S._srcOf !== S.items || S._srcK !== S.kindsV) { S._srcOf = S.items; S._srcK = S.kindsV; S._src = new Map(S.items.map(it => [relOf(it), kindOf(it)])); }

@@ -113,7 +113,10 @@ pub fn apply(root: &Path, moves: &[Move]) -> Done {
         }
         for st in &stores {
             let (pa, pb) = (st.join(format!("{}.png", m.from)), st.join(format!("{}.png", m.to)));
-            if pa.is_file() { if let Some(dir) = pb.parent() { let _ = std::fs::create_dir_all(dir); } if std::fs::rename(&pa, &pb).is_ok() { d.covers += 1 } }
+            if pa.is_file() {
+                if let Some(dir) = pb.parent() { let _ = std::fs::create_dir_all(dir); }
+                if std::fs::rename(&pa, &pb).is_ok() { d.covers += 1 }
+            }
         }
     }
     // опустевшие прежние папки - убрать (только пустые)

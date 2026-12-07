@@ -25,7 +25,6 @@ function writing(d) {
   if (inFlight > 0 && !busyOn) { busyOn = true; if (T) T.core.invoke('app_busy', { on: true }).catch(() => {}); }
   if (inFlight === 0 && busyOn) offT = setTimeout(() => { busyOn = false; if (T) T.core.invoke('app_busy', { on: false }).catch(() => {}); }, 1500);
 }
-export const isWriting = () => busyOn;
 
 /* Ошибки системы - человеческими словами: что случилось и что делать. Подробности (код Windows) - только в консоль.
  * Своё начало сообщения («Не удалось записать книгу.pdf») остаётся, меняется только системная часть. */

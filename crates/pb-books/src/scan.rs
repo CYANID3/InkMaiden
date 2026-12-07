@@ -61,20 +61,34 @@ pub fn scan_with(root: &Path, with_txt: bool, progress: &(dyn Fn(usize, usize) +
     progress(0, total);
     let done = AtomicUsize::new(0);
     s.books = todo.into_par_iter().map(|(p, fmt)| {
-        let rel = p.strip_prefix(root).unwrap_or(&p).to_string_lossy().replace('\\', "/");
-        let pm = meta::path_meta(&rel);
-        let size = std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
-        let (m, error) = match std::fs::read(&p).map_err(|e| e.to_string()).and_then(|b| std::panic::catch_unwind(|| meta::read(&b, fmt)).unwrap_or_else(|_| Err("внутренняя ошибка разбора".into()))) {
-            Ok(m) => (m, None),
-            Err(e) => (Meta::default(), Some(format!("не читается: {e}"))),
-        };
-        let pick = |a: &str, b: &str| if a.trim().is_empty() { b.to_string() } else { a.trim().to_string() };
-        let meta = Meta { author: pick(&m.author, &pm.author), title: pick(&m.title, &pm.title), series: pick(&m.series, &pm.series), number: pick(&m.number, &pm.number), has_cover: m.has_cover, genres: m.genres };
+        let b = read_book(root, p, fmt);
         let n = done.fetch_add(1, Ordering::Relaxed) + 1;
         if n.is_multiple_of(10) || n == total { progress(n, total) }
-        Book { path: p, rel, format: fmt, size, meta, error }
+        b
     }).collect();
     s
+}
+
+/// Одна книга: путь от корня, размер, данные из файла (недостающее - из пути)
+fn read_book(root: &Path, p: PathBuf, fmt: Format) -> Book {
+    let rel = p.strip_prefix(root).unwrap_or(&p).to_string_lossy().replace('\\', "/");
+    let pm = meta::path_meta(&rel);
+    let size = std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
+    let (m, error) = match std::fs::read(&p).map_err(|e| e.to_string()).and_then(|b| std::panic::catch_unwind(|| meta::read(&b, fmt)).unwrap_or_else(|_| Err("внутренняя ошибка разбора".into()))) {
+        Ok(m) => (m, None),
+        Err(e) => (Meta::default(), Some(format!("не читается: {e}"))),
+    };
+    let pick = |a: &str, b: &str| if a.trim().is_empty() { b.to_string() } else { a.trim().to_string() };
+    let meta = Meta { author: pick(&m.author, &pm.author), title: pick(&m.title, &pm.title), series: pick(&m.series, &pm.series), number: pick(&m.number, &pm.number), has_cover: m.has_cover, genres: m.genres };
+    Book { path: p, rel, format: fmt, size, meta, error }
+}
+
+/// 1.21.3: книгу перечитать после правки на месте (новое имя, TXT → FB2, новые данные) - иначе окно книги
+/// открывало бы уже несуществующий файл
+pub fn reread(root: &Path, path: &Path) -> Option<Book> {
+    let name = path.file_name()?.to_string_lossy().to_string();
+    let fmt = Format::of(&name)?;
+    Some(read_book(root, path.to_path_buf(), fmt))
 }
 
 /// Что сделать с книгой
@@ -260,4 +274,30 @@ pub fn process(b: &Book, out: &Path, job: &Job) -> Result<Done, String> {
 pub fn analyze(b: &Book) -> Result<Junk, String> {
     if b.format == Format::Txt { return Ok(Junk::default()) }
     junk::find(&std::fs::read(&b.path).map_err(|e| e.to_string())?, b.format)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// правка на месте с новым именем: старый файл убран, а перечитанная книга - уже новый файл (раньше окно книги
+    /// открывало старый путь: «Файл не найден»)
+    #[test]
+    fn in_place_rename_rereads_new_file() {
+        let root = std::env::temp_dir().join(format!("inkm-scan-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("Фантастика")).unwrap();
+        let fb2 = "<?xml version=\"1.0\" encoding=\"utf-8\"?><FictionBook xmlns=\"http://www.gribuser.ru/xml/fictionbook/2.0\"><description><title-info><author><first-name>Станислав</first-name><last-name>Лем</last-name></author><book-title>Солярис</book-title></title-info></description><body><section><p>Текст</p></section></body></FictionBook>";
+        std::fs::write(root.join("Фантастика/solaris.fb2"), fb2).unwrap();
+        let s = scan(&root, true);
+        assert_eq!(s.books.len(), 1);
+        let b = &s.books[0];
+        let job = Job { in_place: true, out_name: Some("Станислав Лем — Солярис.fb2".into()), backup: Some(root.join("_bak")), ..Default::default() };
+        let done = process(b, &root, &job).unwrap();
+        assert!(!b.path.exists(), "старое имя должно уйти");
+        let nb = reread(&root, &done.path).unwrap();
+        assert_eq!(nb.rel, "Фантастика/Станислав Лем — Солярис.fb2");
+        assert!(nb.path.exists());
+        assert_eq!(nb.meta.title, "Солярис");
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

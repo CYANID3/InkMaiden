@@ -193,7 +193,6 @@ function flow() {
     settings: bookSettings(), locked: !!S.busy, progress: progress() });
 }
 
-async function choose() { const p = await pickFolder('Папка с книгами', C.srcFor('books') || undefined); if (p) scan(p); }
 
 // все настройки «Книг» - в одной панели «Настройки ▾», у каждой пояснение
 function bookSettings() {
@@ -347,18 +346,6 @@ function readerItem(f, force) {
   const srcRel = nrmRel(it.rel), dir = [at, srcRel.split('/').slice(0, -1).join('/')].filter(Boolean).join('/');
   const name = keepNames() ? baseName(legacyRel(it)) : baseName(r), orig = baseName(srcRel);
   return { src: f.path, dst: dir, name, kind: 'books', label: name, keep: true, ...(name.toLowerCase() !== orig.toLowerCase() ? { replaces: [dir, orig].filter(Boolean).join('/') } : {}), ...(force ? { force: true } : {}) };
-}
-/** плашка над списком: книги на читалке - как их запишу */
-function inPlaceBar() {
-  const at = onReaderRoot(); if (at == null) return null;
-  const folder = at ? at.split('/').pop() : 'корень читалки', opt = (v, t, tip) => h('button', { 'aria-pressed': (S.inPlaceNames || 'keep') === v, title: tip, onclick: () => { S.inPlaceNames = v; save(); render(); } }, t);
-  return h('div', { class: 'panel fresh-bar inplace-bar' }, h('span', { html: icon('info') }),
-    h('div', {}, h('b', {}, `Книги лежат на самой читалке - в «${folder}»`),
-      h('small', {}, `Готовые книги заменят исходные на месте, без второй копии в «${C.work().readerDirs.books}». Исходные сохраню на компьютер, в «Бэкапы».`)),
-    h('span', { class: 'grow' }),
-    h('div', { class: 'krow' }, h('span', {}, 'Имена'), h('div', { class: 'seg', role: 'group', 'aria-label': 'Имена книг на читалке' },
-      opt('keep', 'Как есть', 'Заметки, закладки и место чтения сохранятся'),
-      opt('nice', 'Автор — Название', 'Читалка посчитает книги новыми: заметки и место чтения к ним не перейдут'))));
 }
 
 /** готовый файл ждёт в очереди на читалку (по пути источника пункта очереди) */
@@ -746,9 +733,9 @@ function drawBook() {
       h('div', { class: 'book-body' }, B.tab === 'text' ? textTab(it) : B.tab === 'versions' ? versionsTab(it) : aboutTab(it)),
       h('footer', { class: 'sheet-foot' },
         h('div', { class: 'sub-line' }, pending(it.index) ? h('span', { class: 'chip st edit' }, 'есть правки') : edited(it.index) ? h('span', { class: 'chip st done' }, 'правки сохранены') : null,
-          h('span', { title: 'Ваш файл не меняется. Правки и обложка попадут в готовую книгу после «Сохранить».' }, `Ваш файл: ${it.rel} · ${size(it.size)}`)),
+          h('span', { title: 'Книга правится на месте, в своей папке. Самая первая версия сохраняется в «Бэкапах».' }, `Файл: ${it.rel} · ${size(it.size)}`)),
         h('div', { class: 'row-btns' },
-          h('button', { class: 'btn primary book-save', disabled: !!S.busy, title: 'Записать книгу со всеми правками в папку готового (прежняя версия уйдёт в «Бэкапы»)', onclick: saveBook }, 'Сохранить')))));
+          h('button', { class: 'btn primary book-save', disabled: !!S.busy, title: 'Записать правки прямо в эту книгу, в её папке (первая версия сохранится в «Бэкапах»)', onclick: saveBook }, 'Сохранить')))));
   const body = $('.book-body', B.sheet); if (body) body.scrollTop = keep;
   const li = $('.ws-items', B.sheet);
   if (li) { if (lkeep != null) li.scrollTop = lkeep; const cur = $('.ws-item[aria-selected="true"]', li); if (cur && (lkeep == null || cur.offsetTop < li.scrollTop || cur.offsetTop > li.scrollTop + li.clientHeight - 60)) cur.scrollIntoView({ block: 'nearest' }); }
@@ -968,8 +955,6 @@ function backupMenu(f) {
 // готовая книга → исходная (по пути в папке готового)
 // готовая книга → исходная (по пути; у TXT - .fb2). Одна таблица на список книг: в «Готовом» её спрашивает каждая строка
 const byOut = () => { const p = outPlan(); if (S._outOf !== p) { S._outOf = p; S._out = new Map(S.items.map(it => [readyKey(it), it])); } return S._out; };
-// готовое, которого нет на читалке (только если читалка подключена и сверка была)
-const missingNow = () => C.work().connected && S.ready.length && S.ready.every(f => f.onReader != null) ? S.ready.filter(f => f.onReader !== 'same' && (!S.scope || inScope(String(f.rel).replace(/\\/g, '/').split('/').slice(0, -1).join('/'), S.scope))) : null;
 const fresh = () => scoped().filter(i => !i.error && !S.done.has(i.index));
 
 // строка подсвечивается, только когда книгу выбрали сами: первая книга справа показывается без выделения
@@ -1011,7 +996,9 @@ async function imageJpeg(url, W, H, gray) {
 async function processOne(it, out, cv) {
   const { W, H, gray } = screen();
   const e = S.ed[it.index] || { meta: {}, parts: {} }, p = plan(it);
-  const args = { index: it.index, device: C.work().id, out, unlink: !!S.unlink, cover: null, name: outRel(it).split('/').pop(),
+  // 1.21.3: книги на самой читалке правятся на месте; имя по умолчанию не меняется - иначе читалка сочтёт книгу новой
+  // и потеряет место чтения и закладки
+  const args = { index: it.index, device: C.work().id, out, unlink: !!S.unlink, cover: null, name: (onReaderRoot() != null && keepNames() ? legacyRel(it) : outRel(it)).split('/').pop(),
     meta: e.meta, parts: [...Object.entries(e.parts).filter(([id]) => !(e.drop || {})[id]).map(([id, source]) => ({ id, source })),
       ...Object.keys(e.drop || {}).map(id => ({ id, delete: true }))],
     // книги с правками сохраняются всегда; без правок - пропуск, если готовая уже есть
@@ -1024,6 +1011,16 @@ async function processOne(it, out, cv) {
   // запомнить, с какой обложкой сохранено (для «Только новые»)
   if (!r.skipped && edited(it.index)) S.edSaved = Object.assign({}, S.edSaved, { [edKey(it.index)]: edSig(it.index) });
   if (!r.skipped) { const sg = lookSig(it); const m = Object.assign({}, S.looks); if (sg) m[imgKey(it)] = sg; else delete m[imgKey(it)]; S.looks = m; save(); }
+  // 1.21.3: книга правилась на месте и могла получить новое имя - в списке теперь она (иначе текст и обложка
+  // открывались бы по старому пути: «Файл не найден»); свои картинка, имя и вид переезжают к новому пути
+  if (r.item) {
+    const was = imgKey(it);
+    Object.assign(it, r.item, { index: it.index });
+    const now = imgKey(it);
+    if (now !== was) for (const f of ['looks', 'images', 'outNames']) { const m = S[f]; if (m && m[was] != null) { const c = Object.assign({}, m); c[now] = c[was]; delete c[was]; S[f] = c; } }
+    if (now !== was && S.outNames && S.outNames[now] === nrmRel(it.rel)) { const c = Object.assign({}, S.outNames); delete c[now]; S.outNames = c; } // имя уже такое, как надо
+    save();
+  }
   return r;
 }
 /** «Сохранить» в окне книги: правки сразу записываются в готовую книгу */
