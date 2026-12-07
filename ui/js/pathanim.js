@@ -62,17 +62,6 @@ function readerScreen(kind) {
     [['books', 'Книга'], ['comics', 'Том'], ['wallpaper', 'Заставка'], ['moon', 'Иконка сна'], ['type', 'Шрифт'], ['grid', 'Рабочий стол']].map(([ic, t], i) => h('span', { class: `rs-ok k${i + 1}` }, h('span', { html: icon(ic) }), t, h('i', { html: icon('check') }))));
   return h('span', { class: 'rs', 'aria-hidden': 'true' }, h('em', {}, 'Библиотека'), row('new', 'Солярис', 'С. Лем'), row('', '', ''), row('', '', ''));
 }
-/* 1.21.2: кнопки, которые нажимает пользователь, и курсор - чтобы было видно, что и где нажимать */
-const PRESS = { books: 'Подготовить', manga: 'Подготовить', inplace: 'Подготовить', wall: 'Сохранить', sleep: 'Сохранить', fonts: 'Добавить шрифт' };
-function presses(k) {
-  // «В очередь на читалку» и «Проверить и записать» - на одном месте: первая сменяется второй, как на самом деле
-  return [h('span', { class: 'pa-btn p1', 'aria-hidden': 'true' }, h('span', { html: icon(k === 'fonts' ? 'plus' : k === 'wall' || k === 'sleep' ? 'check' : 'wand') }), PRESS[k]),
-    k === 'inplace' ? null : h('span', { class: 'pa-btn p2', 'aria-hidden': 'true' }, h('span', { html: icon('apply') }), 'В очередь на читалку'),
-    k === 'inplace' ? null : h('span', { class: 'pa-btn p3', 'aria-hidden': 'true' }, h('span', { html: icon('apply') }), 'Проверить и записать'),
-    // после «Проверить и записать» у файла - галочка в кружке (проверен), и только потом он едет на читалку
-    k === 'inplace' ? null : h('span', { class: 'pa-qd', 'aria-hidden': 'true', title: 'в очереди', html: icon('check') }),
-    h('span', { class: 'pa-cur', 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24"><path d="M5 3l14 8-6.2 1.6L10 19z" fill="#fff" stroke="#1B1B1A" stroke-width="1.6" stroke-linejoin="round"/></svg>' })];
-}
 export function pathAnim(kind = 'books', names = {}) {
   const k = STEPS[kind] ? kind : 'books', manga = k === 'manga', inplace = k === 'inplace', wall = k === 'wall', sleep = k === 'sleep', fonts = k === 'fonts', art = wall || sleep || fonts;
   // обложка готовой книги; у обоев и иконки сна - обработанная картинка поверх исходной
@@ -94,8 +83,7 @@ export function pathAnim(kind = 'books', names = {}) {
       ...(inplace ? station('st4 bak', 'folder', 0, 'Бэкапы', 'исходная - на компьютере') : station('st4 reader', 'readers', art ? 0 : 3, 'На читалке', fonts ? 'system/fonts' : art ? (wall ? 'папка заставок' : 'экран сна') : names.reader || 'папка на читалке')),
       h('span', { class: 'pa-tag', 'aria-hidden': 'true' }, manga ? 'легче на 58 %' : inplace ? '+ обложка' : wall ? 'точно под экран' : sleep ? 'фон убран' : fonts ? 'проверен' : '+ обложка и имя'),
       item('orig', false), item('a', true), item('b', true),
-      manga || fonts || k === 'books' ? readerScreen(k) : null,
-      ...presses(k)));
+      manga || fonts || k === 'books' ? readerScreen(k) : null));
   return reduced() ? fig : controls(fig, T);
 }
 
@@ -272,7 +260,7 @@ export function filesAnim() {
 const TIDY = [
   'На читалке книги и манга разбросаны по разным папкам',
   'Программа показывает, как будет: пунктир - куда ляжет каждый файл. Пока ничего не меняется',
-  'Нажали «Разложить по папкам» - файлы по одному переезжают внутри читалки',
+  '«Разложить по папкам» - файлы по одному переезжают внутри читалки',
   'База библиотеки читалки обновлена - место чтения и закладки остаются',
   'Итог: всё по местам, пустые папки убраны'];
 export function tidyAnim() {
@@ -285,8 +273,8 @@ export function tidyAnim() {
       h('div', { class: 'td-dev' }, h('span', { class: 'td-head' }, h('span', { html: icon('readers') }), 'Читалка - было'),
         h('div', { class: 'td-list' }, F.map(([ic, n, d], i) => h('div', { class: `td-row r${i + 1}` }, h('span', { class: 'td-dir' }, h('span', { html: icon('folder') }), d + '/'), chip(ic, n, `old o${i + 1}`)))),
         h('span', { class: 'td-empty' }, h('span', { html: icon('check') }), 'пустые папки убраны')),
-      h('div', { class: 'td-mid' }, h('span', { class: 'td-arrow', html: icon('arrow') }), h('span', { class: 'td-btn' }, 'Разложить по папкам'),
-        h('span', { class: 'td-db' }, h('span', { html: icon('check') }), 'база читалки обновлена'), h('span', { class: 'pa-cur td-cur', html: '<svg viewBox="0 0 24 24"><path d="M5 3l14 8-6.2 1.6L10 19z" fill="#fff" stroke="#1B1B1A" stroke-width="1.6" stroke-linejoin="round"/></svg>' })),
+      h('div', { class: 'td-mid' }, h('span', { class: 'td-arrow', html: icon('arrow') }),
+        h('span', { class: 'td-db' }, h('span', { html: icon('check') }), 'база читалки обновлена')),
       h('div', { class: 'td-dev td-new' }, h('span', { class: 'td-head' }, h('span', { html: icon('readers') }), 'Читалка - станет'),
         ['Книги', 'Манга', 'Комиксы'].map((d, k) => h('div', { class: `td-box b${k + 1}` }, h('span', { class: 'td-bh' }, h('span', { html: icon('folder') }), d + '/', h('i', { class: 'td-n' }, String(F.filter(f => f[3] === k).length))),
           h('div', { class: 'td-in' }, F.map(([ic, n, , t], i) => t === k ? chip(ic, n, `new n${i + 1}`) : null)))))));
@@ -295,7 +283,7 @@ export function tidyAnim() {
 
 /* 1.21.1: страница «На читалку»: «Проверить и записать» → видно, что новое и что уже есть → «Записать на читалку» → готово */
 const WRITE = [
-  'В очереди три книги. Нажмите «Проверить и записать»',
+  'В очереди три книги, на кнопке - «Проверить и записать»',
   'Программа сверяет с читалкой: что новое, что уже есть',
   'Кнопка стала «Записать на читалку» - записываю только новое',
   'Готово - можно безопасно извлечь читалку'];
@@ -309,8 +297,6 @@ export function writeAnim() {
         h('div', { class: 'pw-bar' }, h('i')),
         h('div', { class: 'pw-foot' }, h('span', { class: 'pw-btn b1' }, h('span', { html: icon('apply') }), 'Проверить и записать (3)'),
           h('span', { class: 'pw-btn b2' }, h('span', { html: icon('apply') }), 'Записать на читалку (2)'),
-          h('span', { class: 'pw-btn b3' }, h('span', { html: icon('check') }), 'Записано: 2'),
-          // курсор - внутри полосы кнопок: нажимает ровно по кнопке при любой ширине окна
-          h('span', { class: 'pw-cursor', html: '<svg viewBox="0 0 24 24"><path d="M5 3l14 8-6.2 1.6L10 19z" fill="#fff" stroke="#1B1B1A" stroke-width="1.6" stroke-linejoin="round"/></svg>' })))));
+          h('span', { class: 'pw-btn b3' }, h('span', { html: icon('check') }), 'Записано: 2')))));
   return reduced() ? fig : controls(fig, T_SEND);
 }
