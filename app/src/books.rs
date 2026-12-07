@@ -79,13 +79,24 @@ pub async fn books_process(h: AppHandle, args: ProcessArgs) -> Result<Value, Str
     if args.skip_done && done { return Ok(json!({ "skipped": true, "rel": pb_books::scan::out_rel(&book, args.name.as_deref()), "links": 0, "bytes": 0 })) }
     let backup = if in_place { Some(h.state::<App>().root.join(crate::layout::BACKUPS).join(crate::layout::LIBRARY).join("Книги")) }
         else { (!args.device.is_empty()).then(|| crate::backups::dir(&h.state::<App>(), &args.device).join(crate::backups::BOOKS)) };
-    tauri::async_runtime::spawn_blocking(move || {
+    let index = args.index;
+    let r: Result<(Value, Option<Book>), String> = tauri::async_runtime::spawn_blocking(move || {
         // сбой на одной книге - её ошибка, а не падение всей обработки
         let job = Job { cover, unlink: args.unlink, meta: args.meta, parts: args.parts, backup, out_name: args.name, in_place, ..Default::default() };
         let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| pb_books::process(&book, &PathBuf::from(&args.out), &job)))
             .unwrap_or_else(|_| Err("не удалось обработать книгу (внутренняя ошибка)".to_string()))?;
-        Ok(json!({ "path": done.path, "rel": done.rel, "links": done.links, "bytes": done.bytes }))
-    }).await.map_err(|e| e.to_string())?
+        // 1.21.3: правка на месте - книга в списке теперь та, что получилась (новое имя, обложка, данные)
+        let fresh = if in_place { pb_books::scan::lib_root(&book).and_then(|root| pb_books::scan::reread(&root, &done.path)) } else { None };
+        Ok((json!({ "path": done.path, "rel": done.rel, "links": done.links, "bytes": done.bytes }), fresh))
+    }).await.map_err(|e| e.to_string())?;
+    let (mut out, fresh) = r?;
+    if let Some(b) = fresh {
+        let st = h.state::<App>();
+        let mut bs = st.books.locked();
+        if let Some(slot) = bs.scan.as_mut().and_then(|s| s.books.get_mut(index)) { *slot = b.clone(); }
+        out["item"] = item(index, &b);
+    }
+    Ok(out)
 }
 
 fn book(app: &App, index: usize) -> Result<Book, String> {

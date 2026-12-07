@@ -12,40 +12,40 @@ const STEPS = {
     'Книга копируется в библиотеку программы - перетаскиванием или «Добавить». Ваш файл остаётся на месте',
     '«Подготовить»: обложка и понятное имя - прямо в библиотеке. Первый оригинал - в «Бэкапы»',
     'Изменённая книга лежит в библиотеке (Библиотека\\Книги) - её видно в списке',
-    '«В очередь на читалку» и «Записать на читалку»: на читалку уходит уже изменённая',
+    '«В очередь на читалку», затем «Проверить и записать»: на читалку уходит уже изменённая',
     'Итог: ваш файл, книга в библиотеке и книга на читалке'],
   manga: [
     'Том копируется в библиотеку программы - перетаскиванием или «Добавить». Ваш файл остаётся на месте',
     '«Подготовить»: страницы сжимаются под экран читалки - прямо в библиотеке. Первый оригинал - в «Бэкапы»',
     'Сжатый том лежит в библиотеке (Библиотека\\Манга) - его видно в списке',
-    '«В очередь на читалку» и «Записать на читалку»: на читалку уходит уже сжатый',
+    '«В очередь на читалку», затем «Проверить и записать»: на читалку уходит уже сжатый',
     'Итог: ваш файл, том в библиотеке и том на читалке'],
   wall: [
     'Откройте картинку - любую, программа её не меняет',
     'Рамка - ровно экран читалки; цвета подгоняются под e-ink',
-    'Готовые заставки ложатся в «Мои работы» на компьютере',
-    '«В очередь на читалку» → «На читалку» - и заставка на читалке',
+    '«Сохранить» - готовая заставка ложится в «Мои работы» на компьютере',
+    '«В очередь на читалку», затем «Проверить и записать» - и заставка на читалке',
     'Итог: картинка точно по экрану, выбрать её можно в настройках читалки'],
   sleep: [
     'Выберите рисунок - лучше чёрный контур на белом',
     'Фон убирается, линии становятся чёткими',
-    'Готовая иконка - в «Мои работы», прежняя сохранится на компьютере',
-    '«В очередь на читалку» → «На читалку» → записать и перезагрузить читалку',
+    '«Сохранить» - готовая иконка в «Мои работы», прежняя сохранится на компьютере',
+    '«В очередь на читалку», затем «Проверить и записать», и перезагрузить читалку',
     'Итог: засыпая, читалка покажет вашу иконку'],
   fonts: [
-    'Шрифт - из набора InkMaiden или ваш файл TTF или OTF',
+    'Шрифт - из набора программы или ваш файл TTF или OTF («Добавить шрифт»)',
     'Проверка: русские буквы, жирный и курсив, покажет ли читалка',
     'Шрифт хранится в программе - набор и ваши, под одним именем',
-    '«В очередь на читалку» → «На читалку» - файлы ложатся в system/fonts',
+    '«В очередь на читалку», затем «Проверить и записать» - шрифт ложится в system/fonts',
     'Итог: шрифт в меню шрифтов читалки, рядом со встроенными'],
   inplace: [
-    'Книга лежит на самой читалке - программа берёт её копию',
-    'Добавляет обложку',
-    'Готовая книга хранится на компьютере, в библиотеке программы',
+    'Книга лежит на самой читалке - в той папке, где вы её держите',
+    '«Подготовить»: добавляются обложка и данные книги',
+    'Книга готова - всё это происходит прямо на читалке, без копии на компьютере',
     'Готовая встаёт на место исходной, исходная - в «Бэкапы» на компьютере',
     'Итог: на читалке одна книга - готовая, без второй копии'],
 };
-const LOOPS = 3, T = 12000, T_SEND = 14000, END = 0.9; // круги, длина круга (как --pa-t), где остановиться: итоговая картинка
+const LOOPS = 3, T = 20000, T_SEND = 21000, END = 0.9; // круги, длина круга (как --pa-t), где остановиться: итоговая картинка
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
@@ -65,9 +65,12 @@ function readerScreen(kind) {
 /* 1.21.2: кнопки, которые нажимает пользователь, и курсор - чтобы было видно, что и где нажимать */
 const PRESS = { books: 'Подготовить', manga: 'Подготовить', inplace: 'Подготовить', wall: 'Сохранить', sleep: 'Сохранить', fonts: 'Добавить шрифт' };
 function presses(k) {
-  return [h('span', { class: 'pa-btn p1', 'aria-hidden': 'true' }, h('span', { html: icon(k === 'fonts' ? 'plus' : 'wand') }), PRESS[k]),
-    h('span', { class: 'pa-btn p2', 'aria-hidden': 'true' }, h('span', { html: icon('apply') }), 'В очередь на читалку'),
-    h('span', { class: 'pa-btn p3', 'aria-hidden': 'true' }, h('span', { html: icon('apply') }), 'Проверить и записать'),
+  // «В очередь на читалку» и «Проверить и записать» - на одном месте: первая сменяется второй, как на самом деле
+  return [h('span', { class: 'pa-btn p1', 'aria-hidden': 'true' }, h('span', { html: icon(k === 'fonts' ? 'plus' : k === 'wall' || k === 'sleep' ? 'check' : 'wand') }), PRESS[k]),
+    k === 'inplace' ? null : h('span', { class: 'pa-btn p2', 'aria-hidden': 'true' }, h('span', { html: icon('apply') }), 'В очередь на читалку'),
+    k === 'inplace' ? null : h('span', { class: 'pa-btn p3', 'aria-hidden': 'true' }, h('span', { html: icon('apply') }), 'Проверить и записать'),
+    // после «Проверить и записать» у файла - галочка в кружке (проверен), и только потом он едет на читалку
+    k === 'inplace' ? null : h('span', { class: 'pa-qd', 'aria-hidden': 'true', title: 'в очереди', html: icon('check') }),
     h('span', { class: 'pa-cur', 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24"><path d="M5 3l14 8-6.2 1.6L10 19z" fill="#fff" stroke="#1B1B1A" stroke-width="1.6" stroke-linejoin="round"/></svg>' })];
 }
 export function pathAnim(kind = 'books', names = {}) {
@@ -83,11 +86,11 @@ export function pathAnim(kind = 'books', names = {}) {
     h('div', { class: 'pa-steps', 'aria-hidden': 'true' }, STEPS[k].map((t, i) => h('span', { class: `pa-step s${i + 1}` }, h('span', { class: 'pa-tx' }, i < 4 ? h('i', {}) : h('i', { class: 'ok', html: icon('check') }), t)))),
     h('div', { class: 'pa-stage' },
       h('span', { class: 'pa-road', 'aria-hidden': 'true' }),
-      inplace ? h('span', { class: 'pa-back', 'aria-hidden': 'true' }) : null,
       ...(fonts ? station('st1', 'type', 0, 'Шрифт', 'набор или ваш TTF / OTF') : art ? station('st1', 'image', 0, wall ? 'Картинка' : 'Рисунок', 'ваш файл не меняется')
         : station('st1', inplace ? 'readers' : 'pc', 1, inplace ? 'Читалка' : 'Ваша папка', names.src || (inplace ? 'книга на самой читалке' : 'файл остаётся как был'))),
-      ...(fonts ? station('stb bench', 'check', 0, 'Проверка', 'покажет ли читалка') : station('stb bench', 'wand', 0, art ? 'Редактор' : 'Обработка', art ? 'раздел «' + (wall ? 'Заставки' : 'Иконка сна') + '»' : 'прямо в библиотеке')),
-      ...(fonts ? station('st3', 'folder', 0, 'Шрифты', 'в программе') : art ? station('st3', 'folder', 0, 'Мои работы', 'на компьютере') : station('st3', 'folder', 2, 'Библиотека', names.ready || (inplace ? 'копия на компьютере' : manga ? 'Библиотека\\Манга' : 'Библиотека\\Книги'))),
+      inplace ? h('span', { class: 'pa-back', 'aria-hidden': 'true' }) : null,
+      ...(fonts ? station('stb bench', 'check', 0, 'Проверка', 'покажет ли читалка') : station('stb bench', 'wand', 0, art ? 'Редактор' : 'Обработка', art ? 'раздел «' + (wall ? 'Заставки' : 'Иконка сна') + '»' : inplace ? 'прямо на читалке' : 'прямо в библиотеке')),
+      ...(fonts ? station('st3', 'folder', 0, 'Шрифты', 'в программе') : art ? station('st3', 'folder', 0, 'Мои работы', 'на компьютере') : (inplace ? station('st3', 'check', 2, 'Готовая книга', 'прямо на читалке') : station('st3', 'folder', 2, 'Библиотека', names.ready || (inplace ? 'копия на компьютере' : manga ? 'Библиотека\\Манга' : 'Библиотека\\Книги')))),
       ...(inplace ? station('st4 bak', 'folder', 0, 'Бэкапы', 'исходная - на компьютере') : station('st4 reader', 'readers', art ? 0 : 3, 'На читалке', fonts ? 'system/fonts' : art ? (wall ? 'папка заставок' : 'экран сна') : names.reader || 'папка на читалке')),
       h('span', { class: 'pa-tag', 'aria-hidden': 'true' }, manga ? 'легче на 58 %' : inplace ? '+ обложка' : wall ? 'точно под экран' : sleep ? 'фон убран' : fonts ? 'проверен' : '+ обложка и имя'),
       item('orig', false), item('a', true), item('b', true),
@@ -263,33 +266,30 @@ export function filesAnim() {
   return reduced() ? fig : controls(fig, T_SEND);
 }
 
-/* 1.21.2: «Разложить по папкам» на читалке. Слева - экран читалки, как было: книги и манга по разным папкам.
-   Справа - как станет: «Книги», «Манга», «Комиксы». Сначала проступают «призраки» (предпросмотр - ничего не меняется),
-   потом каждый файл перелетает в свою папку, база библиотеки читалки обновляется, пустые папки исчезают. */
+/* 1.21.3: «Разложить по папкам» на читалке. Слева - читалка как было, справа - как станет; посередине - кнопка.
+   Всё в обычной сетке (ничего не вылезает): файл слева уезжает вправо и гаснет, справа на его месте пунктир
+   становится настоящим файлом. Потом - «база читалки обновлена», счётчики у папок, пустые папки убраны. */
 const TIDY = [
   'На читалке книги и манга разбросаны по разным папкам',
-  'Программа показывает, как было и как станет - пока ничего не меняется',
-  '«Разложить по папкам»: файлы переезжают внутри читалки, ничего не удаляется',
+  'Программа показывает, как будет: пунктир - куда ляжет каждый файл. Пока ничего не меняется',
+  'Нажали «Разложить по папкам» - файлы по одному переезжают внутри читалки',
   'База библиотеки читалки обновлена - место чтения и закладки остаются',
   'Итог: всё по местам, пустые папки убраны'];
 export function tidyAnim() {
-  // [значок, имя, папка было, папка станет, строка было, строка станет]
-  const F = [['books', 'Солярис.fb2', 'Download', 0, 0, 0], ['books', 'Дюна.epub', 'books', 0, 1, 1], ['comics', 'Берсерк 01.cbz', 'Новая папка', 1, 2, 0], ['comics', 'Берсерк 02.cbz', 'Download', 1, 3, 1], ['comics', 'Хеллбой.cbz', 'Разное', 2, 4, 0]];
-  const D = [['Книги', 'books'], ['Манга', 'comics'], ['Комиксы', 'comics']];
+  // [значок, имя, папка было, куда (0 Книги, 1 Манга, 2 Комиксы)]
+  const F = [['books', 'Солярис.fb2', 'Download', 0], ['books', 'Дюна.epub', 'books', 0], ['comics', 'Берсерк 01.cbz', 'Новая папка', 1], ['comics', 'Берсерк 02.cbz', 'Download', 1], ['comics', 'Хеллбой.cbz', 'Разное', 2]];
+  const chip = (ic, n, cls) => h('span', { class: 'td-chip ' + cls }, h('span', { html: icon(ic) }), h('b', {}, n));
   const fig = h('figure', { class: 'pathanim pa-tidy', role: 'img', 'aria-label': TIDY.join('. ') },
     h('div', { class: 'pa-steps', 'aria-hidden': 'true' }, TIDY.map((t, i) => h('span', { class: `pa-step s${i + 1}` }, h('span', { class: 'pa-tx' }, i < 4 ? h('i', {}) : h('i', { class: 'ok', html: icon('check') }), t)))),
-    h('div', { class: 'pa-stage td-stage', 'aria-hidden': 'true' },
-      h('div', { class: 'td-dev td-was' }, h('span', { class: 'td-head' }, h('span', { html: icon('readers') }), 'Было'),
-        ['Download', 'books', 'Новая папка', 'Download', 'Разное'].map((d, i) => h('span', { class: `td-old o${i + 1}` }, h('span', { html: icon('folder') }), d + '/')),
-        h('span', { class: 'td-empty' }, 'пустые папки убраны')),
-      h('span', { class: 'td-arrow' }, h('span', { html: icon('arrow') }), h('small', {}, 'было → станет')),
-      h('div', { class: 'td-dev td-now' }, h('span', { class: 'td-head' }, h('span', { html: icon('readers') }), 'Станет'),
-        D.map(([d], k) => h('span', { class: `td-dir d${k + 1}` }, h('b', {}, h('span', { html: icon('folder') }), d + '/', h('i', { class: 'td-n' }, String(F.filter(f => f[3] === k).length)))))),
-      F.map(([ic, n, , , , ], i) => h('span', { class: `td-ghost g${i + 1}` }, h('span', { html: icon(ic) }), n)),
-      F.map(([ic, n], i) => h('span', { class: `td-f f${i + 1}` }, h('span', { html: icon(ic) }), n)),
-      h('span', { class: 'td-db' }, h('span', { html: icon('check') }), 'база читалки обновлена'),
-      h('span', { class: 'td-btn' }, 'Разложить по папкам'),
-      h('span', { class: 'pa-cur td-cur', html: '<svg viewBox="0 0 24 24"><path d="M5 3l14 8-6.2 1.6L10 19z" fill="#fff" stroke="#1B1B1A" stroke-width="1.6" stroke-linejoin="round"/></svg>' })));
+    h('div', { class: 'td-stage', 'aria-hidden': 'true' },
+      h('div', { class: 'td-dev' }, h('span', { class: 'td-head' }, h('span', { html: icon('readers') }), 'Читалка - было'),
+        h('div', { class: 'td-list' }, F.map(([ic, n, d], i) => h('div', { class: `td-row r${i + 1}` }, h('span', { class: 'td-dir' }, h('span', { html: icon('folder') }), d + '/'), chip(ic, n, `old o${i + 1}`)))),
+        h('span', { class: 'td-empty' }, h('span', { html: icon('check') }), 'пустые папки убраны')),
+      h('div', { class: 'td-mid' }, h('span', { class: 'td-arrow', html: icon('arrow') }), h('span', { class: 'td-btn' }, 'Разложить по папкам'),
+        h('span', { class: 'td-db' }, h('span', { html: icon('check') }), 'база читалки обновлена'), h('span', { class: 'pa-cur td-cur', html: '<svg viewBox="0 0 24 24"><path d="M5 3l14 8-6.2 1.6L10 19z" fill="#fff" stroke="#1B1B1A" stroke-width="1.6" stroke-linejoin="round"/></svg>' })),
+      h('div', { class: 'td-dev td-new' }, h('span', { class: 'td-head' }, h('span', { html: icon('readers') }), 'Читалка - станет'),
+        ['Книги', 'Манга', 'Комиксы'].map((d, k) => h('div', { class: `td-box b${k + 1}` }, h('span', { class: 'td-bh' }, h('span', { html: icon('folder') }), d + '/', h('i', { class: 'td-n' }, String(F.filter(f => f[3] === k).length))),
+          h('div', { class: 'td-in' }, F.map(([ic, n, , t], i) => t === k ? chip(ic, n, `new n${i + 1}`) : null)))))));
   return reduced() ? fig : controls(fig, T_SEND);
 }
 
@@ -309,7 +309,8 @@ export function writeAnim() {
         h('div', { class: 'pw-bar' }, h('i')),
         h('div', { class: 'pw-foot' }, h('span', { class: 'pw-btn b1' }, h('span', { html: icon('apply') }), 'Проверить и записать (3)'),
           h('span', { class: 'pw-btn b2' }, h('span', { html: icon('apply') }), 'Записать на читалку (2)'),
-          h('span', { class: 'pw-btn b3' }, h('span', { html: icon('check') }), 'Записано: 2'))),
-      h('span', { class: 'pw-cursor', html: '<svg viewBox="0 0 24 24"><path d="M5 3l14 8-6.2 1.6L10 19z" fill="#fff" stroke="#1B1B1A" stroke-width="1.6" stroke-linejoin="round"/></svg>' })));
+          h('span', { class: 'pw-btn b3' }, h('span', { html: icon('check') }), 'Записано: 2'),
+          // курсор - внутри полосы кнопок: нажимает ровно по кнопке при любой ширине окна
+          h('span', { class: 'pw-cursor', html: '<svg viewBox="0 0 24 24"><path d="M5 3l14 8-6.2 1.6L10 19z" fill="#fff" stroke="#1B1B1A" stroke-width="1.6" stroke-linejoin="round"/></svg>' })))));
   return reduced() ? fig : controls(fig, T_SEND);
 }

@@ -135,7 +135,8 @@ export const icon = name => {
     wallpaper: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9.5" r="1.8"/><path d="M4 18l5.5-5.5 3.5 3.5 2.5-2.5L20 18"/>',
     moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
     settings: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
-    usb: '<path d="M12 3v14M8 7l4-4 4 4M7 13v2l5 3 5-3v-2"/><circle cx="12" cy="20" r="1.5"/>',
+    // 1.21.3: штекер USB с кабелем (прежний трезубец походил на якорь)
+    usb: '<rect x="8" y="2.5" width="8" height="6" rx="1"/><path d="M10.5 5.2h.01M13.5 5.2h.01"/><path d="M6.5 8.5h11v4.5a3 3 0 0 1-3 3h-5a3 3 0 0 1-3-3z"/><path d="M12 16v5.5"/>',
     upload: '<path d="M12 3.5v10.5M7.5 9.5L12 14l4.5-4.5"/><path d="M4 13.5v4A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5v-4"/>',
     plug: '<rect x="3" y="2.5" width="10" height="14" rx="2"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3.5" opacity=".55"/><path d="M8 16.5v1.8c0 1.5 1 2.7 2.6 2.7h5c1.6 0 2.4-1 2.4-2.6V14"/><rect x="16" y="9.5" width="4" height="4.5" rx="1"/><path d="M17.3 9.5V7.5h1.4v2"/>',
     refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
