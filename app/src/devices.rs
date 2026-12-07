@@ -68,12 +68,7 @@ fn adopt(app: &App, s: &mut Seen) -> Option<Device> {
     app.models.get(&s.code)?;
     // метка есть, а профиля нет (его забыли) - вернуть то же имя, если свободно
     let id = s.mark.clone().filter(|m| store.get(m).is_none() && m.starts_with("PB")).unwrap_or_else(|| store.new_id(&s.code));
-    let d = Device::from_seen(s, &app.models, &id, None)?;
-    store.save(&d).ok()?;
-    if let Some(png) = s.photo.as_deref().and_then(ico_png) { let _ = std::fs::write(store.photo_path(&id), png); }
-    let _ = write_mark(Path::new(&s.root), &d);
-    s.mark = Some(id);
-    Some(d)
+    save_new(app, &store, s, id)
 }
 
 /// Раз в 2 секунды смотрим, какие читалки подключены; при изменении - читаем их, сохраняем новые, сообщаем окну.
@@ -221,15 +216,20 @@ pub fn device_claim(app: tauri::State<App>, root: String, id: Option<String>) ->
     Ok(id)
 }
 
-fn adopt_new(app: &App, s: &mut Seen) -> Option<Device> {
-    let store = app.store();
-    let id = store.new_id(&s.code);
+/// Новая читалка: профиль, фото и метка на самой читалке (общая часть автосохранения и «Сохранить»)
+fn save_new(app: &App, store: &pb_core::devices::Store, s: &mut Seen, id: String) -> Option<Device> {
     let d = Device::from_seen(s, &app.models, &id, None)?;
     store.save(&d).ok()?;
     if let Some(png) = s.photo.as_deref().and_then(ico_png) { let _ = std::fs::write(store.photo_path(&id), png); }
     let _ = write_mark(Path::new(&s.root), &d);
     s.mark = Some(id);
     Some(d)
+}
+
+fn adopt_new(app: &App, s: &mut Seen) -> Option<Device> {
+    let store = app.store();
+    let id = store.new_id(&s.code);
+    save_new(app, &store, s, id)
 }
 
 /// Объединить две записи одной читалки (например, PB743K3-2 после сброса → PB743K3): готовые файлы переносятся в папки

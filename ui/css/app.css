@@ -53,13 +53,6 @@ button, input, select { font: inherit; color: inherit; }
 .nav-item[aria-current="page"] { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
 .nav-item[aria-current="page"]::before { content: ""; position: absolute; left: -14px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 var(--r-1) var(--r-1) 0; background: var(--olive); }
 .nav-item[aria-current="page"] svg { color: var(--olive-strong); }
-.nav-cap { font-size: var(--fs-xs); color: var(--muted); padding: 14px 12px 4px; }
-.nav-cap:first-child { padding-top: 0; }
-/* «На читалку» - особый пункт: единственное место записи */
-.nav-apply { border: 1px solid var(--line-strong); background: var(--card); }
-.nav-apply svg { color: var(--ink-2); }
-.nav-apply:hover { border-color: var(--ink-2); }
-.nav-apply[aria-current="page"] { border-color: var(--ink); box-shadow: none; }
 
 .main { overflow: auto; position: relative; }
 .page { max-width: none; margin: 0; padding: 22px 32px 120px; } /* все разделы - на всю ширину, как редакторы */
@@ -858,7 +851,6 @@ td.name b .chip { margin-left: 8px; vertical-align: 1px; }
 /* двойной щелчок по строке списка не выделяет текст */
 .blist .item, .dk-row { user-select: none; -webkit-user-select: none; }
 
-/* готовое: строка, которая сейчас открыта справа */
 
 .ready-row .rck { cursor: pointer; }
 
