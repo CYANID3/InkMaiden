@@ -27,8 +27,7 @@ inkmaiden/
 │  ├─ js/upload.js       общее для «Книг» и «Комиксов»: источник с недавними папками, загрузка на читалку
 │  ├─ js/bridge.js       мост для встроенных редакторов (текущая читалка, сохранение обоев)
 │  ├─ js/modules/        device, books, comics, wallpapers, sleep (на основе editor.js), settings
-│  └─ tools/             редакторы обоев и иконки сна - собираются tools/build_tools.py
-├─ tools/                исходники редакторов «Мастерской» и правки поверх них (build_tools.py, sleep_im.js)
+│  └─ tools/             редакторы заставок и иконки сна - правятся прямо здесь (wallpaper.html, sleep.html)
 ├─ dev/                  только для разработки: проверка интерфейса в браузере без сборки (mock.js)
 ├─ design/               иконка программы, утверждённый прототип
 └─ build-support/        сборка под Windows из Linux (webview2-com-sys с отложенной загрузкой DLL)
@@ -69,7 +68,6 @@ inkmaiden/
 
 ## Проверить интерфейс без сборки
 ```
-python3 tools/build_tools.py                       # после правок редакторов
 python3 -m http.server 8765                        # из корня, открыть http://localhost:8765/ui/
                                                    # ?scene=none - читалок нет, ?scene=offline - окно выбора
 ```
@@ -1015,6 +1013,13 @@ main.js держит по контейнеру `.page-host` на раздел и
   resize окна (в том числе смена масштаба Windows), MutationObserver (число у «Отправки», имя читалки), fonts.ready.
 - theme.css: stroke-width 1.9 у значков верхней панели. ui.js: новый значок type.
 - pathanim: в состоянии done у кольца .prg снимается CSS-анимация (иначе она держала его на 90 %, где стоит картинка).
+
+## 1.21.6 - аудит
+- `pb-core/library.rs read`: своя временная папка на каждое чтение (счётчик) - два чтения в одну секунду делили папку.
+- `app/devices.rs`: общий `save_new` для автосохранения и «Сохранить» (был дубль).
+- Стили: убраны правила для классов, которых нет в разметке (rcard, lrow, nav-apply, dk-say, inplace-bar, pt-* и др.).
+- Удалены `tools/` (`src`, `build_tools.py`, `sleep_im.js`, `wall_tilt.js`): исходники отстали от `ui/tools`, и сборка
+  из них откатила бы правки. Редакторы правятся прямо в `ui/tools`. Убраны комментарии без правил в стилях.
 
 ## 1.21.5 - анимации без нажатий
 - `pathanim.js`: убраны `presses`/`.pa-btn`/`.pa-cur`/`.pa-qd`, курсор и кнопка в `tidyAnim`, курсор в `writeAnim`;

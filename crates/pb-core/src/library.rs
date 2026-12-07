@@ -53,7 +53,11 @@ pub fn is_user_book(path: &str) -> bool {
 pub fn read(root: &Path) -> Value {
     let src = root.join("system").join("explorer-3").join("explorer-3.db");
     if !src.exists() { return Value::Null }
-    let tmp = std::env::temp_dir().join(format!("inkmaiden-lib-{}-{}", std::process::id(), crate::devices::now()));
+    // своя папка на каждое чтение: два чтения в одну секунду (две читалки, или повторное обновление) раньше
+    // делили папку и одно удаляло копию базы из-под другого
+    static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let tmp = std::env::temp_dir().join(format!("inkmaiden-lib-{}-{}-{n}", std::process::id(), crate::devices::now()));
     let _ = std::fs::create_dir_all(&tmp);
     for ext in ["", "-wal", "-shm"] {
         let from = src.with_file_name(format!("explorer-3.db{ext}"));
