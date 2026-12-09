@@ -42,6 +42,7 @@ let config = scene === 'badcfg' ? { welcomed: true, comics: 'oops', books: [1, 2
 if (scene !== 'agree' && config && typeof config === 'object') config.agreed = 1;
 // ?scene=upd - только что обновились с 1.20: окно «Что изменилось» и точка на настройках
 if (scene === 'upd') config.lastVersion = '1.20.0';
+if (scene === 'upd22') config.lastVersion = '1.21.6';
 // ?onreader - «Скачанное» книг лежит на самой читалке (F:\Загруженное), как у тестировщицы с Dropbox
 if (location.search.includes('onreader')) config.books = { groupBy: 'list', root: 'F:\\Загруженное' };
 const cancelled = {};
@@ -73,7 +74,7 @@ const DETAILS = { at: now(), settings: { font: 'Roboto', readerFont: 'PTSerif', 
 const KINDS = { books: 'Книги', comics: 'Комиксы', manga: 'Манга', wallpapers: 'Заставки', sleep: 'Иконки сна' };
 const RDEF = { books: 'Books', comics: 'Comics', manga: 'Manga', wallpapers: 'Wallpapers', other: 'Download' };
 const mk = (id, name, code, seen, last, connected) => ({ id, name, code, verified: true, remembered: 1795010000, lastSeen: last, seen, reader: reader(code, id, name),
-  photo: PH[code] || null, on: connected, paths: { pc: {}, reader: {} }, firmware: code === '629' ? 'U629.6.11.2433' : null, sleep: { pending: null, installed: null, installed_at: null }, model: model(code), details: null });
+  photo: PH[code] || null, on: connected, paths: { pc: {}, reader: {}, keep: [] }, firmware: code === '629' ? 'U629.6.11.2433' : null, sleep: { pending: null, installed: null, installed_at: null }, model: model(code), details: null });
 let devices = scene === 'none' || scene === 'fresh' ? [] : [mk('PB743K3', 'InkPad Color 3', '743K3', seenC3, now(), scene !== 'offline'), mk('PB629', 'Verse', '629', seenV, 1795180000, false)];
 const T0 = now() - 754; // подключена ~12 минут назад
 const json = d => Object.assign({}, d, {
@@ -134,6 +135,7 @@ const state = () => ({ devices: devices.map(json), unknown, scanned, local: loca
 const dev = id => { const d = devices.find(x => x.id === id); if (!d) throw new Error('Такой читалки нет'); return d; };
 
 /* ---------------------------------------------------------------- книги */
+const mockGone = new Set(); // 1.22: убранные повторы
 const BOOKS = [
   ['Фантастика/Лем/Солярис.fb2', 'FB2', 'Станислав Лем', 'Солярис', '', null, false, ['sf']],
   ['Фантастика/Стругацкие/Пикник на обочине.epub', 'EPUB', 'Аркадий и Борис Стругацкие', 'Пикник на обочине', 'Мир Полудня', 7, true, ['sf_social']],
@@ -169,7 +171,7 @@ export async function call(cmd, a = {}) {
   (globalThis.__mockArgs ||= []).push([cmd, a]);
   await wait(30);
   switch (cmd) {
-    case 'app_info': return { version: '1.21.6', models: MODELS, modelsSource: 'встроенный справочник', modelErrors: [], modes: D.info.modes, templates: D.info.templates,
+    case 'app_info': return { version: '1.22.0', models: MODELS, modelsSource: 'встроенный справочник', modelErrors: [], modes: D.info.modes, templates: D.info.templates,
       config: structuredClone(config), root: ROOT, beside: true,
       lib: { books: `${ROOT}\\Библиотека\\Книги`, manga: `${ROOT}\\Библиотека\\Манга`, comics: `${ROOT}\\Библиотека\\Комиксы`, fonts: `${ROOT}\\Библиотека\\Шрифты` },
       backups: `${ROOT}\\Бэкапы`, readersDir: `${ROOT}\\Читалки`, service: `${ROOT}\\Служебное`, firstRun: scene === 'welcome' || scene === 'fresh', configBroken: null };
@@ -216,7 +218,7 @@ export async function call(cmd, a = {}) {
     case 'window_ready': return null;
     case 'update_done': return location.search.includes('updated');
     case 'update_check': { await wait(300); const newer = location.search.includes('upd');
-      return { current: '1.21.6', latest: newer ? '1.19.34' : '1.19.33', newer, title: newer ? '1.19.34' : '1.19.33', page: 'https://github.com/CYANID3/InkMaiden/releases',
+      return { current: '1.22.0', latest: newer ? '1.19.34' : '1.19.33', newer, title: newer ? '1.19.34' : '1.19.33', page: 'https://github.com/CYANID3/InkMaiden/releases',
         notes: newer ? '<img width="3200" height="1800" alt="image"\nsrc="https://github.com/user-attachments/assets/x" />\n\n![InkMaiden](https://example.com/a.png)\n\n## Главное с версии 1.19.27\n\n- **Быстрее** списки манги.\n- Новая сводка в «На читалку».\n\n**Как поставить:** скачайте `InkMaiden.exe` ниже и запустите.' : '',
         asset: { name: 'InkMaiden.exe', size: 17082880, url: 'https://github.com/CYANID3/InkMaiden/releases/download/1.19.23/InkMaiden.exe', digest: null } }; }
     case 'update_install': { for (let i = 1; i <= 10; i++) { await wait(120); emit('update://progress', { done: a.asset.size * i / 10, total: a.asset.size }); } throw 'Тестовый режим: файл программы не заменяется.'; }
@@ -242,6 +244,8 @@ export async function call(cmd, a = {}) {
     case 'books_scan': for (let i = 0; i <= 10; i++) { emit('books://scan', { done: i * 50, total: 500 }); await wait(60); }
       books = (scene === 'big' ? Array.from({ length: 64 }, (_, k) => BOOKS.map(b => [`Полка ${k}/${b[0]}`, ...b.slice(1)])).flat() : BOOKS).map(([rel, format, author, title, series, number, hasCover, genres], index) => ({ index, rel, name: rel.split('/').pop(), format, fmt: format.toLowerCase(),
         size: 180000 + index * 97000, author, title, series, number, hasCover, genres, error: rel.includes('Сломанная') ? 'Не удалось прочитать OPF: файл повреждён' : null }));
+      if (scene === 'dups') [['Загрузки/Солярис.fb2', 'FB2', 'Станислав Лем', 'Солярис'], ['Загрузки/Мастер и Маргарита.epub', 'EPUB', 'Михаил Булгаков', 'Мастер и Маргарита']].forEach(([rel, format, author, title]) =>
+        books.push({ index: books.length, rel, name: rel.split('/').pop(), format, fmt: format.toLowerCase(), size: format === 'FB2' ? (books.find(x => x.title === title) || {}).size || 640000 : 640000, author, title, series: '', number: null, hasCover: false, genres: [], error: null }));
       if (scene === 'emptylib') books = [];
       return { root: a.args.path, items: books, skipped: { mobi: 1, pdf: 1 }, total: books.reduce((s, b) => s + b.size, 0) };
     case 'books_cover': { const b = books[a.index]; if (!b.hasCover) return null;
@@ -334,7 +338,9 @@ export async function call(cmd, a = {}) {
       const b = /cbz|cbr/.test(a.exts.join(',')), r = a.root.replace(/[\\/]+$/, '');
       const l = b ? [['Манга/Дзюндзи Ито/01-1 Томиэ.cbz', 3.6e6], ['Манга/Дзюндзи Ито/01-2 Фотография.cbz', 11e6], ['Комиксы/Kick-Ass #01.cbz', 9.7e6]]
         : [['Книги/175 способов расширить границы сознания.epub', 5.1e6], ['Книги/Аркадий Натанович Стругацкий — Трудно быть богом.epub', 1.5e6], ['Книги/Лавина.epub', 8.7e5], ['Фантастика/Солярис.fb2', 6.1e5]];
-      return l.map(([rel, size]) => ({ rel, path: `${r}\\${rel.replace(/\//g, '\\')}`, size, mtime: 1764000000 })); }
+      if (!b) l.push(['Polkio/Books/Солярис.fb2', 6.1e5]);
+      const kp = (a.keep || []).map(k => k.replace(/\\/g, '/').toLowerCase());
+      return l.map(([rel, size]) => ({ rel, path: `${r}\\${rel.replace(/\//g, '\\')}`, size, mtime: 1764000000, kept: kp.some(k => rel.toLowerCase() === k || rel.toLowerCase().startsWith(k + '/')) })); }
     case 'layout_info': { const n = (name, desc, files, bytes, kids = [], device = null) => ({ name, path: `${ROOT}\\${name}`, dir: true, desc, files, bytes, kids, device });
       return { root: ROOT, extra: [], items: [
         n('Библиотека', 'ваши книги, манга, комиксы и шрифты - программа правит их здесь', 812, 11.2e9, [n('Книги', 'книги: правятся здесь и уходят на читалку', 46, 9.1e7, ['Солярис.fb2', 'Пикник на обочине.epub', 'Мастер и Маргарита.fb2', 'Дюна.epub', 'Гиперион.epub'].map((f, i) => ({ name: f, path: `${ROOT}\\Библиотека\\Книги\\${f}`, dir: false, bytes: 6e5 + i * 3e5 }))), n('Манга', 'манга: сжимается здесь', 542, 9.8e9), n('Комиксы', 'комиксы: сжимаются здесь', 124, 1.9e9), n('Шрифты', 'свои шрифты и шрифты с читалки', 24, 1.2e7)]),
@@ -342,9 +348,29 @@ export async function call(cmd, a = {}) {
         n('Бэкапы', 'копии на всякий случай - можно удалить в «Настройки» → «Для опытных»', 760, 6.9e9, [n('Библиотека', 'самые первые оригиналы файлов библиотеки', 12, 4.4e7), n('InkPad Color 3', '', 9, 3e7), n('Старое готовое', 'копии из прежней папки «Готовое» (до 1.20)', 739, 6.8e9)]),
         n('Служебное', 'настройки и данные программы - руками не трогать', 30, 2e6, [n('Config.json', 'общие настройки', 1, 24e3), n('Читалки', 'записи сохранённых читалок (JSON и фото)', 6, 1e6), n('Кэш', 'временные данные, можно удалить', 3, 1e5)])] }; }
     case 'backups_delete': await wait(200); return a.paths.length;
-    case 'reader_tidy_plan': await wait(150); return { stay: 1, clash: [],
-      moves: [{ from: 'Books/175 способов.epub', to: 'Книги/175 способов.epub', kind: 'books', size: 5e6 }, { from: 'Фантастика/Солярис.fb2', to: 'Книги/Фантастика/Солярис.fb2', kind: 'books', size: 6e5 }, { from: 'Download/Лавина.epub', to: 'Книги/Лавина.epub', kind: 'books', size: 8e5 }],
-      before: [['Books', 1], ['Download', 1], ['Книги', 1], ['Фантастика', 1]], after: [['Книги', 3], ['Книги/Фантастика', 1]] };
+    case 'reader_tidy_plan': { await wait(150); const kp = (dev(a.id).paths.keep || []).map(k => k.toLowerCase()), ok = m => !kp.some(k => m.from.toLowerCase() === k || m.from.toLowerCase().startsWith(k + '/'));
+      const moves = [{ from: 'Polkio/Books/Солярис.fb2', to: 'Книги/Солярис.fb2', kind: 'books', size: 6e5 }, { from: 'Books/175 способов.epub', to: 'Книги/175 способов.epub', kind: 'books', size: 5e6 }, { from: 'Фантастика/Солярис.fb2', to: 'Книги/Фантастика/Солярис.fb2', kind: 'books', size: 6e5 }, { from: 'Download/Лавина.epub', to: 'Книги/Лавина.epub', kind: 'books', size: 8e5 }].filter(ok);
+      const pk = moves.some(m => m.from.startsWith('Polkio'));
+      return { stay: 1, clash: [], moves, before: [['Books', 1], ['Download', 1], ['Книги', 1], ['Фантастика', 1], ...(pk ? [['Polkio/Books', 1]] : [])], after: [['Книги', pk ? 4 : 3], ['Книги/Фантастика', 1]] }; }
+    case 'reader_dups': { await wait(180); const d = dev(a.id); if (!d.on) throw new Error('Читалка не подключена.');
+      const kp = (d.paths.keep || []).map(k => k.toLowerCase()), isK = r => kp.some(k => r.toLowerCase().startsWith(k + '/'));
+      const it = (rel, size, format, progress, cover) => ({ rel, size, format, author: 'Станислав Лем', title: 'Солярис', cover, progress, kept: isK(rel), home: /^Книги\//.test(rel) });
+      const g1 = [it('Фантастика/Солярис.fb2', 6.1e5, 'fb2', 42, true), it('Download/Солярис.fb2', 6.1e5, 'fb2', null, false), it('Polkio/Books/Солярис.fb2', 6.1e5, 'fb2', null, false)].filter(x => !mockGone.has(x.rel));
+      const g2 = [it('Книги/Лавина.epub', 8.7e5, 'epub', null, true), it('Книги/Лавина.fb2', 7.1e5, 'fb2', null, false)].map(x => Object.assign(x, { author: 'Нил Стивенсон', title: 'Лавина' })).filter(x => !mockGone.has(x.rel));
+      const g3 = [it('Книги/Трудно быть богом.epub', 1.5e6, 'epub', null, true), it('Книги/Трудно быть богом (иллюстр.).epub', 4.2e6, 'epub', null, false)].map(x => Object.assign(x, { author: 'Аркадий и Борис Стругацкие', title: 'Трудно быть богом' }));
+      const groups = [];
+      const add = (kind, items) => { if (items.length < 2) return; const keep = items.findIndex(x => !x.kept && x.progress != null) >= 0 ? items.findIndex(x => !x.kept && x.progress != null) : Math.max(0, items.findIndex(x => !x.kept && x.cover));
+        const extra = kind === 'similar' ? [] : items.map((x, i) => i).filter(i => i !== keep && !items[i].kept);
+        groups.push({ kind, title: items[0].title, author: items[0].author, items, keep, extra, bytes: extra.reduce((s, i) => s + items[i].size, 0) }); };
+      add('same', g1); add('format', g2); add('similar', g3);
+      return { groups, files: groups.reduce((s, g) => s + g.items.length, 0), extra: groups.reduce((s, g) => s + g.extra.length, 0), bytes: groups.reduce((s, g) => s + g.bytes, 0) }; }
+    case 'reader_dups_remove': { await wait(300); const ok = a.rels.filter(r => !/^polkio\//i.test(r)); ok.forEach(r => mockGone.add(r)); return { removed: ok.length, failed: [], db: ok.length, backup: 'D:\\InkMaiden\\Бэкапы\\InkPad Color 3\\Повторы' }; }
+    case 'library_dups': { await wait(150); const by = new Map(); (books || []).filter(b => b.title && !b.error && !mockGone.has(b.rel)).forEach(b => { const k = (b.author + '|' + b.title).toLowerCase(); by.set(k, [...(by.get(k) || []), b]); });
+      const groups = [...by.values()].filter(v => v.length > 1).map(v => { const items = v.map(b => ({ rel: b.rel, size: b.size, format: b.fmt, author: b.author, title: b.title, cover: b.hasCover, progress: null, kept: false, home: !b.rel.startsWith('Загрузки') }));
+        const kind = new Set(items.map(x => x.format)).size > 1 ? 'format' : 'same', keep = Math.max(0, items.findIndex(x => x.home)), extra = items.map((x, i) => i).filter(i => i !== keep);
+        return { kind, title: v[0].title, author: v[0].author, items, keep, extra, bytes: extra.reduce((s, i) => s + items[i].size, 0) }; });
+      return { groups, files: groups.reduce((s, g) => s + g.items.length, 0), extra: groups.reduce((s, g) => s + g.extra.length, 0), bytes: groups.reduce((s, g) => s + g.bytes, 0) }; }
+    case 'library_dups_remove': a.rels.forEach(r => mockGone.add(r)); books = books.filter(b => !mockGone.has(b.rel)); return a.rels.length;
     case 'reader_tidy_apply': await wait(300); return { moved: a.moves.length, db: a.moves.length, covers: 0, failed: [] };
     case 'library_add': await wait(300); return { copied: a.paths.length ? 3 : 0, same: 0, failed: [], bytes: 2.4e6 };
     case 'library_count': return { count: /Библиотека|Загрузки|Downloads/i.test(a.path) ? 46 : 12, bytes: 9.8e7 };

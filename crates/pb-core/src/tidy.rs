@@ -42,8 +42,10 @@ fn top_count(files: &[String]) -> Vec<(String, usize)> {
 }
 
 /// Как станет. dirs - новые папки: книги, манга, комиксы (например «Книги», «Манга», «Комиксы»)
-pub fn plan(root: &Path, books: &str, manga: &str, comics: &str) -> Plan {
+/// keep - папки «Не трогать»: их файлы не попадают в план совсем (ни «было», ни «станет»)
+pub fn plan(root: &Path, books: &str, manga: &str, comics: &str, keep: &[String]) -> Plan {
     let mut files = vec![]; walk(root, root, 0, &mut files);
+    files.retain(|f| !crate::devices::is_kept(&f.0, keep));
     files.sort_by_key(|f| f.0.to_lowercase()); // порядок не случайный: при совпадении имён место получает первый по алфавиту
     let mut p = Plan::default();
     let mut taken: std::collections::HashSet<String> = files.iter().map(|f| f.0.to_lowercase()).collect();
@@ -142,7 +144,13 @@ mod tests {
             INSERT INTO folders VALUES (1,1,'/mnt/ext1/Фантастика/Лем');
             INSERT INTO files VALUES (7,1,1,42,'Солярис.fb2');").unwrap();
         drop(c);
-        let p = plan(&r, "Книги", "Манга", "Комиксы");
+        // «Не трогать»: папка другого приложения в план не попадает
+        std::fs::create_dir_all(r.join("Polkio/books")).unwrap(); std::fs::write(r.join("Polkio/books/p.epub"), b"p").unwrap();
+        let kept = plan(&r, "Книги", "Манга", "Комиксы", &["polkio/".to_string()]);
+        assert!(kept.moves.iter().all(|m| !m.from.starts_with("Polkio")) && !kept.clash.iter().any(|c| c.starts_with("Polkio")));
+        assert!(plan(&r, "Книги", "Манга", "Комиксы", &[]).moves.iter().any(|m| m.from == "Polkio/books/p.epub"));
+        std::fs::remove_dir_all(r.join("Polkio")).unwrap();
+        let p = plan(&r, "Книги", "Манга", "Комиксы", &[]);
         let to = |f: &str| p.moves.iter().find(|m| m.from == f).map(|m| m.to.clone());
         assert_eq!(to("Books/a.epub").as_deref(), Some("Книги/a.epub"));
         assert_eq!(to("Фантастика/Лем/Солярис.fb2").as_deref(), Some("Книги/Фантастика/Лем/Солярис.fb2"));

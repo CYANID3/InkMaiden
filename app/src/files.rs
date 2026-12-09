@@ -157,7 +157,7 @@ pub fn reader_index(root: &Path, exts: &[String]) -> std::collections::HashMap<S
     for (rel, size, _) in reader_walk(root, exts) { let n = rel.rsplit('/').next().unwrap_or("").to_lowercase(); m.entry(n).or_default().push((size, rel)) }
     m
 }
-fn reader_walk(root: &Path, exts: &[String]) -> Vec<(String, u64, u64)> {
+pub fn reader_walk(root: &Path, exts: &[String]) -> Vec<(String, u64, u64)> {
     fn walk(root: &Path, p: &Path, depth: u32, exts: &[String], out: &mut Vec<(String, u64, u64)>) {
         let Ok(rd) = std::fs::read_dir(p) else { return };
         for e in rd.flatten() {
@@ -177,11 +177,13 @@ fn reader_walk(root: &Path, exts: &[String]) -> Vec<(String, u64, u64)> {
 }
 /// 1.21: все книги (или тома) на читалке, в любых папках кроме системных - для вида «Читалка»
 #[tauri::command]
-pub async fn reader_files(root: String, exts: Vec<String>) -> Result<Vec<Value>, String> {
+/// keep - папки «Не трогать» этой читалки: их файлы помечаются kept (видны, но не копируются и не переносятся)
+pub async fn reader_files(root: String, exts: Vec<String>, keep: Option<Vec<String>>) -> Result<Vec<Value>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let r = PathBuf::from(&root);
         if !r.is_dir() { return Err("Читалка не подключена.".to_string()) }
-        Ok(reader_walk(&r, &exts).into_iter().map(|(rel, size, mtime)| json!({ "rel": rel, "path": r.join(&rel), "size": size, "mtime": mtime })).collect())
+        let keep = keep.unwrap_or_default();
+        Ok(reader_walk(&r, &exts).into_iter().map(|(rel, size, mtime)| json!({ "kept": pb_core::devices::is_kept(&rel, &keep), "rel": rel, "path": r.join(&rel), "size": size, "mtime": mtime })).collect())
     }).await.map_err(|e| e.to_string())?
 }
 

@@ -11,7 +11,7 @@
 
 use rusqlite::{Connection, OpenFlags};
 use serde_json::{json, Value};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 const BOOK_EXT: &[&str] = &["epub", "fb2", "fbz", "pdf", "djvu", "djv", "mobi", "azw", "azw3", "prc", "txt", "rtf", "doc", "docx",
@@ -121,6 +121,83 @@ fn query(db: &Path, root: Option<&Path>) -> Result<Value, String> {
         }
     }
     Ok(out)
+}
+
+/// 1.22: что знает о файле библиотека читалки: название, автор, прочитано ли и есть ли обложка
+#[derive(Clone, Debug, Default)]
+pub struct Info { pub title: String, pub author: String, pub progress: Option<u32>, pub cover: bool }
+
+/// Сведения по всем файлам из базы читалки: путь от корня (в нижнем регистре) → Info. Книги не открываются -
+/// быстро даже для тысяч книг. Читаем копию базы (прошивка может держать оригинал открытым).
+pub fn infos(root: &Path) -> HashMap<String, Info> {
+    let src = root.join("system").join("explorer-3").join("explorer-3.db");
+    let mut out = HashMap::new();
+    if !src.exists() { return out }
+    static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let tmp = std::env::temp_dir().join(format!("inkmaiden-inf-{}-{}-{n}", std::process::id(), crate::devices::now()));
+    let _ = std::fs::create_dir_all(&tmp);
+    for ext in ["", "-wal", "-shm"] {
+        let from = src.with_file_name(format!("explorer-3.db{ext}"));
+        if from.exists() { let _ = std::fs::copy(&from, tmp.join(format!("explorer-3.db{ext}"))); }
+    }
+    if let Ok(c) = Connection::open_with_flags(tmp.join("explorer-3.db"), OpenFlags::SQLITE_OPEN_READ_WRITE) {
+        let (f, d, b, st, th) = (columns(&c, "files"), columns(&c, "folders"), columns(&c, "books_impl"), columns(&c, "books_settings"), columns(&c, "thumbnails"));
+        if has(&f, "book_id") && has(&f, "filename") && has(&f, "folder_id") && has(&d, "name") && has(&b, "id") {
+            let title = if has(&b, "title") { "b.title" } else { "''" };
+            let author = if has(&b, "author") { "b.author" } else if has(&b, "first_author") { "b.first_author" } else { "''" };
+            let prog = if has(&st, "bookid") && has(&st, "cpage") && has(&st, "npage") {
+                let done = if has(&st, "completed") { "MAX(IFNULL(s.completed,0))" } else { "0" };
+                format!("(SELECT MAX(IFNULL(s.cpage,0)) FROM books_settings s WHERE s.bookid = b.id), (SELECT MAX(IFNULL(s.npage,0)) FROM books_settings s WHERE s.bookid = b.id), (SELECT {done} FROM books_settings s WHERE s.bookid = b.id)")
+            } else { "0, 0, 0".into() };
+            let cover = if has(&th, "book_id") { "(SELECT COUNT(*) FROM thumbnails t WHERE t.book_id = b.id)" } else { "0" };
+            let sql = format!("SELECT d.name, f.filename, {title}, {author}, {prog}, {cover} FROM files f JOIN folders d ON d.id = f.folder_id LEFT JOIN books_impl b ON b.id = f.book_id");
+            if let Ok(mut q) = c.prepare(&sql) {
+                let rows = q.query_map([], |r| Ok((r.get::<_, Option<String>>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, Option<String>>(2)?, r.get::<_, Option<String>>(3)?,
+                    r.get::<_, Option<i64>>(4)?, r.get::<_, Option<i64>>(5)?, r.get::<_, Option<i64>>(6)?, r.get::<_, Option<i64>>(7)?)));
+                if let Ok(rows) = rows {
+                    for (dir, name, t, a, cp, np, done, cv) in rows.flatten() {
+                        let (Some(dir), Some(name)) = (dir, name) else { continue };
+                        let Some(rel) = on_flash(&format!("{}/{}", dir.trim_end_matches('/'), name)) else { continue };
+                        let (cp, np) = (cp.unwrap_or(0), np.unwrap_or(0));
+                        let progress = if done.unwrap_or(0) > 0 { Some(100) } else if cp > 1 && np > 0 { Some(((cp * 100) / np).clamp(1, 99) as u32) } else { None };
+                        out.insert(rel.to_lowercase(), Info { title: t.unwrap_or_default(), author: a.unwrap_or_default(), progress, cover: cv.unwrap_or(0) > 0 });
+                    }
+                }
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&tmp);
+    out
+}
+
+/// 1.22: файлы убраны с читалки - убрать их записи из базы (files) и картинки из кэша обложек. Прогресс чтения других
+/// книг не трогается. Перед правкой - копия базы рядом (explorer-3.db.inkmaiden). Возвращает, сколько записей убрано.
+pub fn forget(root: &Path, rels: &[String]) -> usize {
+    let cache = root.join("system").join("cover_chache");
+    if let Ok(rd) = std::fs::read_dir(&cache) {
+        for st in rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()) {
+            for r in rels { let _ = std::fs::remove_file(st.join(format!("{}.png", r.replace('\\', "/")))); }
+        }
+    }
+    let db = root.join("system").join("explorer-3").join("explorer-3.db");
+    if !db.exists() || rels.is_empty() { return 0 }
+    for ext in ["", "-wal"] {
+        let f = db.with_file_name(format!("explorer-3.db{ext}"));
+        if f.exists() { let _ = std::fs::copy(&f, db.with_file_name(format!("explorer-3.db.inkmaiden{ext}"))); }
+    }
+    let Ok(c) = Connection::open_with_flags(&db, OpenFlags::SQLITE_OPEN_READ_WRITE) else { return 0 };
+    let _ = c.busy_timeout(std::time::Duration::from_secs(3));
+    let (f, d) = (columns(&c, "files"), columns(&c, "folders"));
+    if !(has(&f, "filename") && has(&f, "folder_id") && has(&d, "name") && has(&d, "id")) { return 0 }
+    let mut n = 0;
+    for r in rels {
+        let r = r.replace('\\', "/");
+        let (dir, name) = match r.rsplit_once('/') { Some((d, n)) => (format!("/mnt/ext1/{d}"), n.to_string()), None => ("/mnt/ext1".to_string(), r.clone()) };
+        n += c.execute("DELETE FROM files WHERE filename = ?1 AND folder_id IN (SELECT id FROM folders WHERE name = ?2 OR name = ?3)",
+            rusqlite::params![name, dir, format!("{dir}/")]).unwrap_or(0);
+    }
+    n
 }
 
 /// Книга, которую только что заменили на читалке: путь от корня памяти и её новые данные (пустое - не менять)
@@ -299,6 +376,33 @@ mod tests {
         assert_eq!(v, ("Трудно быть богом".into(), "Трудно быть богом".into(), "Стругацкий".into(), 200));
         let s: String = c.query_row("SELECT title FROM search WHERE book_id = 719", [], |r| r.get(0)).unwrap();
         assert_eq!(s, "Трудно быть богом", "поиск прошивки тоже обновлён");
+        let _ = std::fs::remove_dir_all(root);
+    }
+    /// 1.22: сведения для повторов (название, прогресс, обложка) и «забыть» убранный файл
+    #[test]
+    fn infos_and_forget() {
+        let root = mk("inf");
+        std::fs::create_dir_all(root.join("Книги")).unwrap();
+        let c = Connection::open(root.join("system/explorer-3/explorer-3.db")).unwrap();
+        c.execute_batch("CREATE TABLE books_impl(id INTEGER PRIMARY KEY, title TEXT, author TEXT);
+            CREATE TABLE folders(id INTEGER PRIMARY KEY, storageid INTEGER, name TEXT);
+            CREATE TABLE files(id INTEGER PRIMARY KEY, storageid INTEGER, folder_id INTEGER, book_id INTEGER, filename TEXT);
+            CREATE TABLE books_settings(bookid INTEGER, profileid INTEGER, cpage INTEGER, npage INTEGER, completed INTEGER, opentime INTEGER);
+            CREATE TABLE thumbnails(id INTEGER PRIMARY KEY, book_id INTEGER, data BLOB);
+            INSERT INTO books_impl VALUES (1,'Солярис','Станислав Лем'),(2,'Солярис','');
+            INSERT INTO folders VALUES (1,1,'/mnt/ext1/Книги'),(2,1,'/mnt/ext1/Download');
+            INSERT INTO files VALUES (1,1,1,1,'Лем - Солярис.fb2'),(2,1,2,2,'solaris.fb2');
+            INSERT INTO books_settings VALUES (1,1,47,100,0,10);
+            INSERT INTO thumbnails VALUES (1,1,x'00');").unwrap();
+        drop(c);
+        let m = infos(&root);
+        let a = m.get("книги/лем - солярис.fb2").unwrap();
+        assert_eq!((a.title.as_str(), a.author.as_str(), a.progress, a.cover), ("Солярис", "Станислав Лем", Some(47), true));
+        assert_eq!(m.get("download/solaris.fb2").unwrap().progress, None);
+        assert_eq!(forget(&root, &["Download/solaris.fb2".to_string()]), 1);
+        let c = Connection::open(root.join("system/explorer-3/explorer-3.db")).unwrap();
+        let n: i64 = c.query_row("SELECT COUNT(*) FROM files", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 1, "запись читаемой книги осталась");
         let _ = std::fs::remove_dir_all(root);
     }
 }

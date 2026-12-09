@@ -14,6 +14,7 @@ import { whereDrawer } from '../where.js';
 import { optRow, ctlRow } from '../help.js';
 import { epubFromPage, fb2FromPage, makeEditable, editCmd, editState } from '../textedit.js';
 import * as Q from '../queue.js';
+import { dupsDialog } from '../dups.js';
 
 const DEF = { root: '', scope: '', groupBy: 'dirs', skipDone: true, txt: true, niceNames: true, inPlaceNames: 'keep', outNames: {}, covers: true, replace: false, unlink: true, style: 'Табло', bySeries: true, categories: null, overrides: {}, images: {}, looks: {}, libFrom: '', libAsked: false };
 let C, S, root, unsub = [];
@@ -231,10 +232,24 @@ const scoped = () => { if (S._scOf !== S.items || S._scS !== S.scope) { S._scOf 
 function setScope(v) {
   S.scope = v; S.sel = -1; S.picked = false; save(); render();
 }
+/* ---------- 1.22: повторы в библиотеке на компьютере (читаются в фоне после списка книг) */
+const dupOf = it => S.dups && S.dups.map.get(nrmRel(it.rel).toLowerCase());
+function dupsLoad() {
+  if (!S.items || !S.items.length || !S.root || (S.dups && S.dups.of === S.items) || S.dupsBusy) return;
+  const of = S.items; S.dupsBusy = true;
+  call('library_dups', { kind: 'books', root: S.root }).then(rep => {
+    const map = new Map(); rep.groups.forEach((g, gi) => g.items.forEach(x => map.set(nrmRel(x.rel).toLowerCase(), { gi, n: g.items.length, kind: g.kind })));
+    S.dups = { of, map, rep }; if (root && root.isConnected) render();
+  }).catch(() => { S.dups = { of, map: new Map(), rep: { groups: [] } }; }).finally(() => { S.dupsBusy = false; });
+}
+const showDups = () => dupsDialog({ title: 'Повторы в библиотеке', reader: false,
+  load: () => call('library_dups', { kind: 'books', root: S.root }), remove: rels => call('library_dups_remove', { root: S.root, rels }),
+  onDone: () => { S.dups = null; scan(S.root); } });
+
 function visible() {
   const q = S.q.trim().toLowerCase();
   return scoped().filter(i =>
-    (S.filter === 'all' || (S.filter === 'cover' && !i.error && !hasCover(i)) || (S.filter === 'err' && i.error) || (FK[S.filter] && FK[S.filter](keyOf(i)))) &&
+    (S.filter === 'all' || (S.filter === 'dups' && !!dupOf(i)) || (S.filter === 'cover' && !i.error && !hasCover(i)) || (S.filter === 'err' && i.error) || (FK[S.filter] && FK[S.filter](keyOf(i)))) &&
     (!q || [book(i).title, book(i).author, book(i).series, i.rel].some(x => x && String(x).toLowerCase().includes(q))));
 }
 
@@ -384,7 +399,7 @@ function listPanel() {
   const n = f => scoped().filter(f).length;
   const F = [['all', S.scope ? 'В подпапке' : 'Все', () => true], ['need', 'Требуют обработки', i => FK.need(keyOf(i))], ['ready', 'Готовы', i => FK.ready(keyOf(i))],
     ['queue', 'В очереди', i => FK.queue(keyOf(i))], ['reader', 'На читалке', i => FK.reader(keyOf(i))],
-    ['cover', 'Без обложки', i => !i.error && !hasCover(i)], ['err', 'Не читаются', i => !!i.error]].filter(([id, , f]) => id === 'all' || id === S.filter || n(f));
+    ['dups', 'Повторы', i => !!dupOf(i)], ['cover', 'Без обложки', i => !i.error && !hasCover(i)], ['err', 'Не читаются', i => !!i.error]].filter(([id, , f]) => id === 'all' || id === S.filter || n(f));
   // «новых» - только когда что-то уже сохранено: до первого сохранения новое всё
   const nf = S.ready.length ? fresh().length : 0, RV = S.view !== 'src';
   if (RV) return h('section', { class: 'panel list-panel' },
@@ -400,11 +415,16 @@ function listPanel() {
       thumb: f => { const it = byOut().get(String(f.rel).replace(/\\/g, '/').toLowerCase()); return it ? coverEl(it, 120, 'cov') : null; } })));
   const sel = S.srcSel = S.srcSel || new Set(), multi = sel.size > 0;
   const picked = scoped().filter(it => sel.has(it.index));
+  dupsLoad();
+  const ng = S.dups ? S.dups.rep.groups.length : 0;
   return h('section', { class: 'panel list-panel' },
     // та же строка, что в «Готово для читалки»: фильтр, поиск, «Выбрать несколько»
     listTools({ key: 'src', filters: F.map(([id, t, f]) => [id, id === 'all' ? t : `${t} ${n(f)}`]), value: S.filter, onFilter: id => { S.filter = id; render(); },
       note: skipped() ? h('small', { class: 'hint skip-note', style: { margin: 0 }, title: 'Эти форматы программа не меняет и в готовое не кладёт' }, skipped()) : null,
       extra: groupSeg(), q: S.q, onQ: v => { S.q = v; render(); }, all: { keys: () => visible().filter(i => !i.error).map(i => i.index), sel, onChange: render } }),
+    S.filter === 'dups' && ng ? h('div', { class: 'fresh-bar dup-bar' }, h('span', { html: icon('dups') }),
+      h('div', {}, h('b', {}, `${ng} ${plural(ng, 'книга', 'книги', 'книг')} в нескольких копиях`), h('small', {}, 'Программа покажет группы и сама отметит лишнее. Лишнее уйдёт в корзину - оттуда можно вернуть.')),
+      h('span', { class: 'grow' }), h('button', { class: 'btn primary', onclick: showDups }, 'Разобрать повторы…')) : null,
     picked.length ? selBar({ count: picked.length, bytes: picked.reduce((a, it) => a + (it.size || 0), 0), onClear: () => { sel.clear(); render(); },
       actions: [h('button', { class: 'btn quiet', disabled: !!S.busy, title: 'Подготовить только выбранные (даже если они уже готовы), прямо в библиотеке', onclick: () => run({ list: picked }) }, h('span', { html: icon('wand') }), `Подготовить (${picked.length})`)] }) : null,
     h('div', { class: 'blist ready-list', role: 'listbox', 'aria-label': 'Книги' },
@@ -430,7 +450,7 @@ function listPanel() {
         const el = rowEl({ multi, checked: sel.has(it.index), picked: S.picked && it.index === S.sel, tip: it.rel,
           cover: coverEl(it, 120, 'cov'), title: b.title,
           sub: [[b.author, b.series ? `${b.series}${b.number ? ' #' + b.number : ''}` : null].filter(Boolean).join(', '), size(it.size)].filter(Boolean).join(' · '),
-          tags: [...tags(it).childNodes],
+          tags: [dupOf(it) ? (() => { const t = st2('dup', 'Эта книга есть в библиотеке ещё раз - нажмите, чтобы разобрать повторы', `Повтор · ${dupOf(it).n}`); t.onclick = e => { e.stopPropagation(); showDups(); }; return t; })() : null, ...tags(it).childNodes].filter(Boolean),
           menu: [{ label: 'Открыть книгу', onClick: () => openBook(it.index) },
             { label: 'Показать в папке', hint: 'ваш файл в проводнике', onClick: () => openPath(`${S.root}/${it.rel}`.replace(/\//g, '\\')).catch(e => toast(String(e))) },
             it.error ? null : { label: 'Подготовить только её', hint: 'заново, даже если уже готова', onClick: () => run({ list: [it] }) }].filter(Boolean),

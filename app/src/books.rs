@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use tauri::{AppHandle, Emitter, Manager};
 
 #[derive(Default)]
-pub struct BooksState { scan: Option<Scan> }
+pub struct BooksState { pub(crate) scan: Option<Scan> }
 
 fn item(i: usize, b: &Book) -> Value {
     json!({ "index": i, "rel": b.rel, "path": b.path, "name": b.path.file_name().map(|n| n.to_string_lossy().to_string()), "format": b.format.label(), "fmt": b.format,

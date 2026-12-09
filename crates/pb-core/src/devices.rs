@@ -114,6 +114,19 @@ pub struct DevicePaths {
     /// версия умолчаний: 1 - обои на читалке по умолчанию в «Wallpapers» (было system/logo/offlogo)
     #[serde(default)]
     pub v: u32,
+    /// 1.22: папки на читалке «Не трогать» (от корня): их файлы не раскладываются, не копируются в библиотеку,
+    /// не убираются как повторы - они нужны другим приложениям (polkio, Dropbox…)
+    #[serde(default)]
+    pub keep: Vec<String>,
+}
+
+/// путь на читалке (от корня) лежит в одной из папок «Не трогать» (без учёта регистра и вида косых черт)
+pub fn is_kept(rel: &str, keep: &[String]) -> bool {
+    let r = rel.replace('\\', "/").trim_matches('/').to_lowercase();
+    keep.iter().any(|k| {
+        let k = k.replace('\\', "/").trim_matches('/').to_lowercase();
+        !k.is_empty() && (r == k || r.starts_with(&format!("{k}/")))
+    })
 }
 
 impl DevicePaths {

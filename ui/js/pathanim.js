@@ -300,3 +300,24 @@ export function writeAnim() {
           h('span', { class: 'pw-btn b3' }, h('span', { html: icon('check') }), 'Записано: 2')))));
   return reduced() ? fig : controls(fig, T_SEND);
 }
+
+/* 1.22: «Повторы»: файлы одной книги собираются в группу; читаемая - «оставить», копия - «лишняя», файл из папки
+   «Не трогать» - под замком; «Убрать лишние»: копия уходит в «Бэкапы» на компьютере, на читалке остаётся одна книга */
+const DUPS = [
+  'Программа сравнивает книги: содержимое файла, автора и название',
+  'Одна книга - три файла. Оставить предлагает ту, что вы читаете',
+  'Файл из папки «Не трогать» - под замком, его программа не убирает',
+  '«Убрать лишние»: копия - в «Бэкапы» на компьютере, с читалки файл убирается',
+  'Итог: одна книга - один файл, место чтения на месте'];
+export function dupsAnim() {
+  const F = [['Книги/Лем - Солярис.fb2', 'читается, 47 %', 'keep'], ['Download/solaris.fb2', 'та же книга, копия', 'extra'], ['Polkio/books/s.fb2', 'папка «Не трогать»', 'lock']];
+  const fig = h('figure', { class: 'pathanim pa-dups', role: 'img', 'aria-label': DUPS.join('. ') },
+    h('div', { class: 'pa-steps', 'aria-hidden': 'true' }, DUPS.map((t, i) => h('span', { class: `pa-step s${i + 1}` }, h('span', { class: 'pa-tx' }, i < 4 ? h('i', {}) : h('i', { class: 'ok', html: icon('check') }), t)))),
+    h('div', { class: 'du-stage', 'aria-hidden': 'true' },
+      h('div', { class: 'du-group' }, h('div', { class: 'du-gh' }, h('b', {}, 'Станислав Лем - Солярис'), h('span', { class: 'du-k' }, 'точная копия')),
+        F.map(([n, sub, k], i) => h('div', { class: `du-f f${i + 1} ${k}` }, h('span', { class: 'du-ic', html: icon('books') }), h('span', { class: 'du-n' }, h('b', {}, n), h('small', {}, sub)),
+          h('span', { class: 'du-chip ' + k }, k === 'keep' ? 'оставить' : k === 'extra' ? 'лишняя' : h('span', { class: 'du-lk' }, h('span', { html: icon('lock') }), 'не трогаю'))))),
+      h('span', { class: 'du-arrow', html: icon('arrow') }),
+      h('div', { class: 'du-bak' }, h('span', { class: 'du-bic', html: icon('folder') }), h('b', {}, 'Бэкапы'), h('small', {}, 'на компьютере'), h('span', { class: 'du-copy' }, h('span', { html: icon('books') }), 'solaris.fb2'))));
+  return reduced() ? fig : controls(fig, T_SEND);
+}
