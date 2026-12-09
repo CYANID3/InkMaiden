@@ -63,17 +63,18 @@ export function libAddMenu(ctx, k, after, o = {}) {
 /** загрузить список с читалки один раз на подключение: S.rd = { at, files } ; after() - перерисовать */
 export function readerLoad(ctx, S, k, after) {
   const d = ctx.work(); if (!d || !d.connected) { S.rd = null; return null; }
-  const at = `${d.connected}|${d.seen || ''}`;
+  const keep = (d.paths && d.paths.keep) || [];
+  const at = `${d.connected}|${d.seen || ''}|${keep.join('|')}`;
   if (S.rd && S.rd.at === at) return S.rd;
   S.rd = { at, files: null };
-  call('reader_files', { root: d.connected, exts: LIB[k][2] }).then(f => { if (S.rd && S.rd.at === at) { S.rd.files = f; after(); } })
+  call('reader_files', { root: d.connected, exts: LIB[k][2], keep }).then(f => { if (S.rd && S.rd.at === at) { S.rd.files = f; after(); } })
     .catch(e => { if (S.rd && S.rd.at === at) { S.rd.files = []; S.rd.err = String(e); after(); } });
   return S.rd;
 }
 /** 1.21: порядок на читалке - предложить, когда файлы разбросаны; показать «было / станет» и спросить */
 export function tidyBar(ctx, S, after) {
   const d = ctx.work(); if (!d || !d.connected) return null;
-  const at = `${d.connected}|${d.seen || ''}`;
+  const at = `${d.connected}|${d.seen || ''}|${((d.paths && d.paths.keep) || []).join('|')}`;
   if (!S.tidy || S.tidy.at !== at) { S.tidy = { at, plan: null }; call('reader_tidy_plan', { id: d.id }).then(p => { if (S.tidy.at === at) { S.tidy.plan = p; after(); } }).catch(() => {}); return null; }
   const p = S.tidy.plan; if (!p || !p.moves.length) return null;
   return h('div', { class: 'fresh-bar tidy-bar' }, h('span', { html: icon('folder') }),
@@ -82,27 +83,51 @@ export function tidyBar(ctx, S, after) {
     h('span', { class: 'grow' }),
     h('button', { class: 'btn icon-only', title: 'Как это работает', 'aria-label': 'Как это работает', onclick: () => dialog(close => h('div', { class: 'dlg gd-hint' }, h('h2', {}, 'Как программа раскладывает файлы на читалке'), tidyAnim(),
       h('div', { class: 'dlg-foot' }, h('span', { class: 'grow' }), h('button', { class: 'btn primary', autofocus: true, onclick: () => close() }, 'Понятно')))) }, h('span', { html: icon('help') })),
-    h('button', { class: 'btn', onclick: () => tidyDialog(ctx, S, after) }, 'Навести порядок…'));
+    h('button', { class: 'btn', onclick: () => tidyFlow(ctx, () => { S.tidy = null; S.rd = null; after(true); }) }, 'Навести порядок…'));
 }
-async function tidyDialog(ctx, S, after) {
-  const d = ctx.work(), p = S.tidy.plan;
+/** 1.22: папки «Не трогать» этой читалки - сохранить (раскладка, копирование и повторы их обходят) */
+export async function setKeep(ctx, d, list) {
+  const keep = [...new Set(list.map(x => String(x).replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')).filter(Boolean))];
+  await call('device_update', { id: d.id, paths: { ...d.paths, keep } });
+  await ctx.refreshDevices();
+}
+/** «Навести порядок»: было / станет, что куда; у каждой папки, откуда что-то переедет, - «Не трогать эту папку» */
+export async function tidyFlow(ctx, after) {
+  let d = ctx.work(); if (!d || !d.connected) return toast('Читалка не подключена.');
+  let p = await call('reader_tidy_plan', { id: d.id }).catch(e => { toast(String(e)); return null; });
+  if (!p) return;
   const col = (title, rows, cls) => h('div', { class: 'tidy-col ' + cls }, h('b', {}, title),
     h('ul', {}, rows.map(([dir, n]) => h('li', {}, h('span', { html: icon('folder') }), h('code', {}, dir), h('small', {}, String(n))))));
-  const ok = await dialog(close => h('div', { class: 'dlg dlg-wide tidy-dlg' },
-    h('h2', {}, `Порядок на «${d.name}»`),
-    h('p', { class: 'hint', style: { margin: 0 } }, `Перенесу ${p.moves.length} ${plural(p.moves.length, 'файл', 'файла', 'файлов')} внутри читалки, ничего не удаляя. Прогресс чтения и полки сохранятся: программа поправит пути в базе читалки (её копия - рядом, explorer-3.db.inkmaiden).`),
-    h('div', { class: 'tidy-cols' }, col('Было', p.before, 'was'), h('span', { class: 'tidy-arrow', html: icon('arrow') }), col('Станет', p.after, 'will')),
-    p.clash.length ? h('p', { class: 'hint' }, `Останутся на месте (в новом месте уже есть файл с тем же именем): ${p.clash.length}.`) : null,
-    h('details', { class: 'fine' }, h('summary', {}, `Что куда (${p.moves.length})`),
-      h('ul', { class: 'tidy-moves' }, p.moves.slice(0, 400).map(m => h('li', {}, h('code', {}, m.from), ' → ', h('code', {}, m.to))))),
-    h('p', { class: 'hint', style: { margin: 0 } }, 'Перед этим закройте книгу на читалке. После - «Безопасно извлечь» и подождите, пока читалка обновит библиотеку.'),
-    h('div', { class: 'dlg-foot' }, h('button', { class: 'btn', onclick: () => close(false) }, 'Не сейчас'),
-      h('button', { class: 'btn primary', onclick: () => close(true) }, 'Разложить по папкам'))));
-  if (!ok) return;
+  const ok = await dialog(close => {
+    const box = h('div', { class: 'dlg dlg-wide tidy-dlg' });
+    const draw = () => {
+      const keep = (d.paths && d.paths.keep) || [];
+      // откуда переезжает: верхняя папка → сколько файлов и куда
+      const src = new Map();
+      for (const m of p.moves) { const top = m.from.includes('/') ? m.from.split('/')[0] : ''; const x = src.get(top) || { n: 0, to: new Set() }; x.n++; x.to.add(m.to.split('/')[0]); src.set(top, x); }
+      box.replaceChildren(...[
+        h('h2', {}, `Порядок на «${d.name}»`),
+        h('p', { class: 'hint', style: { margin: 0 } }, p.moves.length ? `Перенесу ${p.moves.length} ${plural(p.moves.length, 'файл', 'файла', 'файлов')} внутри читалки, ничего не удаляя. Программа поправит и базу библиотеки читалки, чтобы место чтения и закладки остались.` : 'Переносить нечего - всё на своих местах.'),
+        h('div', { class: 'tidy-cols' }, col('Было', p.before, 'was'), h('span', { class: 'tidy-arrow', html: icon('arrow') }), col('Станет', p.after, 'will')),
+        src.size ? h('div', { class: 'tidy-src' }, h('b', {}, 'Откуда переедет'), h('small', { class: 'hint', style: { margin: 0 } }, 'Если папка нужна другому приложению (например, polkio), нажмите «Не трогать эту папку» - программа её больше не тронет.'),
+          [...src].map(([top, x]) => h('div', { class: 'tidy-srow' }, h('span', { html: icon('folder') }), h('span', { class: 'grow' }, h('b', {}, top ? top + '/' : 'корень читалки'), h('small', {}, ` · ${x.n} ${plural(x.n, 'файл', 'файла', 'файлов')} → «${[...x.to].join('», «')}»`)),
+            top ? h('button', { class: 'btn quiet sm', onclick: async e => { e.currentTarget.disabled = true; try { await setKeep(ctx, d, [...keep, top]); d = ctx.work(); p = await call('reader_tidy_plan', { id: d.id }); toast(`«${top}» - не трогаю`); draw(); } catch (err) { toast(String(err)); draw(); } } }, h('span', { html: icon('lock') }), 'Не трогать эту папку') : null))) : null,
+        keep.length ? h('p', { class: 'hint', style: { margin: 0 } }, h('span', { html: icon('lock'), class: 'tidy-lock' }), ` Не трогаю: ${keep.join(', ')}. Изменить - на странице читалки, «Порядок на читалке».`) : null,
+        p.clash.length ? h('p', { class: 'hint' }, `Останутся на месте (в новом месте уже есть файл с тем же именем): ${p.clash.length}.`) : null,
+        p.moves.length ? h('details', { class: 'fine' }, h('summary', {}, `Что куда (${p.moves.length})`),
+          h('ul', { class: 'tidy-moves' }, p.moves.slice(0, 400).map(m => h('li', {}, h('code', {}, m.from), ' → ', h('code', {}, m.to))))) : null,
+        h('p', { class: 'hint', style: { margin: 0 } }, 'Перед этим закройте книгу на читалке. После - «Безопасно извлечь» и подождите, пока читалка обновит библиотеку.'),
+        h('div', { class: 'dlg-foot' }, h('button', { class: 'btn', onclick: () => close(false) }, 'Не сейчас'),
+          h('button', { class: 'btn primary', disabled: !p.moves.length, onclick: () => close(true) }, `Разложить по папкам (${p.moves.length})`))].filter(x => x != null));
+    };
+    draw();
+    return box;
+  });
+  if (!ok) { after(false); return; }
   try {
     const r = await call('reader_tidy_apply', { id: d.id, moves: p.moves });
     toast(`Разложено: ${r.moved}${r.db ? `, в базе читалки поправлено ${r.db}` : ''}${r.failed.length ? `. Не перенеслись: ${r.failed.length}` : ''}`);
-    S.tidy = null; S.rd = null; await ctx.refreshDevices(); after(true);
+    await ctx.refreshDevices(); after(true);
   } catch (e) { toast(String(e)); }
 }
 /** вид «Читалка»: по папкам читалки; у каждого файла - есть ли он в библиотеке; копировать в библиотеку */
@@ -112,7 +137,7 @@ export function readerView(ctx, S, k, { libNames, after, word }) {
   if (!rd.files.length) return h('p', { class: 'hint', style: { padding: '16px' } }, `На читалке не нашлось ${word[2]} - ни в одной папке.`);
   const groups = new Map();
   for (const f of rd.files) { const dir = String(f.rel).split('/').slice(0, -1).join('/') || 'корень читалки'; if (!groups.has(dir)) groups.set(dir, []); groups.get(dir).push(f); }
-  const only = rd.files.filter(f => !libNames.has(String(f.rel).split('/').pop().toLowerCase()));
+  const only = rd.files.filter(f => !f.kept && !libNames.has(String(f.rel).split('/').pop().toLowerCase()));
   const copy = async list => { await libAdd(ctx, k, list.map(f => f.path)); after(true); };
   return [
     tidyBar(ctx, S, after),
@@ -122,8 +147,10 @@ export function readerView(ctx, S, k, { libNames, after, word }) {
       h('span', { class: 'grow' }),
       only.length ? h('button', { class: 'btn', onclick: e => { e.currentTarget.disabled = true; copy(only); } }, h('span', { html: icon('plus') }), `Скопировать в библиотеку (${only.length})`) : null),
     ...[...groups].map(([dir, list]) => [
-      rowEl({ cls: 'folder rd-dir', cover: h('span', { class: 'ic', html: icon('folder') }), title: dir, sub: `${list.length} ${plural(list.length, ...word)} на читалке` }),
+      rowEl({ cls: 'folder rd-dir', cover: h('span', { class: 'ic', html: icon(list.every(f => f.kept) ? 'lock' : 'folder') }), title: dir, sub: `${list.length} ${plural(list.length, ...word)} на читалке${list.every(f => f.kept) ? ' · папка «Не трогать»' : ''}` }),
       ...list.map(f => { const name = String(f.rel).split('/').pop(), inLib = libNames.has(name.toLowerCase());
+        if (f.kept) return rowEl({ cls: 'rd-file kept', cover: h('span', { class: 'ic', html: icon(k === 'books' ? 'books' : 'comics') }), title: name, sub: size(f.size),
+          tags: [st2('kept', 'Папка «Не трогать»: программа этот файл не переносит и не копирует')] });
         return rowEl({ cls: 'rd-file', cover: h('span', { class: 'ic', html: icon(k === 'books' ? 'books' : 'comics') }), title: name, sub: size(f.size),
           tags: [st2(inLib ? 'reader' : 'need', inLib ? 'Этот файл есть и в библиотеке программы' : 'Его нет в библиотеке - можно скопировать', inLib ? 'Есть в библиотеке' : 'Только на читалке')],
           menu: () => [inLib ? null : { label: 'Скопировать в библиотеку', onClick: () => copy([f]) }].filter(Boolean) }); })])].flat();
@@ -335,7 +362,7 @@ export function shortDate(sec) {
  * 1.19.42 (Этап 5): статус по словарю - значок + текст (дизайн-система, решение 2.6). Пока - в «Книгах».
  * s - то же, что у stateChip, плюс broken (файл не читается).
  */
-const ST2 = { busy: ['refresh', 'Готовлю…'], err: ['alert', 'Ошибка'], broken: ['alert', 'Не открылась'], edit: ['edit', 'Есть правки'], need: ['wand', 'Требует обработки'],
+const ST2 = { kept: ['lock', 'Не трогать'], dup: ['dups', 'Повтор'], busy: ['refresh', 'Готовлю…'], err: ['alert', 'Ошибка'], broken: ['alert', 'Не открылась'], edit: ['edit', 'Есть правки'], need: ['wand', 'Требует обработки'],
   ready: ['check', 'Готово к передаче'], queue: ['clock', 'В очереди'], reader: ['readers', 'На читалке'] };
 export function stateKey(s) {
   if (s.broken) return 'broken';

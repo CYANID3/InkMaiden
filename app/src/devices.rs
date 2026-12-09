@@ -470,7 +470,8 @@ const TIDY: (&str, &str, &str) = ("Книги", "Манга", "Комиксы");
 #[tauri::command(async)]
 pub fn reader_tidy_plan(app: tauri::State<App>, id: String) -> Result<pb_core::tidy::Plan, String> {
     let root = app.connected_root(&id).ok_or("Читалка не подключена.")?;
-    Ok(pb_core::tidy::plan(&root, TIDY.0, TIDY.1, TIDY.2))
+    let keep = app.device(&id).map(|d| d.paths.keep).unwrap_or_default();
+    Ok(pb_core::tidy::plan(&root, TIDY.0, TIDY.1, TIDY.2, &keep))
 }
 /// перенести на читалке (после подтверждения) и запомнить новые папки читалки
 #[tauri::command(async)]
@@ -478,6 +479,9 @@ pub fn reader_tidy_apply(app: tauri::State<App>, id: String, moves: Vec<pb_core:
     let _serial = crate::serial();
     if !app.jobs.active().is_empty() { return Err("Дождитесь окончания текущей операции.".into()) }
     let root = app.connected_root(&id).ok_or("Читалка не подключена.")?;
+    // защита: из папок «Не трогать» ничего не переносим, даже если окно прислало такой перенос
+    let keep = app.device(&id).map(|d| d.paths.keep.clone()).unwrap_or_default();
+    let moves: Vec<_> = moves.into_iter().filter(|m| !pb_core::devices::is_kept(&m.from, &keep)).collect();
     let done = pb_core::tidy::apply(&root, &moves);
     if let Ok(mut d) = app.device(&id) {
         for (k, v) in [("books", TIDY.0), ("manga", TIDY.1), ("comics", TIDY.2)] { d.paths.reader.insert(k.into(), v.into()); }

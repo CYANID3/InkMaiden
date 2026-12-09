@@ -2,12 +2,14 @@
 // Что видно по USB и с диска читалки - показывается как есть; процессор, память, батарея - по справочнику модели
 // (по USB их не узнать); версию прошивки можно вписать вручную. Подробности с диска (что занимает память,
 // библиотека, настройки, приложения) читаются при открытии раздела и запоминаются - без подключения виден последний снимок.
-import { call, on, openPath, pickFiles } from '../api.js';
+import { call, on, openPath, pickFiles, pickFolder } from '../api.js';
 import { h, fill, icon, size, inch, date, dateTime, dialog, toast, plural, progress, busy, span, live, maidy, guard, firmwareProblem } from '../ui.js';
 import { eject } from './uploads.js';
 import * as Q from '../queue.js';
 import * as GUIDE from '../guide.js';
-import { devAnim } from '../pathanim.js';
+import { devAnim, dupsAnim } from '../pathanim.js';
+import { tidyFlow, setKeep } from '../upload.js';
+import { dupsDialog } from '../dups.js';
 
 let C, root, off, offQ, D = null, loadingNow = false, forId = null, stage = null, offP = null;
 const unk = (t = 'не видно по USB') => h('b', { class: 'unk' }, t);
@@ -54,6 +56,49 @@ async function load(force) {
 }
 const opLine = () => progress({ stage: (stage && stage.stage) || 'Читаю диск читалки', detail: stage && stage.files ? `просмотрено ${stage.files.toLocaleString('ru-RU')} файлов` : 'книги, настройки, библиотека, диск', compact: true });
 
+/* ---------- 1.22: «Порядок на читалке» - разложить по папкам, повторы, папки «Не трогать» */
+let ORD = { key: null };
+function orderLoad(d) {
+  const key = `${d.id}|${d.connected}|${(d.paths.keep || []).join('|')}`;
+  if (ORD.key === key) return;
+  ORD = { key, tidy: null, dups: null, busy: true };
+  Promise.allSettled([call('reader_tidy_plan', { id: d.id }), call('reader_dups', { id: d.id })]).then(([t, u]) => {
+    if (ORD.key !== key) return;
+    ORD.tidy = t.status === 'fulfilled' ? t.value : null; ORD.dups = u.status === 'fulfilled' ? u.value : null;
+    ORD.err = u.status === 'rejected' ? String(u.reason) : null; ORD.busy = false;
+    if (root.isConnected) render();
+  });
+}
+const orderAgain = () => { ORD.key = null; render(); };
+function order(d) {
+  if (!d.connected) return null;
+  orderLoad(d);
+  const keep = d.paths.keep || [], T = ORD.tidy, U = ORD.dups, wait = h('small', {}, 'Смотрю…');
+  const row = (ic, title, sub, btn) => h('div', { class: 'ord-row' }, h('span', { class: 'ord-ic', html: icon(ic) }), h('div', { class: 'ord-t' }, h('b', {}, title), sub), btn || h('span'));
+  const addKeep = async () => {
+    const p = await pickFolder('Папка на читалке, которую не трогать', d.connected); if (!p) return;
+    const rootN = String(d.connected).replace(/[\\/]+$/, '').toLowerCase(), pn = String(p).replace(/\\/g, '/'), rn = rootN.replace(/\\/g, '/');
+    if (!pn.toLowerCase().startsWith(rn + '/')) return toast('Выберите папку на самой читалке.');
+    try { await setKeep(C, d, [...keep, pn.slice(rn.length + 1)]); toast('Эту папку программа больше не тронет'); } catch (e) { toast(String(e)); }
+  };
+  const showDups = () => dupsDialog({ title: `Повторы на «${d.name}»`, reader: true,
+    load: () => call('reader_dups', { id: d.id }), remove: rels => call('reader_dups_remove', { id: d.id, rels }), onDone: orderAgain });
+  return h('section', { class: 'panel ord' },
+    h('div', { class: 'det-head' }, h('h2', {}, 'Порядок на читалке'),
+      h('button', { class: 'btn icon-only quiet', title: 'Как ищутся повторы', 'aria-label': 'Как ищутся повторы', onclick: () => dialog(close => h('div', { class: 'dlg gd-hint' }, h('h2', {}, 'Как программа ищет повторы'), dupsAnim(),
+        h('div', { class: 'dlg-foot' }, h('span', { class: 'grow' }), h('button', { class: 'btn primary', autofocus: true, onclick: () => close() }, 'Понятно')))) }, h('span', { html: icon('help') }))),
+    h('p', { class: 'hint', style: { margin: '0 0 4px' } }, 'Программа ничего не меняет без вашего «да» и всегда сначала показывает, что будет.'),
+    row('folder', 'Разложить по папкам', !T ? wait : h('small', {}, T.moves.length ? `${T.moves.length} ${plural(T.moves.length, 'файл лежит', 'файла лежат', 'файлов лежат')} не на своих местах` : 'Всё на своих местах'),
+      T && T.moves.length ? h('button', { class: 'btn', onclick: () => tidyFlow(C, ok => { if (ok) orderAgain(); }) }, 'Навести порядок…') : null),
+    row('dups', 'Повторы', !U ? (ORD.err ? h('small', { class: 'err' }, ORD.err) : wait) : h('small', {}, U.groups.length
+        ? `${U.groups.length} ${plural(U.groups.length, 'книга', 'книги', 'книг')} в двух и более копиях${U.bytes ? ` · лишнего ${size(U.bytes)}` : ''}` : 'Повторов нет'),
+      U && U.groups.length ? h('button', { class: 'btn primary', onclick: showDups }, 'Показать повторы') : null),
+    row('lock', 'Не трогать', h('div', {}, h('small', {}, 'Папки, нужные другим приложениям (например, polkio или Dropbox): программа ничего в них не переносит и не убирает.'),
+        keep.length ? h('div', { class: 'ord-tags' }, keep.map(k => h('span', { class: 'ord-tag' }, h('span', { html: icon('folder') }), k,
+          h('button', { type: 'button', title: `Снова можно трогать «${k}»`, 'aria-label': `Убрать «${k}» из списка`, onclick: async () => { try { await setKeep(C, d, keep.filter(x => x !== k)); } catch (e) { toast(String(e)); } } }, h('span', { html: icon('close') }))))) : null),
+      h('button', { class: 'btn', onclick: addKeep }, h('span', { html: icon('plus') }), 'Добавить папку')));
+}
+
 function render() {
   const d = C.cur(); if (!d) return;
   const top = root.querySelector('.page-body') ? root.querySelector('.page-body').scrollTop : 0;
@@ -65,6 +110,7 @@ function render() {
     d.connected ? null : h('div', { class: 'off-banner mz-off', role: 'status' }, maidy(d.ejected ? 'cheer' : 'usb', 'mz-bob'),
       h('div', {}, h('b', {}, d.ejected ? `${d.name} безопасно извлечена - можно вынуть кабель` : `${d.name} не подключена`), h('small', {}, `Показано, как было${d.lastOff ? ` ${dateTime(d.lastOff)}` : D && D.at ? ` ${dateTime(D.at)}` : ' при последнем подключении'}. Подключите кабелем и выберите на читалке «Связь с ПК».`))),
     hero(d),
+    order(d),
     details(d),
     C.dev.unknown.length ? h('section', { class: 'panel' }, h('h2', {}, 'Подключены другие устройства'),
       C.dev.unknown.map(u => h('p', { class: 'hint', style: { margin: '4px 0' } },

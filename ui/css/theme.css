@@ -1759,3 +1759,93 @@ dialog:has(> .dlg-x) > .dlg > h2:first-child, dialog:has(> .dlg-x) > .dlg > .mz-
 
 /* 1.21.3: путь файла - «В очередь на читалку» и «Проверить и записать» разведены во времени; между ними у файла
    появляется галочка в кружке (файл в очереди) */
+
+/* 1.22: окно «Повторы» */
+dialog:has(.dups-dlg) { width: min(860px, 94vw); } .dups-dlg { width: auto; }
+.dups-flt { display: flex; flex-wrap: wrap; gap: 8px; }
+.dups-flt .pill { padding: 5px 12px; border-radius: 99px; border: 1px solid var(--line-strong); background: var(--card); color: var(--ink); font: inherit; font-size: var(--t-small); cursor: pointer; }
+.dups-flt .pill.on { background: var(--olive-wash); border-color: var(--olive); }
+.dups-list { display: grid; gap: 10px; max-height: 56vh; overflow: auto; padding-right: 2px; }
+.dups-g { border: 1px solid var(--line); border-radius: var(--r-3, 14px); padding: 10px 12px; background: var(--card); display: grid; gap: 4px; }
+.dups-gh { display: flex; align-items: center; gap: 10px; margin-bottom: 2px; min-width: 0; }
+.dups-gh > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dups-gh small { color: var(--muted); text-align: right; }
+.chip.dups-k { background: var(--olive-wash); color: var(--olive-strong, var(--olive)); border-color: transparent; }
+.chip.dups-k.similar { background: var(--fill-2, var(--fill)); color: var(--muted); }
+.dups-f { display: grid; grid-template-columns: 20px 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 8px; border-radius: 9px; cursor: pointer; }
+.dups-f:hover { background: var(--fill); }
+.dups-f.keep { background: var(--olive-wash); }
+.dups-f.lock { opacity: .72; cursor: default; }
+.dups-f input { width: 16px; height: 16px; accent-color: var(--olive); margin: 0; }
+.dups-ic { display: inline-flex; color: var(--muted); } .dups-ic svg { width: 17px; height: 17px; }
+.dups-n { display: grid; gap: 1px; min-width: 0; }
+.dups-n b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dups-n small { color: var(--muted); font-size: var(--t-cap); }
+.dups-f .chip span { display: inline-flex; } .dups-f .chip svg { width: 12px; height: 12px; }
+.dups-empty { display: grid; justify-items: center; gap: 4px; padding: 26px 10px; color: var(--muted); }
+.dups-empty > span { display: inline-flex; color: var(--ok, #2F7D3B); } .dups-empty svg { width: 28px; height: 28px; }
+.dups-empty b { color: var(--ink); }
+/* 1.22: метки «Не трогать» и «Повтор»; «Откуда переедет» в «Навести порядок» */
+.st2.kept { color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
+.st2.dup { background: var(--warn-wash); color: color-mix(in srgb, var(--warn) 72%, var(--ink)); cursor: pointer; }
+.rd-file.kept { opacity: .78; }
+.tidy-src { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--r-2); background: var(--fill); }
+.tidy-srow { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 4px 0; border-top: 1px solid var(--line); }
+.tidy-srow:first-of-type { border-top: 0; }
+.tidy-srow > span:first-child { display: inline-flex; color: var(--muted); } .tidy-srow svg { width: 15px; height: 15px; }
+.tidy-srow small { color: var(--muted); }
+.tidy-srow .btn span { display: inline-flex; }
+.tidy-lock { display: inline-flex; vertical-align: -2px; } .tidy-lock svg { width: 13px; height: 13px; }
+/* 1.22: карточка «Порядок на читалке» */
+.ord { display: grid; gap: 2px; }
+.ord .det-head { display: flex; align-items: center; gap: 10px; }
+.ord .det-head h2 { margin: 0; }
+.ord-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.ord-row:first-of-type { border-top: 0; }
+.ord-ic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--olive-wash); color: var(--olive-strong, var(--olive)); }
+.ord-ic svg { width: 18px; height: 18px; }
+.ord-t { display: grid; gap: 2px; min-width: 0; } .ord-t small { color: var(--muted); font-size: var(--t-small); line-height: 1.4; }
+.ord-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ord-tag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 9px; border: 1px solid var(--line-strong); border-radius: 8px; font-size: var(--t-small); background: var(--card); }
+.ord-tag > span { display: inline-flex; color: var(--muted); } .ord-tag svg { width: 13px; height: 13px; }
+.ord-tag button { display: grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+.ord-tag button:hover { background: var(--fill); color: var(--ink); }
+.ord-row .btn span { display: inline-flex; }
+
+/* 1.22: анимация «Повторы» */
+.pa-dups { --pa-t: 21s; }
+.pa-dups .pa-step.s1 { animation-name: td-s1; } .pa-dups .pa-step.s2 { animation-name: td-s2; } .pa-dups .pa-step.s3 { animation-name: td-s3; } .pa-dups .pa-step.s4 { animation-name: td-s4; } .pa-dups .pa-step.s5 { animation-name: td-s5; }
+.du-stage { display: grid; grid-template-columns: minmax(0, 1fr) 56px minmax(140px, 200px); gap: 12px; align-items: center; margin: 18px 22px 6px; }
+.du-group { display: grid; gap: 6px; padding: 12px 14px; border-radius: 14px; border: 1.5px dashed var(--line-strong); background: var(--card, #fff); animation: du-group var(--pa-t) infinite; min-width: 0; }
+@keyframes du-group { 0%, 20% { border-style: dashed; border-color: var(--line-strong) } 24%, 97% { border-style: solid; border-color: var(--olive) } 100% { border-style: dashed; border-color: var(--line-strong) } }
+.du-gh { display: flex; align-items: center; gap: 8px; opacity: 0; animation: du-gh var(--pa-t) infinite; }
+.du-gh b { font-size: var(--t-small); }
+@keyframes du-gh { 0%, 20% { opacity: 0 } 24%, 97% { opacity: 1 } 100% { opacity: 0 } }
+.du-k { font-size: 11.5px; padding: 1px 8px; border-radius: 99px; background: var(--olive-wash); color: var(--olive-strong, var(--olive)); }
+.du-f { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 8px; border-radius: 9px; opacity: 0; animation: var(--pa-t) ease-in-out infinite; }
+.du-ic { display: inline-flex; color: var(--muted); } .du-ic svg { width: 16px; height: 16px; }
+.du-n { display: grid; gap: 1px; min-width: 0; } .du-n b { font-weight: 500; font-size: var(--t-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .du-n small { color: var(--muted); font-size: var(--t-cap); }
+.du-chip { font-size: 11.5px; padding: 2px 9px; border-radius: 99px; white-space: nowrap; opacity: 0; animation: var(--pa-t) infinite; }
+.du-chip.keep { background: var(--olive); color: #fff; } :root[data-theme="dark"] .du-chip.keep { color: #1B1C12; }
+.du-chip.extra { background: var(--warn-wash); color: color-mix(in srgb, var(--warn) 72%, var(--ink)); }
+.du-chip.lock { background: var(--fill-2, var(--fill)); color: var(--muted); }
+.du-lk { display: inline-flex; align-items: center; gap: 4px; } .du-lk span { display: inline-flex; } .du-lk svg { width: 11px; height: 11px; }
+.du-f.f1 { animation-name: du-f1; } .du-f.f2 { animation-name: du-f2; } .du-f.f3 { animation-name: du-f3; }
+@keyframes du-f1 { 0%, 3% { opacity: 0; transform: translateY(6px) } 6%, 97% { opacity: 1; transform: none } 26%, 97% { background: var(--olive-wash) } 100% { opacity: 0 } }
+@keyframes du-f2 { 0%, 8% { opacity: 0; transform: translateY(6px) } 11%, 60% { opacity: 1; transform: none } 66% { opacity: 0; transform: translateX(60px) scale(.9) } 67%, 100% { opacity: 0; height: 0; padding: 0 8px } }
+@keyframes du-f3 { 0%, 13% { opacity: 0; transform: translateY(6px) } 16%, 97% { opacity: 1; transform: none } 52%, 97% { opacity: .7 } 100% { opacity: 0 } }
+.du-chip.keep { animation-name: du-ck; } .du-chip.extra { animation-name: du-ce; } .du-chip.lock { animation-name: du-cl; }
+@keyframes du-ck { 0%, 27% { opacity: 0; transform: scale(.6) } 30%, 97% { opacity: 1; transform: none } 100% { opacity: 0 } }
+@keyframes du-ce { 0%, 31% { opacity: 0; transform: scale(.6) } 34%, 60% { opacity: 1; transform: none } 64%, 100% { opacity: 0 } }
+@keyframes du-cl { 0%, 51% { opacity: 0; transform: scale(.6) } 54%, 97% { opacity: 1; transform: none } 100% { opacity: 0 } }
+.du-arrow { display: inline-flex; justify-self: center; color: var(--muted); opacity: .4; animation: du-arrow var(--pa-t) infinite; } .du-arrow svg { width: 28px; height: 28px; }
+@keyframes du-arrow { 0%, 58% { opacity: .3; color: var(--muted) } 62%, 72% { opacity: 1; color: var(--olive) } 76%, 100% { opacity: .3; color: var(--muted) } }
+.du-bak { display: grid; justify-items: center; gap: 4px; padding: 14px 10px; border-radius: 16px; background: var(--card, #fff); border: 1px solid var(--line); text-align: center; }
+.du-bic { display: inline-flex; color: var(--olive-strong, var(--olive)); } .du-bic svg { width: 26px; height: 26px; }
+.du-bak b { font-size: var(--t-small); } .du-bak small { color: var(--muted); font-size: var(--t-cap); }
+.du-copy { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 4px 9px; border-radius: 8px; border: 1px solid var(--line-strong); font-size: var(--t-cap); background: var(--card, #fff); opacity: 0; animation: du-copy var(--pa-t) infinite; }
+.du-copy span { display: inline-flex; color: var(--olive-strong, var(--olive)); } .du-copy svg { width: 12px; height: 12px; }
+@keyframes du-copy { 0%, 64% { opacity: 0; transform: translateX(-30px) } 68%, 97% { opacity: 1; transform: none } 100% { opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { .du-group, .du-gh, .du-f, .du-chip, .du-arrow, .du-copy { animation: none !important; } .du-gh, .du-f, .du-chip, .du-copy { opacity: 1; } .du-f.f2 { opacity: .45; } .du-group { border-style: solid; border-color: var(--olive); } }
+@media (max-width: 760px) { .du-stage { grid-template-columns: minmax(0, 1fr); } .du-arrow { transform: rotate(90deg); } }
+.dup-bar > span:first-child { color: color-mix(in srgb, var(--warn) 72%, var(--ink)); }

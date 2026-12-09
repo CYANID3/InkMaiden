@@ -19,7 +19,7 @@ import uploads from './modules/uploads.js';
 import * as Q from './queue.js';
 import { welcome } from './welcome.js';
 import { agree } from './agree.js';
-import { showNews, newsFor } from './news.js';
+import { showNews, newsFrom } from './news.js';
 import * as UPD from './update.js';
 import * as GUIDE from './guide.js';
 const OFF_BY_DEFAULT = new Set(['openFolderAfterSave']);
@@ -337,11 +337,12 @@ async function start() {
   if (ctx.info.firstRun || unfinished) ctx.welcome();
   // 1.21.1: обновились на версию с заметными переменами - «Что изменилось» по шагам и просьба проверить настройки
   const prevV = cfg.lastVersion;
-  if (!ctx.info.firstRun && !unfinished && prevV && prevV !== ctx.info.version && newsFor(ctx.info.version) && !newsFor(prevV)) {
+  const NW = prevV ? newsFrom(prevV, ctx.info.version) : { list: [] };
+  if (!ctx.info.firstRun && !unfinished && prevV && prevV !== ctx.info.version && NW.list.length) {
     call('update_done').catch(() => {});
     await ctx.set('lastVersion', ctx.info.version).catch(() => {});
-    await ctx.set('checkSettings', ctx.info.version).catch(() => {}); attn();
-    showNews(ctx, ctx.info.version, () => show('settings'));
+    if (NW.settings) { await ctx.set('checkSettings', ctx.info.version).catch(() => {}); attn(); }
+    showNews(ctx, ctx.info.version, () => show('settings'), prevV);
   } else if (!ctx.info.firstRun && !unfinished) UPD.greet(ctx).catch(() => {}); // только что обновились - карточка в углу
   else ctx.set('lastVersion', ctx.info.version).catch(() => {});
   UPD.auto(ctx); // новая версия на GitHub - кнопка «Обновить до …» в верхней панели
