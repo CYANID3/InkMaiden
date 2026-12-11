@@ -1830,10 +1830,10 @@ dialog:has(.dups-dlg) { width: min(860px, 94vw); } .dups-dlg { width: auto; }
 .du-chip.extra { background: var(--warn-wash); color: color-mix(in srgb, var(--warn) 72%, var(--ink)); }
 .du-chip.lock { background: var(--fill-2, var(--fill)); color: var(--muted); }
 .du-lk { display: inline-flex; align-items: center; gap: 4px; } .du-lk span { display: inline-flex; } .du-lk svg { width: 11px; height: 11px; }
-.du-f.f1 { animation-name: du-f1; } .du-f.f2 { animation-name: du-f2; } .du-f.f3 { animation-name: du-f3; }
+.du-f.f1 { animation-name: du-f1; } .du-f.f2 { animation-name: du-f2; overflow: hidden; } .du-f.f3 { animation-name: du-f3; }
 @keyframes du-f1 { 0%, 3% { opacity: 0; transform: translateY(6px) } 6%, 97% { opacity: 1; transform: none } 26%, 97% { background: var(--olive-wash) } 100% { opacity: 0 } }
-@keyframes du-f2 { 0%, 8% { opacity: 0; transform: translateY(6px) } 11%, 60% { opacity: 1; transform: none } 66% { opacity: 0; transform: translateX(60px) scale(.9) } 67%, 100% { opacity: 0; height: 0; padding: 0 8px } }
-@keyframes du-f3 { 0%, 13% { opacity: 0; transform: translateY(6px) } 16%, 97% { opacity: 1; transform: none } 52%, 97% { opacity: .7 } 100% { opacity: 0 } }
+@keyframes du-f2 { 0%, 8% { opacity: 0; transform: translateY(6px); max-height: 64px; padding: 7px 8px } 11%, 60% { opacity: 1; transform: none; max-height: 64px; padding: 7px 8px } 66% { opacity: 0; transform: translateX(60px) scale(.9); max-height: 64px; padding: 7px 8px } 72%, 100% { opacity: 0; max-height: 0; padding: 0 8px } }
+@keyframes du-f3 { 0%, 13% { opacity: 0; transform: translateY(6px) } 16%, 49% { opacity: 1; transform: none } 52%, 97% { opacity: .7; transform: none } 100% { opacity: 0 } }
 .du-chip.keep { animation-name: du-ck; } .du-chip.extra { animation-name: du-ce; } .du-chip.lock { animation-name: du-cl; }
 @keyframes du-ck { 0%, 27% { opacity: 0; transform: scale(.6) } 30%, 97% { opacity: 1; transform: none } 100% { opacity: 0 } }
 @keyframes du-ce { 0%, 31% { opacity: 0; transform: scale(.6) } 34%, 60% { opacity: 1; transform: none } 64%, 100% { opacity: 0 } }
