@@ -4,6 +4,7 @@
 pub mod container;
 pub mod cover;
 pub mod edit;
+pub mod fb2epub;
 pub mod junk;
 pub mod links;
 pub mod meta;

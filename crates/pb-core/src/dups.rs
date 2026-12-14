@@ -25,6 +25,9 @@ pub struct Item {
     pub kept: bool,
     /// лежит в своей папке (Книги / Манга / Комиксы или папка библиотеки)
     pub home: bool,
+    /// 1.23: EPUB-копия, которую сделала программа, - имя исходного файла; пара «оригинал + копия» - не повтор
+    #[serde(skip)]
+    pub copy_of: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -81,6 +84,12 @@ fn digest(p: &std::path::Path) -> Option<u64> {
 }
 fn find_root(p: &mut [usize], i: usize) -> usize { let mut i = i; while p[i] != i { p[i] = p[p[i]]; i = p[i]; } i }
 
+/// одна - EPUB-копия другой, сделанная программой («Сделать EPUB»)
+fn copy_pair(a: &Item, b: &Item) -> bool {
+    let name = |r: &str| r.rsplit(['/', '\\']).next().unwrap_or(r).to_lowercase();
+    a.copy_of.as_deref().is_some_and(|s| s.to_lowercase() == name(&b.rel)) || b.copy_of.as_deref().is_some_and(|s| s.to_lowercase() == name(&a.rel))
+}
+
 pub fn find(items: Vec<Item>) -> Report {
     let n = items.len();
     let mut par: Vec<usize> = (0..n).collect();
@@ -104,7 +113,7 @@ pub fn find(items: Vec<Item>) -> Report {
         let arch = ARCH.contains(&it.format.as_str());
         if a.is_empty() && !arch && t.chars().count() < 12 { continue } // короткое название без автора - не повод сравнивать
         let key = format!("{a}|{t}");
-        if let Some(&j) = by_key.get(&key) { join(&mut par, j, i) } else { by_key.insert(key, i); }
+        if let Some(&j) = by_key.get(&key) { if !copy_pair(&items[i], &items[j]) { join(&mut par, j, i) } } else { by_key.insert(key, i); }
     }
     // 3. группы
     let mut groups: HashMap<usize, Vec<usize>> = HashMap::new();
@@ -140,6 +149,20 @@ pub fn find(items: Vec<Item>) -> Report {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn own_epub_copy_is_not_a_duplicate() {
+        let d = std::env::temp_dir().join(format!("pb-dups-copy-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let a = it(&d, "Книги/Лем - Солярис.fb2", b"fb2 text", "fb2", "Станислав Лем", "Солярис");
+        let mut b = it(&d, "Для другой читалки/Лем - Солярис.epub", b"epub bytes!", "epub", "Станислав Лем", "Солярис");
+        b.copy_of = Some("Лем - Солярис.fb2".into());
+        assert!(find(vec![a.clone(), b.clone()]).groups.is_empty());
+        // третья копия - уже повтор оригинала
+        let c = it(&d, "Загрузки/solaris.epub", b"other epub", "epub", "Станислав Лем", "Солярис");
+        assert_eq!(find(vec![a, b, c]).groups.len(), 1);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
     fn it(dir: &std::path::Path, rel: &str, body: &[u8], fmt: &str, author: &str, title: &str) -> Item {
         let p = dir.join(rel); std::fs::create_dir_all(p.parent().unwrap()).unwrap(); std::fs::write(&p, body).unwrap();
         Item { rel: rel.into(), path: p, size: body.len() as u64, format: fmt.into(), author: author.into(), title: title.into(), ..Default::default() }

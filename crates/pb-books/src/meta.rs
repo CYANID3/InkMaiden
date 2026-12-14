@@ -28,6 +28,9 @@ pub struct Meta {
     pub number: String,
     pub has_cover: bool,
     pub genres: Vec<String>,
+    /// 1.23: EPUB-копия, сделанная программой: имя исходного файла (meta inkmaiden:source)
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub source: String,
 }
 
 /// Из пути: «Автор\Серия\03. Название.fb2», «Автор - Название.fb2»
@@ -102,6 +105,7 @@ pub fn epub_meta(z: &ZipBook) -> Result<Meta, String> {
         m.author = text1(child(md, "creator"));
         m.genres = children(md, "subject").map(|g| text(&g)).filter(|g| !g.is_empty()).collect();
         let meta_named = |n: &str| children(md, "meta").find(|x| x.attribute("name") == Some(n));
+        if let Some(src) = meta_named("inkmaiden:source") { m.source = src.attribute("content").unwrap_or("").to_string(); }
         if let Some(sr) = meta_named("calibre:series") {
             m.series = sr.attribute("content").unwrap_or("").to_string();
             if let Some(si) = meta_named("calibre:series_index") {

@@ -44,6 +44,11 @@ pub fn analyze(data: &[u8]) -> Info {
     i
 }
 
+/// 1.23: можно ли встраивать шрифт в книгу: флаг лицензии в файле (OS/2 fsType); «запрещено» - нет, нет флага - да
+pub fn embeddable(data: &[u8]) -> bool {
+    ttf_parser::Face::parse(data, 0).map(|f| !matches!(f.permissions(), Some(ttf_parser::Permissions::Restricted))).unwrap_or(false)
+}
+
 /// 1.20: окно шрифта - какие наборы знаков в нём есть, чего нет, как он называется внутри
 #[derive(Serialize, Clone, Debug, Default)]
 pub struct Group { pub name: &'static str, pub total: usize, pub missing: String, pub important: bool }

@@ -1849,3 +1849,54 @@ dialog:has(.dups-dlg) { width: min(860px, 94vw); } .dups-dlg { width: auto; }
 @media (prefers-reduced-motion: reduce) { .du-group, .du-gh, .du-f, .du-chip, .du-arrow, .du-copy { animation: none !important; } .du-gh, .du-f, .du-chip, .du-copy { opacity: 1; } .du-f.f2 { opacity: .45; } .du-group { border-style: solid; border-color: var(--olive); } }
 @media (max-width: 760px) { .du-stage { grid-template-columns: minmax(0, 1fr); } .du-arrow { transform: rotate(90deg); } }
 .dup-bar > span:first-child { color: color-mix(in srgb, var(--warn) 72%, var(--ink)); }
+
+/* 1.23: «Сделать EPUB» */
+dialog:has(.epub-dlg) { width: min(660px, 94vw); } .epub-dlg { width: auto; }
+.epub-list { display: grid; gap: 4px; margin: 6px 0 4px; }
+.epub-list > div { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.epub-list > div > span:first-child { display: inline-flex; color: var(--muted); } .epub-list svg { width: 15px; height: 15px; }
+.epub-list .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.epub-list small { color: var(--muted); font-size: var(--t-cap); white-space: nowrap; }
+.epub-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); }
+.epub-row b { font-weight: 500; } .epub-row small { display: block; color: var(--muted); font-size: var(--t-cap); margin-top: 2px; overflow-wrap: anywhere; }
+.epub-res { display: grid; max-height: 52vh; overflow: auto; }
+.epub-ri { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+.epub-ri b { font-weight: 500; overflow-wrap: anywhere; } .epub-ri small { display: block; color: var(--muted); font-size: var(--t-cap); margin-top: 2px; }
+.insp-epub { width: 100%; }
+.epub-have { display: grid; gap: 8px; padding: 10px 12px; border-radius: var(--r-2); background: var(--fill); }
+.epub-have small { display: block; color: var(--muted); font-size: var(--t-cap); overflow-wrap: anywhere; }
+.epub-have .row { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 620px) { .epub-row { grid-template-columns: minmax(0, 1fr); } }
+.epub-ri .chip.err { background: color-mix(in srgb, var(--err) 14%, transparent); color: var(--err); }
+
+/* 1.23: анимация «Сделать EPUB» */
+.pa-epub { --pa-t: 21s; }
+.pa-epub .pa-step.s1 { animation-name: pf-s1; } .pa-epub .pa-step.s2 { animation-name: pf-s2; } .pa-epub .pa-step.s3 { animation-name: pf-s3; } .pa-epub .pa-step.s4 { animation-name: pf-s4; }
+.ep-stage { display: grid; grid-template-columns: minmax(0, 1fr) 128px minmax(0, 1fr) 88px; gap: 12px; align-items: center; margin: 18px 22px 6px; }
+.ep-src, .ep-out { display: grid; gap: 8px; padding: 12px 14px; border-radius: 14px; background: var(--card, #fff); border: 1px solid var(--line); min-width: 0; }
+.ep-out { border-style: dashed; animation: ep-out var(--pa-t) infinite; }
+@keyframes ep-out { 0%, 49% { border-style: dashed; border-color: var(--line-strong) } 53%, 97% { border-style: solid; border-color: var(--olive) } 100% { border-style: dashed; border-color: var(--line-strong) } }
+.ep-cap { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-cap); color: var(--muted); } .ep-cap span { display: inline-flex; } .ep-cap svg { width: 14px; height: 14px; }
+.ep-file { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; align-items: center; padding: 7px 9px; border-radius: 9px; background: var(--fill); }
+.ep-file > span:first-child { display: inline-flex; color: var(--muted); } .ep-file svg { width: 16px; height: 16px; }
+.ep-file b { display: block; font-weight: 500; font-size: var(--t-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ep-file small { color: var(--muted); font-size: var(--t-cap); }
+.ep-src .ep-file { animation: ep-src var(--pa-t) infinite; }
+@keyframes ep-src { 0%, 2% { opacity: 0; transform: translateY(6px) } 5%, 97% { opacity: 1; transform: none } 25%, 50% { background: var(--olive-wash) } 100% { opacity: 0 } }
+.ep-same { color: var(--muted); font-size: var(--t-cap); opacity: 0; animation: ep-same var(--pa-t) infinite; }
+@keyframes ep-same { 0%, 54% { opacity: 0 } 58%, 97% { opacity: 1 } 100% { opacity: 0 } }
+.ep-mid { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.ep-part { font-size: 11.5px; padding: 1px 8px; border-radius: 99px; background: var(--olive-wash); color: var(--olive-strong, var(--olive)); opacity: 0; animation: var(--pa-t) infinite; }
+.ep-part.p1 { animation-name: ep-p1; } .ep-part.p2 { animation-name: ep-p2; } .ep-part.p3 { animation-name: ep-p3; } .ep-part.p4 { animation-name: ep-p4; }
+@keyframes ep-p1 { 0%, 27% { opacity: 0; transform: translateX(-14px) } 30%, 49% { opacity: 1; transform: none } 54%, 100% { opacity: 0; transform: translateX(24px) } }
+@keyframes ep-p2 { 0%, 31% { opacity: 0; transform: translateX(-14px) } 34%, 49% { opacity: 1; transform: none } 54%, 100% { opacity: 0; transform: translateX(24px) } }
+@keyframes ep-p3 { 0%, 35% { opacity: 0; transform: translateX(-14px) } 38%, 49% { opacity: 1; transform: none } 54%, 100% { opacity: 0; transform: translateX(24px) } }
+@keyframes ep-p4 { 0%, 39% { opacity: 0; transform: translateX(-14px) } 42%, 49% { opacity: 1; transform: none } 54%, 100% { opacity: 0; transform: translateX(24px) } }
+.ep-arrow { flex-basis: 100%; display: inline-flex; justify-content: center; color: var(--muted); opacity: .35; animation: ep-arrow var(--pa-t) infinite; } .ep-arrow svg { width: 26px; height: 26px; }
+@keyframes ep-arrow { 0%, 26% { opacity: .3; color: var(--muted) } 30%, 52% { opacity: 1; color: var(--olive) } 56%, 100% { opacity: .3; color: var(--muted) } }
+.ep-new { opacity: 0; animation: ep-new var(--pa-t) infinite; }
+@keyframes ep-new { 0%, 50% { opacity: 0; transform: translateX(-24px) } 54%, 97% { opacity: 1; transform: none } 76%, 97% { background: var(--olive-wash) } 100% { opacity: 0 } }
+.ep-dev { display: grid; justify-items: center; gap: 4px; color: var(--muted); opacity: .35; animation: ep-dev var(--pa-t) infinite; }
+.ep-dev span { display: inline-flex; } .ep-dev svg { width: 34px; height: 34px; } .ep-dev small { font-size: var(--t-cap); text-align: center; }
+@keyframes ep-dev { 0%, 74% { opacity: .3; color: var(--muted) } 78%, 97% { opacity: 1; color: var(--olive-strong, var(--olive)) } 100% { opacity: .3 } }
+@media (prefers-reduced-motion: reduce) { .ep-out, .ep-src .ep-file, .ep-same, .ep-part, .ep-arrow, .ep-new, .ep-dev { animation: none !important; opacity: 1; } .ep-out { border-style: solid; border-color: var(--olive); } }
+@media (max-width: 760px) { .ep-stage { grid-template-columns: minmax(0, 1fr); } .ep-arrow { transform: rotate(90deg); } }

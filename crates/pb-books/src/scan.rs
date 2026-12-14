@@ -79,7 +79,7 @@ fn read_book(root: &Path, p: PathBuf, fmt: Format) -> Book {
         Err(e) => (Meta::default(), Some(format!("не читается: {e}"))),
     };
     let pick = |a: &str, b: &str| if a.trim().is_empty() { b.to_string() } else { a.trim().to_string() };
-    let meta = Meta { author: pick(&m.author, &pm.author), title: pick(&m.title, &pm.title), series: pick(&m.series, &pm.series), number: pick(&m.number, &pm.number), has_cover: m.has_cover, genres: m.genres };
+    let meta = Meta { author: pick(&m.author, &pm.author), title: pick(&m.title, &pm.title), series: pick(&m.series, &pm.series), number: pick(&m.number, &pm.number), has_cover: m.has_cover, genres: m.genres, source: m.source };
     Book { path: p, rel, format: fmt, size, meta, error }
 }
 

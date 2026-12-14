@@ -14,6 +14,8 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
 pub const LIBRARY: &str = "Библиотека";
+/// 1.23: EPUB-копии книг для другой читалки (в библиотеке, рядом с «Книгами»)
+pub const EPUB: &str = "Для другой читалки";
 pub const READERS: &str = "Читалки";
 pub const BACKUPS: &str = "Бэкапы";
 pub const SERVICE: &str = "Служебное";

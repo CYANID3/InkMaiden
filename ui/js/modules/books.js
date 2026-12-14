@@ -15,8 +15,9 @@ import { optRow, ctlRow } from '../help.js';
 import { epubFromPage, fb2FromPage, makeEditable, editCmd, editState } from '../textedit.js';
 import * as Q from '../queue.js';
 import { dupsDialog } from '../dups.js';
+import { epubAsk, epubDone, canEpub } from '../convert.js';
 
-const DEF = { root: '', scope: '', groupBy: 'dirs', skipDone: true, txt: true, niceNames: true, inPlaceNames: 'keep', outNames: {}, covers: true, replace: false, unlink: true, style: 'Табло', bySeries: true, categories: null, overrides: {}, images: {}, looks: {}, libFrom: '', libAsked: false };
+const DEF = { root: '', scope: '', groupBy: 'dirs', skipDone: true, txt: true, niceNames: true, inPlaceNames: 'keep', outNames: {}, covers: true, replace: false, unlink: true, style: 'Табло', bySeries: true, categories: null, overrides: {}, images: {}, looks: {}, libFrom: '', libAsked: false, epubOpts: { where: 'dir', font: '', cover: true } };
 let C, S, root, unsub = [];
 
 const cfg = () => ({ style: S.style, bySeries: S.bySeries, categories: S.categories, overrides: S.overrides });
@@ -165,6 +166,7 @@ const skipped = () => { const e = Object.entries(S.skipped || {}); const n = e.r
 function progress() {
   if (S.busy === 'scan') return S.scanP && S.scanP.total ? S.scanP.done / S.scanP.total : -1;
   if (S.busy === 'run') { const n = Object.values(S.status).filter(x => x.ok != null).length; return n / Math.max(1, S.runTotal || 1); }
+  if (S.busy === 'epub') return (S.epubN || 0) / Math.max(1, S.runTotal || 1);
   return null;
 }
 function summary() {
@@ -426,7 +428,8 @@ function listPanel() {
       h('div', {}, h('b', {}, `${ng} ${plural(ng, 'книга', 'книги', 'книг')} в нескольких копиях`), h('small', {}, 'Программа покажет группы и сама отметит лишнее. Лишнее уйдёт в корзину - оттуда можно вернуть.')),
       h('span', { class: 'grow' }), h('button', { class: 'btn primary', onclick: showDups }, 'Разобрать повторы…')) : null,
     picked.length ? selBar({ count: picked.length, bytes: picked.reduce((a, it) => a + (it.size || 0), 0), onClear: () => { sel.clear(); render(); },
-      actions: [h('button', { class: 'btn quiet', disabled: !!S.busy, title: 'Подготовить только выбранные (даже если они уже готовы), прямо в библиотеке', onclick: () => run({ list: picked }) }, h('span', { html: icon('wand') }), `Подготовить (${picked.length})`)] }) : null,
+      actions: [h('button', { class: 'btn quiet', disabled: !!S.busy, title: 'Подготовить только выбранные (даже если они уже готовы), прямо в библиотеке', onclick: () => run({ list: picked }) }, h('span', { html: icon('wand') }), `Подготовить (${picked.length})`),
+        picked.some(canEpub) ? h('button', { class: 'btn quiet', disabled: !!S.busy, title: 'Сделать копии в EPUB - например, для другой читалки. Ваши файлы не меняются.', onclick: () => makeEpub(picked) }, h('span', { html: icon('books') }), `Сделать EPUB (${picked.filter(canEpub).length})`) : null] }) : null,
     h('div', { class: 'blist ready-list', role: 'listbox', 'aria-label': 'Книги' },
       rows.length && S.groupBy === 'grid' ? h('div', { class: 'btiles' }, rows.slice(0, lim).map(bookTile))
       : rows.length && dirsOn() ? bookTree(rows, bookRow, sel, multi, RL)
@@ -453,7 +456,8 @@ function listPanel() {
           tags: [dupOf(it) ? (() => { const t = st2('dup', 'Эта книга есть в библиотеке ещё раз - нажмите, чтобы разобрать повторы', `Повтор · ${dupOf(it).n}`); t.onclick = e => { e.stopPropagation(); showDups(); }; return t; })() : null, ...tags(it).childNodes].filter(Boolean),
           menu: [{ label: 'Открыть книгу', onClick: () => openBook(it.index) },
             { label: 'Показать в папке', hint: 'ваш файл в проводнике', onClick: () => openPath(`${S.root}/${it.rel}`.replace(/\//g, '\\')).catch(e => toast(String(e))) },
-            it.error ? null : { label: 'Подготовить только её', hint: 'заново, даже если уже готова', onClick: () => run({ list: [it] }) }].filter(Boolean),
+            it.error ? null : { label: 'Подготовить только её', hint: 'заново, даже если уже готова', onClick: () => run({ list: [it] }) },
+            canEpub(it) ? { label: 'Сделать EPUB', hint: 'копия для другой читалки', onClick: () => makeEpub([it]) } : null].filter(Boolean),
           onToggle: () => { sel.has(it.index) ? sel.delete(it.index) : sel.add(it.index); render(); },
           onClick: () => select(it.index), onOpen: () => openBook(it.index) });
         el.dataset.i = it.index; return el; }
@@ -627,9 +631,11 @@ function inspector() {
     k === 'reader' ? h('p', { class: 'hint', style: { margin: 0 } }, `Уже на читалке (${d.readerDirs.books}). Изменили книгу - подготовьте снова, и при записи она заменит прежнюю.`) : null,
     r && r.onReader === 'diff' && k === 'ready' ? h('p', { class: 'hint', style: { margin: 0 } }, 'На читалке другая версия этой книги - при записи она заменится.') : null,
     main ? h('div', { class: 'insp-main' }, main) : null,
+    canEpub(it) ? epubBox(it) : null,
     h('div', { class: 'insp-btns' }, h('span', { class: 'grow' }),
       menuButton('', [{ label: 'Показать в папке', hint: 'ваш файл в проводнике', onClick: () => openPath(`${S.root}/${it.rel}`.replace(/\//g, '\\')).catch(e => toast(String(e))) },
-        it.error ? null : { label: 'Подготовить заново', hint: 'даже если уже готова', onClick: () => run({ list: [it] }) }].filter(Boolean), { cls: 'quiet icon-only', icon: 'more', title: 'Ещё' })),
+        it.error ? null : { label: 'Подготовить заново', hint: 'даже если уже готова', onClick: () => run({ list: [it] }) },
+        canEpub(it) ? { label: 'Сделать EPUB', hint: 'копия для другой читалки', onClick: () => makeEpub([it]) } : null].filter(Boolean), { cls: 'quiet icon-only', icon: 'more', title: 'Ещё' })),
     big,
     it.error ? null : coverPicker(it));
 }
@@ -685,9 +691,11 @@ function actions() {
   const saveFirst = !S.items.length || fresh().length > 0;
   return h('div', { class: 'actions' },
     outLine(outDir(), 'Папка библиотеки'),
+    S.busy === 'epub' ? h('div', { class: 'run-prog' }, h('small', {}, `EPUB: ${S.epubN || 0} из ${S.runTotal}`),
+      h('div', { class: 'progress' }, h('i', { style: { width: `${100 * progress()}%` } }))) : null,
     S.busy === 'run' ? h('div', { class: 'run-prog' }, h('small', {}, `${Object.values(S.status).filter(x => x.ok != null).length} из ${S.runTotal}`),
       h('div', { class: 'progress' }, h('i', { style: { width: `${100 * progress()}%` } }))) : null,
-    S.busy === 'run' ? h('button', { class: 'btn', onclick: () => { S.stop = true; } }, 'Остановить')
+    S.busy === 'run' || S.busy === 'epub' ? h('button', { class: 'btn', onclick: () => { S.stop = true; } }, 'Остановить')
       : h('button', { class: 'btn', disabled: !!S.busy, onclick: run, title: S.scope ? `Только книги из подпапки ${S.scope}` : null }, h('span', { html: icon('wand') }), S.scope ? `Подготовить «${S.scope.split('/').pop()}»` : 'Подготовить'),
     lock(queueButton(C, { word: ['книга', 'книги', 'книг'], plan: queuePlan, send: queueSend }), !!S.busy));
 }
@@ -924,7 +932,7 @@ async function scan(path, quiet) {
   // правки книг (название, автор, текст) переживают «Обновить» той же папки - переносятся по пути книги
   const keep = path === S.root ? new Map((S.items || []).filter(i => S.ed[i.index]).map(i => [i.rel, S.ed[i.index]])) : new Map();
   const selRel = path === S.root && S.items && S.items[S.sel] ? S.items[S.sel].rel : null, wasPicked = !!S.picked;
-  Object.assign(S, { root: path, busy: 'scan', gen: (S.gen || 0) + 1, scanP: null, ed: {}, status: {}, sel: -1, own: {}, ownQ: [], _lim: {} });
+  Object.assign(S, { root: path, busy: 'scan', gen: (S.gen || 0) + 1, scanP: null, ed: {}, status: {}, sel: -1, own: {}, ownQ: [], _lim: {}, epubs: {} });
   S.thumbs.clear(); render();
   try {
     const r = await call('books_scan', { args: { path, txt: S.txt } });
@@ -1086,6 +1094,61 @@ async function run({ onlyNew = false, list = null } = {}) {
   S.busy = false; render(); refreshReady();
   toast(!ok && skip && !fail ? `Готовить нечего: ${skip} ${plural(skip, 'книга уже готова', 'книги уже готовы', 'книг уже готовы')}, правок и новых нет` : `Подготовлено ${ok} ${plural(ok, 'книга', 'книги', 'книг')}${skip ? `, уже готовых пропущено ${skip}` : ''}${fail ? `, с ошибками ${fail}` : ''}${links ? `. Ссылки на сайты (${links}) теперь обычный текст - на читалке они всё равно не открываются` : ''}${stopped ? ', остановлено' : ''}`);
   if (ok && C.behavior('openFolderAfterSave')) openPath(out).catch(() => {});
+}
+
+/* ================================================================ 1.23: «Сделать EPUB» - копия для другой читалки */
+/** имя копии: «Автор — Название», как у готовых книг; без названия - имя файла */
+const epubName = it => { const n = niceName(it); return n ? n.slice(0, -extOf(it).length) : String(it.name).replace(/(\.fb2)?\.(zip|fb2|txt)$/i, ''); };
+/** есть ли уже копия: undefined - ещё не искали, 'wait' - ищу, null - нет, иначе { path, name, bytes } */
+function epubOf(it) {
+  S.epubs = S.epubs || {};
+  const k = imgKey(it);
+  if (S.epubs[k] === undefined) {
+    S.epubs[k] = 'wait';
+    call('books_epub_find', { index: it.index, name: epubName(it) }).then(r => { S.epubs[k] = r || null; }).catch(() => { S.epubs[k] = null; }).finally(() => { if (S.picked && S.items[S.sel] === it) render(); });
+  }
+  return S.epubs[k];
+}
+function epubBox(it) {
+  const e = epubOf(it);
+  if (e === 'wait') return null;
+  if (!e) return h('button', { class: 'btn insp-epub', disabled: !!S.busy, title: 'Копия книги в EPUB - например, для другой читалки. Ваш файл не меняется.', onclick: () => makeEpub([it]) }, h('span', { html: icon('books') }), 'Сделать EPUB');
+  const dir = e.path.replace(/[\\/][^\\/]+$/, '');
+  return h('div', { class: 'epub-have' },
+    h('div', {}, h('b', {}, 'EPUB-копия готова'), h('small', { title: e.path }, `${dir.split(/[\\/]/).pop()} · ${e.name} · ${size(e.bytes)}`)),
+    h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => openPath(dir).catch(er => toast(String(er))) }, 'Показать в папке'),
+      h('button', { class: 'btn quiet sm', disabled: !!S.busy, onclick: () => makeEpub([it]) }, 'Сделать заново')));
+}
+async function makeEpub(list) {
+  const todo = list.filter(canEpub), skipped = list.length - todo.length;
+  if (!todo.length) { toast('Эти книги в EPUB не переводятся: они уже EPUB или в другом формате'); return; }
+  const o = await epubAsk({ list: todo, skipped, dir: (C.info.lib || {}).epub || 'Для другой читалки', opts: S.epubOpts, title: it => book(it).title || it.name });
+  if (!o) return;
+  S.epubOpts = { where: o.where, font: o.font, cover: o.cover }; save();
+  S.busy = 'epub'; S.stop = false; S.epubN = 0; S.runTotal = todo.length; render();
+  const { W, H } = screen(), cv = document.createElement('canvas'), res = [];
+  for (const it of todo) {
+    if (S.stop) break;
+    S.status[it.index] = { text: 'делаю EPUB…' }; later();
+    try {
+      // обложка: своя картинка из программы, своя в книге - как есть, иначе нарисованная (если просили)
+      let cover = null;
+      const p = plan(it);
+      if (o.cover && p === 'image') { const e = S.ed[it.index] || {}; const src = e.image || await call('read_image', { path: imgPath(it) }).then(r => `data:${r.mime};base64,${r.data}`); cover = await imageJpeg(src, W, H, false); }
+      else if (o.cover && !it.hasCover) { const b = book(it), look = CV.resolve(b, cfg(), false); cover = CV.jpeg(CV.draw(b, look.style, look.color, W, H, false, cv)); }
+      const r = await call('books_to_epub', { args: { index: it.index, beside: o.where === 'beside', name: epubName(it), cover, font_family: o.fontFam || '', fonts: o.fontFiles || [] } });
+      res.push(Object.assign({ ok: true }, r));
+      (S.epubs = S.epubs || {})[imgKey(it)] = { path: r.path, name: r.name, bytes: r.bytes };
+    } catch (e) { res.push({ ok: false, title: book(it).title || it.name, error: String(e.message || e) }); }
+    delete S.status[it.index]; S.epubN++; later();
+    await new Promise(r => setTimeout(r)); // дать окну перерисоваться
+  }
+  const stopped = S.stop;
+  if (list.length > 1 && S.srcSel) { S.srcSel.clear(); S.srcMulti = false; }
+  S.busy = false; render();
+  await epubDone(res, { stopped, dir: o.where === 'dir' ? (C.info.lib || {}).epub : null });
+  // рядом с книгой - копии появились в библиотеке: перечитать папку (место в списке и выбор сохраняются)
+  if (o.where === 'beside' && res.some(r => r.ok)) { S.epubs = {}; await scan(S.root, true); }
 }
 
 /* ================================================================ категории */

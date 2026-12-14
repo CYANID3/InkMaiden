@@ -47,7 +47,7 @@ pub async fn reader_dups(app: tauri::State<'_, App>, id: String) -> Result<Repor
             let author = inf.map(|i| i.author.trim().to_string()).filter(|a| !a.is_empty() && !arch).unwrap_or(fa);
             let top = rel.split('/').next().unwrap_or("").to_lowercase();
             Item { path: root.join(&rel), size, cover: inf.map(|i| i.cover).unwrap_or(false), progress: inf.and_then(|i| i.progress),
-                kept: is_kept(&rel, &keep), home: rel.contains('/') && HOME.contains(&top.as_str()), rel, format, author, title }
+                kept: is_kept(&rel, &keep), home: rel.contains('/') && HOME.contains(&top.as_str()), rel, format, author, title, copy_of: None }
         }).collect();
         Ok(find(items))
     }).await.map_err(|e| e.to_string())?
@@ -92,7 +92,7 @@ pub async fn library_dups(app: tauri::State<'_, App>, kind: String, root: String
         let items: Vec<Item> = if kind == "books" {
             cached.unwrap_or_else(|| pb_books::scan::scan(&r, true).books).into_iter().filter(|b| b.error.is_none()).map(|b| Item {
                 format: format_of(&b.rel), author: b.meta.author.clone(), title: b.meta.title.clone(), cover: b.meta.has_cover,
-                home: true, size: b.size, rel: b.rel, path: b.path, ..Default::default() }).collect()
+                copy_of: Some(b.meta.source.clone()).filter(|s| !s.is_empty()), home: true, size: b.size, rel: b.rel, path: b.path, ..Default::default() }).collect()
         } else {
             let exts: Vec<String> = ARCH.iter().chain(["pdf"].iter()).map(|s| s.to_string()).collect();
             crate::files::reader_walk(&r, &exts).into_iter().map(|(rel, size, _)| Item {

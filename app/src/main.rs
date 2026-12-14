@@ -10,6 +10,7 @@ mod update;
 mod books;
 mod library;
 mod layout;
+mod convert;
 mod dups;
 mod backups;
 mod comics;
@@ -106,7 +107,7 @@ fn app_info(app: tauri::State<App>) -> Value {
     json!({
         "version": env!("CARGO_PKG_VERSION"),
         // 1.21: папки программы - окно берёт их отсюда, а не собирает само
-        "lib": { "books": lib.join("Книги"), "manga": lib.join("Манга"), "comics": lib.join("Комиксы"), "fonts": lib.join("Шрифты") },
+        "lib": { "books": lib.join("Книги"), "manga": lib.join("Манга"), "comics": lib.join("Комиксы"), "fonts": lib.join("Шрифты"), "epub": crate::convert::epub_dir(&app) },
         "backups": app.root.join(layout::BACKUPS), "readersDir": app.root.join(layout::READERS), "service": app.root.join(layout::SERVICE),
         "models": app.models.list.iter().map(|m| json!({ "code": m.code, "name": m.name, "year": m.year, "display": m.display, "inches": m.inches,
             "width": m.width, "height": m.height, "color": m.color, "ppi": m.ppi(), "colorPpi": m.color_ppi, "body": m.body_mm })).collect::<Vec<_>>(),
@@ -242,7 +243,7 @@ fn main() {
             books::books_scan, books::books_process, books::books_done,
             desktop::desktop_read, desktop::desktop_apply, desktop::desktop_backups, desktop::desktop_restore, desktop::desktop_icon_save,
             books::books_cover, books::books_parts, books::books_part, books::books_render_part, books::books_check_part,
-            comics::comics_scan, comics::comics_mode_opt, comics::comics_names, comics::comics_use, comics::comics_done, comics::comics_name_samples, comics::comics_preview, comics::comics_cover, dups::reader_dups, dups::reader_dups_remove, dups::library_dups, dups::library_dups_remove,
+            comics::comics_scan, comics::comics_mode_opt, comics::comics_names, comics::comics_use, comics::comics_done, comics::comics_name_samples, comics::comics_preview, comics::comics_cover, convert::books_to_epub, convert::books_epub_find, dups::reader_dups, dups::reader_dups_remove, dups::library_dups, dups::library_dups_remove,
             library::library_add, library::library_count, fonts::fonts_coverage, files::reader_files, layout::layout_info, layout::backups_delete, devices::reader_tidy_plan, devices::reader_tidy_apply, comics::comics_mode_estimates,
             comics::comics_volume_estimate, comics::comics_estimate_all, comics::comics_run, comics::comics_compare,
         ])
