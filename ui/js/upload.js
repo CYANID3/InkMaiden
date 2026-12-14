@@ -105,6 +105,7 @@ export async function tidyFlow(ctx, after) {
       // откуда переезжает: верхняя папка → сколько файлов и куда
       const src = new Map();
       for (const m of p.moves) { const top = m.from.includes('/') ? m.from.split('/')[0] : ''; const x = src.get(top) || { n: 0, to: new Set() }; x.n++; x.to.add(m.to.split('/')[0]); src.set(top, x); }
+      const dl = box.closest('dialog'), st = dl ? dl.scrollTop : 0; // перерисовка не должна возвращать окно к началу
       box.replaceChildren(...[
         h('h2', {}, `Порядок на «${d.name}»`),
         h('p', { class: 'hint', style: { margin: 0 } }, p.moves.length ? `Перенесу ${p.moves.length} ${plural(p.moves.length, 'файл', 'файла', 'файлов')} внутри читалки, ничего не удаляя. Программа поправит и базу библиотеки читалки, чтобы место чтения и закладки остались.` : 'Переносить нечего - всё на своих местах.'),
@@ -119,6 +120,7 @@ export async function tidyFlow(ctx, after) {
         h('p', { class: 'hint', style: { margin: 0 } }, 'Перед этим закройте книгу на читалке. После - «Безопасно извлечь» и подождите, пока читалка обновит библиотеку.'),
         h('div', { class: 'dlg-foot' }, h('button', { class: 'btn', onclick: () => close(false) }, 'Не сейчас'),
           h('button', { class: 'btn primary', disabled: !p.moves.length, onclick: () => close(true) }, `Разложить по папкам (${p.moves.length})`))].filter(x => x != null));
+      if (dl && st) dl.scrollTop = st;
     };
     draw();
     return box;

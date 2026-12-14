@@ -29,6 +29,11 @@ export async function dupsDialog(opts) {
       const G = R.groups.map((g, gi) => [g, gi]).filter(([g]) => f === 'all' || g.kind === f);
       const P = picked(), bytes = P.reduce((a, x) => a + (x.size || 0), 0);
       const cnt = k => R.groups.filter(g => k === 'all' || g.kind === k).length;
+      // полная перерисовка: место в списке и фокус сохраняем, иначе список прыгает к началу (сменили отбор - тогда с начала)
+      const old = box.querySelector('.dups-list'), top = old && box.dataset.f === f ? old.scrollTop : 0;
+      const fa = document.activeElement && box.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
+      box.dataset.f = f;
+      const dl = box.closest('dialog'), dst = dl ? dl.scrollTop : 0;
       box.replaceChildren(...[
         h('h2', {}, opts.title),
         R.groups.length ? h('p', { class: 'hint', style: { margin: '-4px 0 0' } }, `${R.groups.length} ${plural(R.groups.length, 'книга', 'книги', 'книг')} в нескольких копиях · отмечено лишнее: ${P.length} ${plural(P.length, 'файл', 'файла', 'файлов')}, ${size(bytes)}`) : null,
@@ -41,6 +46,9 @@ export async function dupsDialog(opts) {
           h('button', { class: 'btn', onclick: () => close() }, 'Закрыть'),
           R.groups.length ? h('button', { class: 'btn primary', disabled: !P.length || busyRm, onclick: rm }, h('span', { html: icon('trash') }),
             busyRm ? 'Убираю…' : `Убрать лишние (${P.length} ${plural(P.length, 'файл', 'файла', 'файлов')}, ${size(bytes)})`) : null)].filter(x => x != null));
+      const nl = box.querySelector('.dups-list'); if (nl && top) nl.scrollTop = top;
+      if (dl && dst) dl.scrollTop = dst;
+      if (fa) { const el = [...box.querySelectorAll('[aria-label]')].find(x => x.getAttribute('aria-label') === fa); if (el) el.focus({ preventScroll: true }); }
     };
     const group = (g, gi) => {
       const m = marks.get(gi);
