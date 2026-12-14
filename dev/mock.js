@@ -135,7 +135,8 @@ const state = () => ({ devices: devices.map(json), unknown, scanned, local: loca
 const dev = id => { const d = devices.find(x => x.id === id); if (!d) throw new Error('Такой читалки нет'); return d; };
 
 /* ---------------------------------------------------------------- книги */
-const mockGone = new Set(); // 1.22: убранные повторы
+const mockGone = new Set();
+const mockEpubs = new Map(); // 1.23: сделанные EPUB-копии // 1.22: убранные повторы
 const BOOKS = [
   ['Фантастика/Лем/Солярис.fb2', 'FB2', 'Станислав Лем', 'Солярис', '', null, false, ['sf']],
   ['Фантастика/Стругацкие/Пикник на обочине.epub', 'EPUB', 'Аркадий и Борис Стругацкие', 'Пикник на обочине', 'Мир Полудня', 7, true, ['sf_social']],
@@ -171,9 +172,9 @@ export async function call(cmd, a = {}) {
   (globalThis.__mockArgs ||= []).push([cmd, a]);
   await wait(30);
   switch (cmd) {
-    case 'app_info': return { version: '1.22.2', models: MODELS, modelsSource: 'встроенный справочник', modelErrors: [], modes: D.info.modes, templates: D.info.templates,
+    case 'app_info': return { version: '1.23.0', models: MODELS, modelsSource: 'встроенный справочник', modelErrors: [], modes: D.info.modes, templates: D.info.templates,
       config: structuredClone(config), root: ROOT, beside: true,
-      lib: { books: `${ROOT}\\Библиотека\\Книги`, manga: `${ROOT}\\Библиотека\\Манга`, comics: `${ROOT}\\Библиотека\\Комиксы`, fonts: `${ROOT}\\Библиотека\\Шрифты` },
+      lib: { books: `${ROOT}\\Библиотека\\Книги`, manga: `${ROOT}\\Библиотека\\Манга`, comics: `${ROOT}\\Библиотека\\Комиксы`, fonts: `${ROOT}\\Библиотека\\Шрифты`, epub: ((config.paths || {}).out || {}).epub || `${ROOT}\\Библиотека\\Для другой читалки` },
       backups: `${ROOT}\\Бэкапы`, readersDir: `${ROOT}\\Читалки`, service: `${ROOT}\\Служебное`, firstRun: scene === 'welcome' || scene === 'fresh', configBroken: null };
     case 'config_set': config[a.key] = structuredClone(a.value); return null;
     case 'config_reset': config = {}; return null;
@@ -218,7 +219,7 @@ export async function call(cmd, a = {}) {
     case 'window_ready': return null;
     case 'update_done': return location.search.includes('updated');
     case 'update_check': { await wait(300); const newer = location.search.includes('upd');
-      return { current: '1.22.2', latest: newer ? '1.19.34' : '1.19.33', newer, title: newer ? '1.19.34' : '1.19.33', page: 'https://github.com/CYANID3/InkMaiden/releases',
+      return { current: '1.23.0', latest: newer ? '1.19.34' : '1.19.33', newer, title: newer ? '1.19.34' : '1.19.33', page: 'https://github.com/CYANID3/InkMaiden/releases',
         notes: newer ? '<img width="3200" height="1800" alt="image"\nsrc="https://github.com/user-attachments/assets/x" />\n\n![InkMaiden](https://example.com/a.png)\n\n## Главное с версии 1.19.27\n\n- **Быстрее** списки манги.\n- Новая сводка в «На читалку».\n\n**Как поставить:** скачайте `InkMaiden.exe` ниже и запустите.' : '',
         asset: { name: 'InkMaiden.exe', size: 17082880, url: 'https://github.com/CYANID3/InkMaiden/releases/download/1.19.23/InkMaiden.exe', digest: null } }; }
     case 'update_install': { for (let i = 1; i <= 10; i++) { await wait(120); emit('update://progress', { done: a.asset.size * i / 10, total: a.asset.size }); } throw 'Тестовый режим: файл программы не заменяется.'; }
@@ -386,6 +387,13 @@ export async function call(cmd, a = {}) {
       return [];
       })());
     }
+    case 'books_to_epub': { await wait(250); const b = books[a.args.index]; if (!b || !/^(fb2|fb2\.zip|txt)$/.test(b.fmt)) throw new Error('Этот формат в EPUB не переводится');
+      if (scene === 'epubfail' && b.fmt === 'txt') throw new Error('Книга не читается: файл повреждён');
+      const dir = a.args.beside ? `${ROOT}\\Библиотека\\Книги` : `${ROOT}\\Библиотека\\Для другой читалки`, name = a.args.name + '.epub', path = `${dir}\\${name}`;
+      const replaced = mockEpubs.has(a.args.index); mockEpubs.set(a.args.index, { path, name, bytes: Math.round(b.size * 1.1), at: 1765700000 });
+      return { path, name, bytes: Math.round(b.size * 1.1), replaced, chapters: b.fmt === 'txt' ? 14 : 3 + (a.args.index % 30), notes: b.fmt === 'txt' ? 0 : a.args.index * 3 % 40, images: a.args.index % 3,
+        cover: !!(a.args.cover || b.hasCover), warnings: b.fmt === 'txt' ? ['главы нашлись по заголовкам: 14'] : [] }; }
+    case 'books_epub_find': await wait(60); return mockEpubs.get(a.index) || null;
     case 'books_process': if (a.args.skip_done && savedIdx.books.has(a.args.index)) return { skipped: true }; if (savedIdx.books.has(a.args.index)) bak.set(bookOut(a.args.index), Date.now() / 1000 | 0); saved.add(a.args.out); savedIdx.books.add(a.args.index); if (/\\Local\\/.test(a.args.out)) localFiles++; { const b = books[a.args.index], dir = b.rel.includes('/') ? b.rel.slice(0, b.rel.lastIndexOf('/') + 1) : ''; savedRel.set(a.args.index, a.args.name ? dir + a.args.name : b.rel.replace(/\.txt$/i, '.fb2')); } await wait(180); return { path: 'x', rel: bookOut(a.args.index), links: a.args.unlink ? (a.args.index % 3 === 1 ? 4 : 0) : 0, bytes: 1 };
 
     case 'comics_mode_opt': { const o = structuredClone(D.opts[optKey(a.reader, a.mode)]); o.reader = a.reader; return o; }

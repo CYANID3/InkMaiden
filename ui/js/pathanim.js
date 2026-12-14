@@ -321,3 +321,24 @@ export function dupsAnim() {
       h('div', { class: 'du-bak' }, h('span', { class: 'du-bic', html: icon('folder') }), h('b', {}, 'Бэкапы'), h('small', {}, 'на компьютере'), h('span', { class: 'du-copy' }, h('span', { html: icon('books') }), 'solaris.fb2'))));
   return reduced() ? fig : controls(fig, T_SEND);
 }
+
+/* 1.23: «Сделать EPUB»: книга FB2 в библиотеке → главы, сноски, картинки и обложка переносятся → копия EPUB
+   в папке «Для другой читалки» (оригинал на месте) → копию переносите на другую читалку */
+const EPUB = [
+  'Книга в FB2 лежит в библиотеке - её читает PocketBook',
+  '«Сделать EPUB»: главы, сноски, картинки и обложка переносятся',
+  'Копия EPUB - в папке «Для другой читалки», ваш файл не меняется',
+  'Скопируйте EPUB на другую читалку - откроется с оглавлением'];
+export function epubAnim() {
+  const fig = h('figure', { class: 'pathanim pa-epub', role: 'img', 'aria-label': EPUB.join('. ') },
+    h('div', { class: 'pa-steps', 'aria-hidden': 'true' }, EPUB.map((t, i) => h('span', { class: `pa-step s${i + 1}` }, h('span', { class: 'pa-tx' }, i < 3 ? h('i', {}) : h('i', { class: 'ok', html: icon('check') }), t)))),
+    h('div', { class: 'ep-stage', 'aria-hidden': 'true' },
+      h('div', { class: 'ep-src' }, h('span', { class: 'ep-cap' }, h('span', { html: icon('folder') }), 'Книги'),
+        h('div', { class: 'ep-file' }, h('span', { html: icon('books') }), h('span', {}, h('b', {}, 'Булгаков — Мастер и Маргарита'), h('small', {}, 'FB2 · 649 КБ'))),
+        h('small', { class: 'ep-same' }, 'остаётся как был')),
+      h('div', { class: 'ep-mid' }, ['главы', 'сноски', 'картинки', 'обложка'].map((t, i) => h('span', { class: `ep-part p${i + 1}` }, t)), h('span', { class: 'ep-arrow', html: icon('arrow') })),
+      h('div', { class: 'ep-out' }, h('span', { class: 'ep-cap' }, h('span', { html: icon('folder') }), 'Для другой читалки'),
+        h('div', { class: 'ep-file ep-new' }, h('span', { html: icon('books') }), h('span', {}, h('b', {}, 'Булгаков — Мастер и Маргарита'), h('small', {}, 'EPUB · 702 КБ')))),
+      h('div', { class: 'ep-dev' }, h('span', { html: icon('readers') }), h('small', {}, 'другая читалка'))));
+  return reduced() ? fig : controls(fig, T_SEND);
+}
