@@ -125,6 +125,7 @@ export function dialog(build) {
 
 export const icon = name => {
   const p = {
+    page: '<rect x="4.5" y="3" width="15" height="18" rx="2.5"/><path d="M4.5 11h15M12 3v8M10.5 11 9 21"/>',
     comics: '<rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/>',
     books: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H10a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H14a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z"/>',
     readers: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><rect x="8.5" y="5.5" width="7" height="10" rx=".8"/><path d="M11 18.5h2"/>',

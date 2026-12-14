@@ -1416,15 +1416,18 @@ dialog:has(.fw) { width: min(880px, 90vw); }
 
 /* 1.21: пустая библиотека - две кнопки-плитки «что будет»; значок в кнопках .drop не берёт крупный оливковый размер */
 .drop .btn svg { width: 16px; height: 16px; color: currentColor; }
-.lib-add-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
-.btn.lib-add { min-height: 60px; padding: 10px 18px 10px 14px; gap: 12px; justify-content: flex-start; text-align: left; border-radius: var(--r-l, 12px); }
-.btn.lib-add:not(.primary) { border-color: var(--line-strong); }
-.lib-add-ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: rgba(255, 255, 255, .18); flex: none; }
+.lib-add-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+/* сильнее общего «.page > .drop.with-maidy .mz-text .btn» (там отступ 20px - из-за него значок уезжал от края) */
+.btn.lib-add, .page > .drop.with-maidy .mz-text .btn.lib-add { min-height: 48px; padding: 0 16px 0 0; gap: 12px; justify-content: flex-start; align-items: stretch; text-align: left; border-radius: 14px; overflow: hidden; }
+.btn.lib-add:not(.primary) { border-color: var(--line-strong); background: var(--card, transparent); }
+.btn.lib-add:not(.primary):hover { border-color: var(--olive); }
+/* значок - полоса у левого края кнопки, во всю высоту */
+.lib-add-ic { display: grid; place-items: center; width: 48px; align-self: stretch; background: rgba(255, 255, 255, .16); flex: none; }
 .btn.lib-add:not(.primary) .lib-add-ic { background: var(--olive-wash); color: var(--olive-strong, var(--olive)); }
-.drop .btn.lib-add .lib-add-ic svg { width: 20px; height: 20px; }
-.lib-add-t { display: grid; gap: 2px; }
-.lib-add-t b { font-size: var(--t-body); font-weight: 600; }
-.lib-add-t small { font-size: 12px; font-weight: 400; opacity: .78; }
+.drop .btn.lib-add .lib-add-ic svg { width: 22px; height: 22px; stroke-width: 1.7; }
+.lib-add-t { display: grid; align-content: center; gap: 0; line-height: 1.25; padding: 6px 0; }
+.lib-add-t b { font-size: 14px; font-weight: 600; }
+.lib-add-t small { font-size: 12px; font-weight: 400; opacity: .75; }
 .lib-add-note { margin: 4px 0 2px !important; font-size: 12.5px; }
 .lib-add-note code { font-size: 12px; }
 
@@ -1591,7 +1594,8 @@ dialog:has(.agree-dlg) { width: min(680px, 94vw); overflow-x: hidden; }
 
 
 /* 1.21.1: «Что изменилось» после обновления и точка на значке настроек */
-.news-dlg { min-height: 420px; align-content: start; }
+.news-dlg { display: flex; flex-direction: column; min-height: 420px; }
+.news-dlg.short { min-height: 0; }
 .news-dlg .dlg-foot { align-items: center; margin-top: auto; }
 .news-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .news-dots { display: flex; gap: 6px; }
@@ -1599,7 +1603,7 @@ dialog:has(.agree-dlg) { width: min(680px, 94vw); overflow-x: hidden; }
 .news-dots i.done { background: var(--olive); opacity: .5; }
 .news-dots i.on { width: 22px; background: var(--olive); }
 .news-text { margin: 0; max-width: 70ch; line-height: 1.5; }
-.news-last { align-self: center; }
+.news-last { align-self: stretch; }
 .nav-item.attn { position: relative; }
 [data-id="settings"].attn::after, #settings-btn.attn::after { content: ""; position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 99px; background: var(--err); box-shadow: 0 0 0 2px var(--topbar, #2A2B21); animation: attn 1.6s ease-in-out infinite; }
 @keyframes attn { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.25); } }

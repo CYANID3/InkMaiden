@@ -41,6 +41,7 @@ export function showNews(ctx, version, openSettings, prev) {
     const dots = () => h('div', { class: 'news-dots', 'aria-hidden': 'true' }, Array.from({ length: total }, (_, k) => h('i', { class: k === i ? 'on' : k < i ? 'done' : '' })));
     const draw = () => {
       const last = N.settings && i === list.length, end = i === total - 1;
+      box.classList.toggle('short', last); // слайд «Проверьте настройки» без анимации - окно по содержимому
       box.replaceChildren(...[
         h('div', { class: 'news-top' }, h('small', { class: 'hint' }, `Что изменилось${prev ? '' : ` в ${version}`} · ${i + 1} из ${total}`), dots()),
         last ? h('div', { class: 'mz-head news-last' }, maidy('ask', 'mz-bob'), h('div', {}, h('h2', {}, 'Пожалуйста, проверьте настройки'),
