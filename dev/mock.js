@@ -171,7 +171,7 @@ export async function call(cmd, a = {}) {
   (globalThis.__mockArgs ||= []).push([cmd, a]);
   await wait(30);
   switch (cmd) {
-    case 'app_info': return { version: '1.22.1', models: MODELS, modelsSource: 'встроенный справочник', modelErrors: [], modes: D.info.modes, templates: D.info.templates,
+    case 'app_info': return { version: '1.22.2', models: MODELS, modelsSource: 'встроенный справочник', modelErrors: [], modes: D.info.modes, templates: D.info.templates,
       config: structuredClone(config), root: ROOT, beside: true,
       lib: { books: `${ROOT}\\Библиотека\\Книги`, manga: `${ROOT}\\Библиотека\\Манга`, comics: `${ROOT}\\Библиотека\\Комиксы`, fonts: `${ROOT}\\Библиотека\\Шрифты` },
       backups: `${ROOT}\\Бэкапы`, readersDir: `${ROOT}\\Читалки`, service: `${ROOT}\\Служебное`, firstRun: scene === 'welcome' || scene === 'fresh', configBroken: null };
@@ -218,7 +218,7 @@ export async function call(cmd, a = {}) {
     case 'window_ready': return null;
     case 'update_done': return location.search.includes('updated');
     case 'update_check': { await wait(300); const newer = location.search.includes('upd');
-      return { current: '1.22.1', latest: newer ? '1.19.34' : '1.19.33', newer, title: newer ? '1.19.34' : '1.19.33', page: 'https://github.com/CYANID3/InkMaiden/releases',
+      return { current: '1.22.2', latest: newer ? '1.19.34' : '1.19.33', newer, title: newer ? '1.19.34' : '1.19.33', page: 'https://github.com/CYANID3/InkMaiden/releases',
         notes: newer ? '<img width="3200" height="1800" alt="image"\nsrc="https://github.com/user-attachments/assets/x" />\n\n![InkMaiden](https://example.com/a.png)\n\n## Главное с версии 1.19.27\n\n- **Быстрее** списки манги.\n- Новая сводка в «На читалку».\n\n**Как поставить:** скачайте `InkMaiden.exe` ниже и запустите.' : '',
         asset: { name: 'InkMaiden.exe', size: 17082880, url: 'https://github.com/CYANID3/InkMaiden/releases/download/1.19.23/InkMaiden.exe', digest: null } }; }
     case 'update_install': { for (let i = 1; i <= 10; i++) { await wait(120); emit('update://progress', { done: a.asset.size * i / 10, total: a.asset.size }); } throw 'Тестовый режим: файл программы не заменяется.'; }
@@ -363,6 +363,7 @@ export async function call(cmd, a = {}) {
         const extra = kind === 'similar' ? [] : items.map((x, i) => i).filter(i => i !== keep && !items[i].kept);
         groups.push({ kind, title: items[0].title, author: items[0].author, items, keep, extra, bytes: extra.reduce((s, i) => s + items[i].size, 0) }); };
       add('same', g1); add('format', g2); add('similar', g3);
+      if (scene === 'manydups') for (let k = 1; k <= 60; k++) add('same', [it(`Книги/Книга ${k}.fb2`, 5e5 + k, 'fb2', null, true), it(`Download/kniga${k}.fb2`, 5e5 + k, 'fb2', null, false)].map(x => Object.assign(x, { title: `Книга ${k}`, author: 'Автор' })));
       return { groups, files: groups.reduce((s, g) => s + g.items.length, 0), extra: groups.reduce((s, g) => s + g.extra.length, 0), bytes: groups.reduce((s, g) => s + g.bytes, 0) }; }
     case 'reader_dups_remove': { await wait(300); const ok = a.rels.filter(r => !/^polkio\//i.test(r)); ok.forEach(r => mockGone.add(r)); return { removed: ok.length, failed: [], db: ok.length, backup: 'D:\\InkMaiden\\Бэкапы\\InkPad Color 3\\Повторы' }; }
     case 'library_dups': { await wait(150); const by = new Map(); (books || []).filter(b => b.title && !b.error && !mockGone.has(b.rel)).forEach(b => { const k = (b.author + '|' + b.title).toLowerCase(); by.set(k, [...(by.get(k) || []), b]); });
