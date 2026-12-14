@@ -166,7 +166,7 @@ export const libEmpty = (ctx, k, after, title, text) => {
   return h('section', { class: 'drop with-maidy lib-empty' }, maidy('hug', 'mz-bob'),
     h('div', { class: 'mz-text' }, h('h2', {}, title), h('p', {}, text),
       h('div', { class: 'lib-add-row' },
-        tile(kind, `Выбрать ${what}`, 'отдельные файлы', 'primary', async () => { const p = await pickFiles(`Добавить ${what}`); if (p && p.length) { await libAdd(ctx, k, p); after(); } }),
+        tile('page', `Выбрать ${what}`, 'отдельные файлы', 'primary', async () => { const p = await pickFiles(`Добавить ${what}`); if (p && p.length) { await libAdd(ctx, k, p); after(); } }),
         tile('folder', 'Выбрать папку', 'вместе с вложенными папками', '', async () => { const p = await pickFolder(`Добавить ${what}: папка`); if (p) { await libAdd(ctx, k, [p]); after(); } })),
       h('p', { class: 'hint lib-add-note' }, 'Файлы копируются в библиотеку, ваши оригиналы остаются на месте. Библиотека: ', h('code', {}, libShort(ctx, k))),
       h('button', { class: 'btn quiet', onclick: () => openPath(libPath(ctx, k)).catch(e => toast(String(e))) }, h('span', { html: icon('folder') }), 'Открыть библиотеку в проводнике')));
